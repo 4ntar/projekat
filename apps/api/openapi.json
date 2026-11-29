@@ -1,0 +1,84 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MojGrad.ba API",
+    "version": "1.0.0",
+    "description": "REST API of the MojGrad.ba civic platform. Errors use RFC 9457 Problem Details. See docs/API_DESIGN.md."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "mg_session",
+        "description": "HttpOnly session cookie. State-changing requests also need the X-CSRF-Token header."
+      }
+    },
+    "schemas": {
+      "MetaResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "apiVersion": {
+                "type": "string",
+                "enum": [
+                  "1"
+                ]
+              },
+              "demoMode": {
+                "type": "boolean",
+                "description": "Demo deployment: content is simulated and labelled."
+              },
+              "mailEnabled": {
+                "type": "boolean",
+                "description": "E-mail verification and password reset are available."
+              }
+            },
+            "required": [
+              "apiVersion",
+              "demoMode",
+              "mailEnabled"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/meta": {
+      "get": {
+        "summary": "Platform metadata used by the web app at startup",
+        "tags": [
+          "Meta"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Platform metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

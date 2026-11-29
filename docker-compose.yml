@@ -1,0 +1,39 @@
+# Development infrastructure only. The apps run on the host with `npm run dev`.
+# Host port 5433 avoids clashing with other local Postgres instances on 5432.
+name: mojgrad
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres_dev_only}
+      POSTGRES_DB: postgres
+      MOJGRAD_APP_PASSWORD: ${MOJGRAD_APP_PASSWORD:-app_dev_only}
+      MOJGRAD_MIGRATOR_PASSWORD: ${MOJGRAD_MIGRATOR_PASSWORD:-migrator_dev_only}
+      TZ: UTC
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP check: the temporary init-time server only listens on the unix socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d mojgrad_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    restart: unless-stopped
+    ports:
+      - "8025:8025" # web UI
+      - "1025:1025" # SMTP
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+volumes:
+  pgdata:

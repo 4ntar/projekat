@@ -1,0 +1,321 @@
+# MojGrad.ba — Testing & Quality Strategy
+
+Status: **proposed** (2026-11-29). Tools (versions verified in `ARCHITECTURE.md` §5.4): Vitest 5, Supertest 7, React Testing Library 16, MSW 3, Playwright 1.65, axe-core/playwright 4.14, Lighthouse CI 0.16.
+
+---
+
+## 1. Principles
+
+1. **Test behaviour and risk, not lines.** Every test protects a business or security requirement. Coverage is reported, never chased (spec §32).
+2. **Real database for anything touching SQL.** Constraints, locks, transactions and analytics are tested against PostgreSQL 17, never mocks.
+3. **Deterministic by default.** Seeded PRNG, injected clock, fixed time zone, no third-party network.
+4. **One assertion story per test.** Names read as requirements: `rejects a second vote from the same user (T-VOTE-01)`.
+5. **No real external services in automated tests.** News, geocoding and tiles use local mock servers or local assets. OSM and Nominatim policies forbid automated use anyway.
+6. **Results are reported, never invented.** Performance and accessibility numbers go into docs with their environment details.
+
+---
+
+## 2. Test pyramid
+
+| Layer | Scope | Tooling | Runs |
+|---|---|---|---|
+| Unit | Pure logic: lifecycle table, policies, priority score, KPI math helpers, search normalisation, city grammar, formatters, cursor codec | Vitest | Every commit (seconds) |
+| Integration (API) | HTTP → service → DB: endpoints, validation, authz matrix, constraints, concurrency, jobs, providers against mock servers | Vitest + Supertest + PostgreSQL | Every PR (~3–5 min) |
+| Component (web) | Components and feature widgets with mocked network | Vitest + RTL + MSW + jsdom | Every PR |
+| End-to-end | Critical journeys in real browsers against built apps and a seeded DB | Playwright (Chromium desktop, Chromium mobile, WebKit mobile) | Every PR (smoke) / main (full) |
+| Accessibility | axe scans plus keyboard-only paths in E2E. Manual screen-reader passes per phase. | @axe-core/playwright + checklist | PR (scans) / phase gates (manual) |
+| Visual QA | Screenshots of every major page at 390/768/1440/1920, rubric review, selected regression snapshots | Playwright | Phase gates + main |
+| Performance | Lighthouse CI (lab), API load smoke, `EXPLAIN ANALYZE` | lhci, autocannon | main / phase gates |
+| Security | Authz, CSRF, upload, SSRF and abuse tests (integration); dependency audit; secret scan | Vitest, npm audit, gitleaks | Every PR |
+
+---
+
+## 3. Environments and test data
+
+| Item | Approach |
+|---|---|
+| Databases | `mojgrad_test` for integration: migrated once per run, then each test file runs inside a **transaction that is rolled back**. Tests that need commits (concurrency, jobs) use **truncate-and-reseed** in an isolated schema. `mojgrad_e2e` is seeded deterministically before E2E. |
+| Factories | `test/factories/*.ts` (e.g. `createCitizen()`, `createReport({ status })`) build valid rows through the same repositories, so the defaults satisfy constraints. Factories are typed and composable, and replace static fixtures. |
+| Seed for E2E and screenshots | The demo seed with a fixed PRNG seed (`DATABASE_DESIGN.md` §13) and a fixed reference "now" |
+| Clock | `core/time` injectable clock for the API. Playwright `page.clock` for the UI (stable relative times in screenshots). |
+| Time zone | `TZ=UTC` for processes. Bucketing assertions use explicit `Europe/Sarajevo`, including DST transition fixtures. |
+| External services | Mock news server (node:http) with scripted responses. Mock geocoder. Local blank tiles (`apps/web/public/test-tiles`). **Mailpit** container in CI for e-mail flows (its REST API retrieves verification and reset links, so the app needs no test-only endpoints). |
+| Network isolation | E2E contexts route-block every non-localhost request, so an accidental third-party call fails the test |
+| Secrets | Tests use generated values only. No real keys in CI for automated tests. |
+
+---
+
+## 4. Backend tests
+
+### 4.1 Unit
+
+| Subject | Examples |
+|---|---|
+| `lifecycle.ts` | **Exhaustive 9 × 9 matrix**: every `(from, to)` pair asserts allowed or denied. Reason-required rules. Duplicate preconditions. |
+| `policies.ts` | Every policy × actor archetype (guest, citizen, author, staff same city, staff other city, institution admin, moderator, super admin) × resource state |
+| Priority score | Band dominance property: for random modifiers, `CRITICAL` with 0 votes always outranks `HIGH` with maximum modifiers. Log scaling values. |
+| KPI helpers | Resolution rate with rejected and duplicate exclusion. Median for even and odd N. Insufficient-N flags. |
+| `normalizeForSearch` | Cyrillic ↔ Latin, `đ→dj`, diacritics, punctuation |
+| City grammar | Hero and locative strings for all 11 cities match `DESIGN_SYSTEM.md` §1.4 |
+| Cursor codec | Round trip; tampered cursors are rejected |
+| News parsing | RSS 2.0 / Atom samples, **Serbian-locale pubDate** („Сун, 29 Нов 2026"), relative links, date-in-description extraction, entity decoding, HTML stripping |
+
+### 4.2 Integration (Supertest + PostgreSQL)
+
+Each endpoint group has: happy path, schema validation (400), unauthenticated (401), unauthorised (403/404), the main business errors, response-schema conformance (zod parse of the body), and a **fixed query count** check for list endpoints (N+1 guard).
+
+### 4.3 Authorization matrix (table-driven)
+
+- `test/authz/matrix.ts` holds a row per **route** × **actor archetype** with the expected status. One generated test per cell.
+- A **completeness test** compares the router registry (from `defineRoute`) with the matrix. A new route without matrix rows fails CI.
+- Cross-city suite: a Tuzla officer tries every staff mutation on a Sarajevo report (expect 403) and every staff-only read (expect 404).
+
+### 4.4 Database constraint tests
+
+Direct SQL through the app role, asserting the DB rejects what the app should never send:
+
+| ID | Constraint |
+|---|---|
+| T-DB-01 | Duplicate `(report_id, user_id)` vote → unique violation |
+| T-DB-02 | Vote value `2` → check violation |
+| T-DB-03 | Two active assignments for one report → partial unique violation |
+| T-DB-04 | `status='DUPLICATE'` without `duplicate_of_id` (and vice versa) → check violation |
+| T-DB-05 | `content_flags` with two targets → exclusive-arc check violation |
+| T-DB-06 | UPDATE/DELETE on `audit_logs` and `report_status_history` → exception (trigger) **and** permission denied for the app role |
+| T-DB-07 | DELETE on `reports` as the app role → permission denied |
+| T-DB-08 | Upper-case e-mail insert → check violation |
+| T-DB-09 | Second open flag by the same reporter on the same target → unique violation (NULLS NOT DISTINCT) |
+| T-DB-10 | Latitude 91 → check violation |
+
+### 4.5 Concurrency tests
+
+| ID | Scenario | Expected |
+|---|---|---|
+| T-VOTE-02 | 50 different users `PUT +1` in parallel on one report | `upvote_count = 50`, equal to `COUNT(*)` in `report_votes` |
+| T-VOTE-03 | One user fires 20 parallel `PUT` (alternating ±1) | Exactly one vote row. Counters equal the table aggregate. No 500s. |
+| T-VOTE-06 | 30 users × random up/down/remove sequences in parallel | Counters equal the aggregates after all settle |
+| T-LIFE-09 | Two officers `PATCH status` with the same `expectedStatus` | One `200`, one `409 REPORT_STATUS_CONFLICT`. Exactly one new history row. |
+| T-ASSIGN-03 | Two parallel `PUT assignment` | One active assignment. One `200`, one `409 ASSIGNMENT_CONFLICT`. |
+| T-REP-07 | Same `clientSubmissionId` posted 5× in parallel | One report. Responses: one `201`, the others `200` with the same id. |
+
+Parallelism uses `Promise.all` over independent Supertest agents with separate sessions and the pool sized above the request count. Each test repeats 5× in CI to catch intermittent races.
+
+### 4.6 External dependency tests
+
+| ID | Scenario | Expected |
+|---|---|---|
+| T-NEWS-01 | Source returns 500 | Job records a failure, `consecutive_failures++`, backoff scheduled. `/news` still serves the cached items. |
+| T-NEWS-02 | Source never responds | Aborted at 15 s (fake timers). Same handling as above. |
+| T-NEWS-03 | Malformed XML | Failure recorded with a sanitised error. No partial garbage rows. |
+| T-NEWS-04 | Body > 2 MB | Aborted, recorded |
+| T-NEWS-05 | All sources down | `/cities/:slug/news` returns 200 with cached items and `stale: true`. Home page renders. |
+| T-NEWS-06 | Duplicate items across fetches and sources | Deduplicated by URL hash |
+| T-NEWS-07 | `304 Not Modified` with ETag | No writes, `last_success_at` updated |
+| T-SSRF-01..04 | Feed URL resolving to `127.0.0.1`, `169.254.169.254`, `10.0.0.5`, or redirecting to a private IP | Blocked before connect. (The mock server's localhost address is allow-listed **only** under `NODE_ENV=test` via an explicit setting. A separate test proves that localhost is blocked without it.) |
+| T-GEO-01..03 | Geocoder 500, slow, or over the 1 rps budget | `503 GEOCODER_UNAVAILABLE` / `GEOCODER_BUSY`. The cache hit path needs no outbound call. |
+| T-MAIL-01 | SMTP failure on registration | User created. The job retries. Response unchanged (no enumeration leak). |
+
+### 4.7 Upload tests
+
+| ID | Input | Expected |
+|---|---|---|
+| T-UPLOAD-01 | Valid JPEG with EXIF GPS and orientation 6 | `201`. Stored variants have **no EXIF/GPS** (asserted with `sharp().metadata()`) and are correctly rotated. |
+| T-UPLOAD-02 | Text file named `.jpg`, `image/jpeg` | `415` |
+| T-UPLOAD-03 | SVG (even with `image/png` declared) | `415` |
+| T-UPLOAD-04 | 11 MB file | `413` |
+| T-UPLOAD-05 | Pixel bomb (tiny PNG, 30 000 × 30 000) | `422 IMAGE_DIMENSIONS_EXCEEDED`, memory stays bounded |
+| T-UPLOAD-06 | Truncated JPEG | `415` |
+| T-UPLOAD-07 | JPEG with an appended HTML/JS payload | `201`. Re-encoded output contains none of the trailing bytes. |
+| T-UPLOAD-08 | Attach another user's or an expired PENDING image | `422 PENDING_IMAGE_INVALID` |
+
+### 4.8 Analytics correctness
+
+A hand-built fixture city (about 40 reports with explicit timestamps, statuses, resolutions, rejections, duplicates and a reopen, plus events across the late-March DST change) with **expected values computed by hand in the test file**: daily buckets, resolution rate, average and median resolution hours, top categories, areas, and the previous-period delta. Additional tests: insufficient-N responses, the HIDDEN/DELETED exclusion, and cache invalidation after a status change (the summary reflects it immediately; spec §38 step 16).
+
+---
+
+## 5. Frontend tests
+
+### 5.1 Component and widget tests (RTL + MSW)
+
+| Subject | What is asserted |
+|---|---|
+| VoteControl | Optimistic update; **rollback and toast on a 500**; `aria-pressed`; live-region text; disabled reasons (guest, author, closed) |
+| StatusPill | Every status renders an icon + Bosnian label. Accessible name includes the status. |
+| ReportWizard | Cannot advance without the required fields; step-level errors; draft saved and restored (fake IndexedDB); submit disabled while uploads are pending; Problem field errors mapped onto inputs; idempotency key reused on retry |
+| ImageUploader | Compression called; per-file errors (format, size); retry; remove; cover selection |
+| LocationPicker | Permission granted, denied and unavailable paths; out-of-coverage message; search runs **only on submit** (no request while typing) |
+| Comments | Official badge and institution identity; `<script>`/`<img onerror>` payloads render as inert text; edit and delete own only |
+| FilterBar | URL ⇄ state sync; chip removal; reset |
+| BottomSheet | Buttons change snap points (non-drag alternative); Esc collapses; focus management in the modal variant |
+| KpiTile / ChartCard | Delta text and arrow (not colour only); insufficient-data state; table toggle renders the same data |
+| Guards | Guest → sign-in prompt; citizen → access denied on staff routes |
+| i18n | `bs` plural forms for counts 1, 2, 5, 11, 21, 22, 25; date and number formats |
+
+### 5.2 Rules
+
+Query by role and label (`getByRole`, `getByLabelText`), never by class names. No snapshot tests of DOM trees, only of accessible names where useful.
+
+---
+
+## 6. End-to-end (Playwright)
+
+### 6.1 Projects
+
+| Project | Device | Purpose |
+|---|---|---|
+| `desktop-chromium` | 1440 × 900 | Workspace, admin, desktop layouts |
+| `mobile-chromium` | Pixel 7 profile | Citizen mobile flows |
+| `mobile-webkit` | iPhone 15 profile | Safari quirks (file input, sticky footer, safe areas) |
+
+Setup: build web and API, migrate and seed `mojgrad_e2e`, start Mailpit and the mock news/geocoder servers, block third-party hosts. Authentication states are prepared once per role (`storageState`).
+
+### 6.2 Specs
+
+| Spec | Covers |
+|---|---|
+| `auth.spec.ts` | Register → Mailpit link → verified; login; invalid credentials; throttling message; forgot/reset via Mailpit; logout |
+| `report-create.spec.ts` (mobile projects) | **Mobile report creation flow** (spec §32): category → description → photo (`setInputFiles`) → location (granted geolocation **and** denied path) → similar → review → success; draft restore after reload; offline draft labelling (`context.setOffline`) |
+| `map.spec.ts` | Desktop list ↔ marker sync; mobile sheet peek/half/full via buttons; filters reflected in the URL; keyboard marker navigation; truncated message |
+| `engagement.spec.ts` | Vote, change, remove; **rollback when the request is aborted** (`route.abort`); comment, reply, edit, delete; follow; save |
+| `lifecycle.spec.ts` | Officer verify → assign → in progress → evidence → resolve; 409 conflict dialog (two pages); citizen feedback → reopen review |
+| `authz.spec.ts` | Citizen visiting `/radni-prostor` and `/admin` sees access denied; a Tuzla officer cannot act on a Sarajevo report (UI hides the actions; a direct API call returns 403) |
+| `notifications.spec.ts` | Status change → badge → open → marked read |
+| `analytics.spec.ts` | Range switching; table toggle; insufficient-data state; value changes after a resolution |
+| `news.spec.ts` | News renders from the mock source; with the mock source down, the page shows the stale notice and the home page is unaffected |
+| `a11y.spec.ts` | axe on every page in §8.2 (fails on serious/critical); **keyboard-only report creation**; reduced-motion emulation |
+| `visual-capture.spec.ts` | §8 screenshot matrix plus automated layout checks |
+| `demo-scenario.spec.ts` | The **17-step presentation scenario** (`USER_FLOWS.md` §5) across three browser contexts (citizen A, citizen B, officer) |
+
+### 6.3 Demo-scenario spec
+
+Runs on `desktop-chromium` (officer) and `mobile-chromium` (citizens) contexts in one test, with assertions at each of the 17 steps. It is the single most important regression test and gates every merge to `main` after the P0 milestone.
+
+---
+
+## 7. Mandatory test catalogue (spec §32 → tests)
+
+| Spec requirement | Tests |
+|---|---|
+| Registration and login | T-AUTH-01 register (mail on/off), T-AUTH-02 verify, T-AUTH-03 login, T-AUTH-04 session cookie flags, T-AUTH-05 logout revokes; E2E `auth.spec` |
+| Invalid credentials | T-AUTH-06 wrong password (generic 401), T-AUTH-07 unknown e-mail (same body, timing within tolerance), T-AUTH-08 throttling escalation and `Retry-After` |
+| Report creation | T-REP-01 happy path with images, T-REP-02 history plus author follow created, T-REP-07 idempotency; E2E `report-create` |
+| Invalid input | T-REP-VAL-01..12 (lengths, missing fields, unknown fields, inactive category, out-of-coverage location, > 6 images, malformed coordinates, mass-assignment fields) |
+| Invalid photos | T-UPLOAD-01..08 |
+| Double voting | T-VOTE-01 (second identical vote is idempotent, counts unchanged), T-DB-01 |
+| Concurrent voting | T-VOTE-02, T-VOTE-03, T-VOTE-06 |
+| Vote change | T-VOTE-04 (+1 → −1 adjusts both counters) |
+| Vote removal | T-VOTE-05 |
+| Illegal status transitions | Unit matrix; T-LIFE-01..08 (each forbidden transition returns 409 with the allowed list; citizen 403; reason required 422; duplicate rules 422) |
+| Admin without the role | T-AUTHZ-ADMIN-01..n (every `/admin/*` route × citizen/staff/moderator → 403) |
+| Managing another city's reports | T-AUTHZ-CITY-01..06 |
+| Analytics queries | T-ANL-01..10 (§4.8) |
+| News API unavailable | T-NEWS-01..05 |
+| Mobile report creation | E2E `report-create.spec.ts` on `mobile-chromium` and `mobile-webkit` |
+
+Additional security tests: T-CSRF-01..05 (missing token, wrong token, wrong Origin, missing Origin plus cross-site Fetch-Metadata, token from another session), T-SESSION-01..06 (idle expiry, absolute expiry, privileged timeouts, revocation on password or role change, fixation), T-MASS-01..04, T-XSS-01..03, T-ABUSE-01..04 (rate limits, duplicate content).
+
+---
+
+## 8. Visual QA protocol
+
+This operationalises the owner's request for a full visual and usability audit with screenshots at 390, 768, 1440 and 1920 px.
+
+### 8.1 When
+
+At the end of Phases 1, 3, 4, 6, 7 and 10 (gates), and the full audit in Phase 11 (`IMPLEMENTATION_PLAN.md`). Also before the presentation.
+
+### 8.2 Page matrix
+
+Landing · City selection · City home (guest and signed in) · Map (default, marker selected, filters open) · Feed (default, filtered, empty) · Report detail (submitted, in progress, resolved with before/after, hidden as the author) · Create wizard (each of the 6 steps, success) · Edit report · City overview · Analytics (data, insufficient data) · Resolved · News (normal, stale) · Institutions list · Institution profile · Notifications (with and without items) · Profile · My reports · Saved · Settings (each tab) · Login · Register · Forgot / reset · Verify · Privacy · Terms · Data sources · Workspace overview · Workspace queue · Workspace report management · Workspace analytics · Moderation · Admin dashboard and sub-pages · 404 · 403 · Offline fallback · Initiatives (P2).
+
+### 8.3 Capture
+
+`e2e/visual-capture.spec.ts` iterates the matrix × widths **[390, 768, 1440, 1920]** (and 320 for overflow only):
+
+- Deterministic state: e2e seed, `page.clock` fixed, reduced motion on, fonts awaited (`document.fonts.ready`), map tiles from the local test tile set.
+- Output: `artifacts/visual/<git-sha>/<page>@<width>.png` (full page) plus a contact-sheet HTML index. Uploaded as a CI artifact.
+
+### 8.4 Automated checks per screenshot
+
+| Check | Rule |
+|---|---|
+| Horizontal overflow | `document.documentElement.scrollWidth <= innerWidth` at every width (320 included) |
+| Touch targets | Elements tagged `data-key-action` have a bounding box ≥ 44 × 44 on mobile widths |
+| Console and network | No console errors. No failed requests (except deliberately mocked failures). |
+| Accessibility | axe: no serious/critical violations |
+| Text | No visible `{{`, `undefined`, `NaN`, `Lorem`, or raw i18n keys (regex scan of `innerText`) |
+| Focus | A keyboard tab-through on key pages never lands on an element hidden under sticky bars (focused element rect fully inside the visible viewport) |
+
+### 8.5 Human review
+
+Each gate reviews the contact sheet against `DESIGN_SYSTEM.md` §15 (the 16-point anti-generic rubric) plus a usability heuristics pass (Nielsen's 10). Findings are logged in `docs/VISUAL_AUDIT.md` (severity, page, width, screenshot, fix, before/after) and fixed iteratively. **Limitations are recorded honestly:** e.g. real-device Safari rendering, screen-reader nuances, or performance on low-end hardware that was not tested.
+
+### 8.6 Regression snapshots
+
+`toHaveScreenshot` only for a curated set of stable component and page states (StatusPill set, ReportCard variants, Timeline, empty states, the wizard steps). Dynamic text is masked. Baselines are generated and compared **in CI on Linux only** (font rendering differs by OS). Thresholds stay tight and intentional updates are reviewed in PRs.
+
+---
+
+## 9. Accessibility testing
+
+| Method | Scope | Frequency |
+|---|---|---|
+| axe (Playwright) | Every page in §8.2 at 390 and 1440 | Every PR |
+| Keyboard-only E2E | Report creation, voting, workspace status change | Every PR |
+| Reduced motion | Emulated in E2E. Animations verified disabled or simplified. | Every PR |
+| Zoom / reflow | 200% and 400% zoom at 1280 px (= 320 px CSS) without loss of content | Phase gates |
+| Screen readers | NVDA + Chrome (Windows), VoiceOver + Safari (iOS), TalkBack + Chrome (Android) on: home, report creation, report detail, map list mode, workspace queue | Phase gates (manual checklist in `docs/A11Y_CHECKLIST.md`) |
+| Contrast | Token pair checker in CI (`DESIGN_SYSTEM.md` §2) | Every PR |
+
+---
+
+## 10. Performance testing
+
+| What | How | Recorded where |
+|---|---|---|
+| Lighthouse (lab) | `lhci autorun` against the production build (`vite preview` + API + e2e seed) for Landing, City home, Map, Report detail, Analytics. Mobile preset, 3 runs, median. | `docs/PERFORMANCE.md`: date, commit, machine, network throttling, scores, LCP/CLS/TBT |
+| INP | Lighthouse navigation mode cannot measure INP (it reports TBT as a proxy). INP is measured with the `web-vitals` library in scripted Playwright interactions (vote tap, filter change, sheet snap). The method is stated next to the numbers. | same |
+| Bundle budgets | Build-time size report vs `ARCHITECTURE.md` §8.8. CI warns on regression > 5%. | CI summary |
+| API latency | autocannon on `GET /reports`, `/reports/map`, `/analytics/.../summary`, `PUT /vote` against the ×10 dataset. p50/p95 recorded. | `docs/PERFORMANCE.md` |
+| Query plans | `EXPLAIN (ANALYZE, BUFFERS)` for the hot queries (`DATABASE_DESIGN.md` §6.1) on ×10 and 100k datasets | `docs/PERFORMANCE.md` |
+
+Targets from spec §29 are **targets**. Unmet targets are documented with the cause and the next step, never hidden. There is no field data (no real users), and the document says so.
+
+---
+
+## 11. CI pipeline and quality gates
+
+```mermaid
+flowchart LR
+  A[install npm ci] --> B[lint + typecheck + openapi diff]
+  A --> C[unit tests]
+  A --> D[integration tests<br/>postgres:17 service]
+  A --> E[web component tests]
+  B & C & D & E --> F[build web + api]
+  F --> G[e2e smoke<br/>postgres + mailpit + mocks]
+  F --> H[audit: npm audit + gitleaks]
+  G --> I{main?}
+  I -- yes --> J[e2e full + visual capture + lighthouse + docker images]
+```
+
+| Gate | Required to merge |
+|---|---|
+| Lint, typecheck, OpenAPI drift | ✓ |
+| Unit, integration, component | ✓ |
+| Build | ✓ |
+| E2E smoke (auth, report-create mobile, lifecycle, authz, demo-scenario after P0) | ✓ |
+| Dependency audit (high/critical) and secret scan | ✓ |
+| Lighthouse | Reported. A gate only after baselines exist (Phase 10). |
+| Coverage | Reported. **Branch coverage ≥ 90% enforced only for** `lifecycle`, `policies`, `votes`, `auth` modules, where it signals risk. |
+
+Target pipeline time: PR ≤ 15 min.
+
+---
+
+## 12. Conventions
+
+- File naming: `*.test.ts` (unit/integration), `*.test.tsx` (components), `e2e/*.spec.ts`.
+- Test IDs from this document appear in test names for traceability (`T-VOTE-03`).
+- **Flaky test policy:** a flaky test is quarantined within 24 h with an issue link and fixed or deleted within one phase. No silent retries above 1 in CI.
+- Every bug fix adds a regression test that fails before the fix.

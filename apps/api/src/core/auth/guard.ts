@@ -1,0 +1,37 @@
+import type { RequestHandler } from "express";
+import { forbidden, unauthenticated } from "../errors/app-error.ts";
+import type { AuthRequirement } from "../http/define-route.ts";
+
+/**
+ * Coarse, route-level gate. Resource-level rules (ownership, city scope, state) are
+ * enforced again in services via core/auth/policies.ts (docs/SECURITY.md §5).
+ */
+export function createAuthGuard(options: { mailEnabled: boolean }) {
+  return (requirement: AuthRequirement): RequestHandler =>
+    (_req, res, next) => {
+      if (requirement === "public") return next();
+      const actor = res.locals.actor;
+      if (!actor) throw unauthenticated();
+      if (actor.status === "SUSPENDED") {
+        throw forbidden("Tvoj nalog je privremeno suspendovan.", "ACCOUNT_SUSPENDED");
+      }
+      switch (requirement) {
+        case "user":
+          return next();
+        case "verified":
+          if (options.mailEnabled && !actor.emailVerified) {
+            throw forbidden("Potvrdi e-mail adresu da bi nastavio/la.", "EMAIL_NOT_VERIFIED");
+          }
+          return next();
+        case "staff":
+          if (actor.memberships.length === 0) throw forbidden();
+          return next();
+        case "moderator":
+          if (actor.role !== "MODERATOR" && actor.role !== "SUPER_ADMIN") throw forbidden();
+          return next();
+        case "superAdmin":
+          if (actor.role !== "SUPER_ADMIN") throw forbidden();
+          return next();
+      }
+    };
+}

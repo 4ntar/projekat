@@ -1,0 +1,89 @@
+# CLAUDE.md — MojGrad.ba
+
+Civic-tech platform for Bosnia and Herzegovina. Citizens report urban problems (photo + map location), support existing reports, and follow a transparent lifecycle. Responsible institutions triage and resolve reports in a dedicated workspace. Spec: `PROJECT_SPEC.md` (Bosnian, plus Addendum A: institution profiles). Architecture and plans: `docs/`.
+
+**Current status:** the design phase is complete (docs proposed 2026-11-29). **No application code yet.** Work proceeds phase by phase per `docs/IMPLEMENTATION_PLAN.md`, with an owner checkpoint after each phase. Do not start a phase without approval.
+
+## Docs map (read the relevant one before changing an area)
+
+| Area | Doc |
+|---|---|
+| Gaps, decisions, risks, stack, lifecycle, KPIs, integrations | `docs/ARCHITECTURE.md` |
+| Tables, constraints, indexes, transactions, retention, seed | `docs/DATABASE_DESIGN.md` |
+| Endpoints, permission matrix, DTOs, errors | `docs/API_DESIGN.md` |
+| Auth, CSRF, authz, uploads, rate limits, headers, privacy | `docs/SECURITY.md` |
+| Tokens, components, copy, glossary, a11y, audit rubric | `docs/DESIGN_SYSTEM.md` |
+| Journeys, IA, demo scenario | `docs/USER_FLOWS.md` |
+| Test strategy, test IDs, visual QA protocol | `docs/TESTING.md` |
+| Acceptance criteria and DoD | `docs/ACCEPTANCE_CRITERIA.md` |
+
+## Non-negotiable rules
+
+1. **Never fabricate anything:** statistics, test results, performance numbers, API availability, news, RSS feeds, or institutional activity. Analytics come only from DB queries with the definitions in ARCHITECTURE §10.3. Demo content is always labelled ("Demo", "Simulacija").
+2. **No fake UI.** No dead buttons, placeholder interactions or hardcoded numbers. Unfinished features are hidden from production builds.
+3. **Authorization happens on the backend, in services, after loading the resource.** Use `core/auth/policies.ts`. Never trust a client-sent `cityId` for staff actions (derive it from the report).
+4. **Users never grant themselves privileges.** Staff authority = `InstitutionMembership` granted by a Super Admin. No shared institution logins.
+5. **Respect provider policies.** OSM tiles load browser-direct with visible attribution, and **never** from tests or CI (use `apps/web/public/test-tiles`). Nominatim: ≤ 1 req/s app-wide via the backend queue, cache, **search on submit only (no autocomplete)**, no bulk/seed geocoding, identifying User-Agent from env (never a personal e-mail).
+6. **News:** headline + link by default. Excerpts and images only with recorded permission. Never show full articles. Sources with `reuse_prohibited` (e.g. Grad Tuzla) stay off until permission is recorded.
+7. **Ask before** downloading files (e.g. photos), moving the repo, pushing, or anything outward-facing.
+
+## Stack pins (verified 2026-11-29). Do not "upgrade" past these without a compatibility check
+
+- Node **24 LTS**, npm workspaces, PostgreSQL **17** (Docker `postgres:17`, extension `pg_trgm`).
+- **Prisma 7.10.1 exact** for `prisma`, `@prisma/client` and `@prisma/adapter-pg`. ⚠ `npm i prisma` installs **8.0.0-rc** (npm `latest` tag). Prisma 7: `prisma-client` generator with `output`, `prisma.config.ts`, driver adapter required, env **not** auto-loaded, ESM only, `migrate dev` does **not** run generate or seed.
+- **TypeScript 6.0.3 exact.** ⚠ TS 7 breaks typescript-eslint (peer `<6.1`). Keep configs TS 7-ready (no `baseUrl`, `moduleResolution: bundler`, `verbatimModuleSyntax`, `erasableSyntaxOnly`).
+- **ESLint 9.x.** ⚠ ESLint 10 breaks `eslint-plugin-jsx-a11y` (peer ≤ 9).
+- **React Router 8** data mode: `createBrowserRouter` from `react-router`, `RouterProvider` from `react-router/dom`. ⚠ `react-router-dom` no longer exists.
+- React 19.3, Vite 8, Tailwind 4 (CSS-first `@theme`, no `tailwind.config.js`), shadcn CLI 4 initialised with **Radix**, Motion 14 (`motion/react`, `LazyMotion`), TanStack Query 5, RHF 7 + zod 4, Recharts 3, Leaflet **1.9.4** + react-leaflet 5 + react-leaflet-cluster 4 (Leaflet 2 is beta: do not use).
+- Express 5, zod 4, argon2 (Argon2id), multer 2, sharp 0.35, pino 10, pg-boss 12, `@asteasolutions/zod-to-openapi` 9 + swagger-ui-express.
+- **Do not add:** `vaul` (unmaintained; use our `BottomSheet`), `react-router-dom`, `rss-parser`, `dotenv` (use Node `--env-file`), date libraries (use `Intl`), axios, Redux/Zustand. Any new dependency needs a written justification plus a peer/version check.
+
+## Layout (planned; update when Phase 0 lands)
+
+```
+apps/api      Express API: src/{config,core,modules/<module>/{routes,controller,service,repository,schemas}}, prisma/
+apps/web      React SPA: src/{app,routes,layouts,features/<feature>,components/{ui,brand,patterns},lib,hooks,i18n,styles}
+packages/shared  zod schemas, enums, lifecycle table, scoring, normalizeForSearch (no node:/DOM/Prisma/React imports)
+e2e/          Playwright specs incl. demo-scenario and visual-capture
+docs/         design docs (keep current)
+```
+
+Commands (to be created in Phase 0): `npm run dev`, `build`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `db:migrate`, `db:seed`, `db:reset`, `openapi`. Infrastructure: `docker compose up -d` (postgres + Mailpit).
+
+## Backend conventions
+
+- Layers: routes (`defineRoute` = Express + zod validation + auth guard + OpenAPI) → controller → service (rules, policies, transactions, audit, notifications) → repository (all Prisma/SQL). Modules call other modules only through services.
+- Errors: throw `AppError` subclasses. They become RFC 9457 Problem Details with a machine `code` (API_DESIGN §2). Never leak Prisma or SQL messages.
+- Strict zod objects (unknown keys → 400) is the mass-assignment defence. Responses are mapped through whitelisting DTO mappers and parsed by response schemas in tests.
+- Raw SQL only through `$queryRaw` tagged templates. `$queryRawUnsafe` and `$executeRawUnsafe` are banned.
+- Timestamps are `@db.Timestamptz(3)`. IDs are UUIDv7. Reports also have a public `number`. Business days use the city time zone.
+- Votes: lock the report row (`SELECT … FOR UPDATE`) and apply counter deltas. Status changes use `expectedStatus` (409 on mismatch). Report creation is idempotent via `clientSubmissionId`.
+- Lifecycle rules live **only** in `packages/shared/lifecycle.ts` (used by API, UI and seed).
+
+## Frontend conventions
+
+- Bosnian UI, English code. All copy via i18n keys. **Sentence case.** Informal "ti". Glossary: "Prijavi problem" (report) vs "Prijavi se" (sign in), "Podržavam" / "Nije prioritet", "Službeni odgovor", "Radni prostor" (DESIGN_SYSTEM §1.3).
+- City names in sentences use the stored grammatical forms (`za ljepše Sarajevo / ljepšu Tuzlu / ljepši Mostar`). Never concatenate.
+- Use semantic tokens only (`bg-surface`, `text-muted`, `status-*`). No raw hex in TSX. shadcn components must be restyled. The default shadcn look is a defect.
+- Status is always icon + label (+ marker badge shape), never colour alone. Key touch targets ≥ 44 × 44.
+- Server state in TanStack Query (keys per feature). Filters and map viewport in URL params. Optimistic updates with rollback for vote, follow, save and read.
+- Every page and async component implements loading (skeleton), empty and error states.
+- `dangerouslySetInnerHTML` is banned. User text renders as text. Linkify http(s) only, with `rel="nofollow ugc noopener noreferrer"`.
+- Respect `prefers-reduced-motion` (`MotionConfig reducedMotion="user"`). No exit animations that delay navigation.
+
+## Testing rules
+
+- Tests must protect real requirements. Use the IDs in `docs/TESTING.md` (e.g. `T-VOTE-03`) in test names. No coverage-padding tests.
+- Integration tests use a real PostgreSQL (transaction rollback per file). Concurrency, constraints and analytics must hit the DB. No third-party network in any automated test (mock servers, Mailpit, local tiles).
+- A new route needs rows in the authorization matrix (the completeness test fails otherwise).
+- **Visual QA** (UI phases and before the presentation): capture every major page at **390, 768, 1440, 1920** (+ 320 overflow check) with `e2e/visual-capture.spec.ts`, review against the DESIGN_SYSTEM §15 rubric, log findings in `docs/VISUAL_AUDIT.md`, fix, re-capture. Report anything that could not be verified.
+- Report test results exactly as they ran. If something was not run, say so.
+
+## Definition of Done (short form; full list in ACCEPTANCE_CRITERIA §1)
+
+UI + API + DB wired · validation + backend authorization · loading/empty/error states · works at 390/768/1440/1920 · keyboard + axe clean · Bosnian i18n · tests green · no critical security issues · docs + OpenAPI updated · nothing fake.
+
+## Environment notes
+
+- Windows dev machine (PowerShell + Git Bash). Docker Desktop is available.
+- The repo currently sits in OneDrive with spaces in the path. Moving it (e.g. `C:\dev\mojgrad`) is recommended before `npm install` (risk R-01). Do not move it without the owner's OK.

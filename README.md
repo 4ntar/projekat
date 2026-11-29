@@ -1,0 +1,62 @@
+# MojGrad.ba
+
+> „Bolji grad počinje od nas."
+
+Civic-tech platform for cities in Bosnia and Herzegovina. Citizens report urban problems with a photo and a map location, support existing reports, and follow a transparent lifecycle. The responsible institutions work through the reports in a dedicated workspace.
+
+- Product specification: [`PROJECT_SPEC.md`](PROJECT_SPEC.md)
+- Architecture and design: [`docs/`](docs/) (start with [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md))
+- Status and plan: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
+
+## Stack
+
+React 19 · TypeScript 6 · Vite 8 · Tailwind CSS 4 · shadcn/ui (Radix) · React Router 8 · TanStack Query 5 · Leaflet. API: Node.js 24 · Express 5 · Prisma 7 · PostgreSQL 17 · zod 4. Exact versions and why they are pinned: [`docs/ARCHITECTURE.md` §5](docs/ARCHITECTURE.md).
+
+## Requirements
+
+- Node.js **24** (`.nvmrc`), npm 11
+- Docker Desktop (for PostgreSQL and Mailpit)
+
+## Getting started
+
+```bash
+cp .env.example .env          # then adjust passwords if you like (development values only)
+docker compose up -d          # PostgreSQL 17 on localhost:5433, Mailpit on :8025 / :1025
+npm install
+npm run db:deploy             # apply database migrations
+npm run dev                   # API on :4000, web app on http://localhost:5173
+```
+
+Useful URLs in development:
+
+| URL | What |
+|---|---|
+| http://localhost:5173 | Web app (proxies `/api` and `/media` to the API) |
+| http://localhost:4000/api/health | API liveness |
+| http://localhost:4000/api/docs | Swagger UI (OpenAPI generated from code) |
+| http://localhost:8025 | Mailpit inbox (verification and reset e-mails) |
+
+PostgreSQL runs on host port **5433**, so it doesn't clash with other local Postgres instances on 5432.
+
+## Scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | API (tsx watch) + web (Vite) together |
+| `npm run build` | Production builds (`apps/api/dist`, `apps/web/dist`) |
+| `npm run lint` / `npm run typecheck` | ESLint 9 / TypeScript strict |
+| `npm test` | Unit and component tests (Vitest) |
+| `npm run test:integration` | API integration tests against the `mojgrad_test` database |
+| `npm run test:e2e` | Playwright end-to-end tests |
+| `npm run db:migrate` | Create and apply a migration in development (`prisma migrate dev`) |
+| `npm run db:deploy` | Apply pending migrations (non-destructive) |
+| `npm run db:seed` | Load demo data |
+| `npm run openapi` | Write `apps/api/openapi.json` |
+
+## Database roles
+
+`docker/postgres/init` creates two roles. **mojgrad_migrator** owns the schema and runs migrations and seeds. **mojgrad_app** is the runtime role, limited to data changes (no DDL, no deleting reports, no editing the audit log). It creates `mojgrad_dev`, `mojgrad_test` and `mojgrad_e2e`. Details: [`docs/DATABASE_DESIGN.md` §12](docs/DATABASE_DESIGN.md).
+
+## Demo data
+
+Demo data is simulated and labelled as such in the UI: reports, institutions and their activity, and news. No real institution or person is represented.

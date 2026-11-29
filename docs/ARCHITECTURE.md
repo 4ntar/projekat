@@ -1,0 +1,799 @@
+# MojGrad.ba — Architecture
+
+| | |
+|---|---|
+| Status | **Proposed. Awaiting the project owner's approval.** No application code exists yet. |
+| Date | 2026-11-29 |
+| Source of truth for requirements | `PROJECT_SPEC.md` (spec §n refers to its sections) and its Addendum A |
+| Companion documents | `DATABASE_DESIGN.md`, `API_DESIGN.md`, `SECURITY.md`, `DESIGN_SYSTEM.md`, `USER_FLOWS.md`, `TESTING.md`, `IMPLEMENTATION_PLAN.md`, `ACCEPTANCE_CRITERIA.md` |
+
+---
+
+## 1. Product overview
+
+**Problem.** Residents of Bosnian-Herzegovinian cities run into the same small, fixable problems every day: potholes, dark streets, illegal dumps, broken benches. They have no simple way to report them, see whether anyone else already did, or follow what happens next. Institutions get complaints scattered across phone calls, e-mail and social media. That gives them no shared picture and no way to show what they have fixed.
+
+**Solution.** MojGrad.ba is a mobile-first civic platform. Citizens report problems with a photo and a map location, support existing reports instead of duplicating them, and follow a transparent lifecycle. Responsible institutions work through those reports in a dedicated workspace, respond officially, and publish proof of resolution. Public analytics built only from real data show how a city is doing.
+
+**Target audience.**
+
+| Audience | What they need | Primary surface |
+|---|---|---|
+| Citizens (guests and registered) | Fast reporting on a phone, seeing what is happening nearby, feeling heard | Mobile web / PWA |
+| Institution staff (city administrations, municipalities, Brčko District government, utilities) | A triage queue, assignment, status updates, official voice, workload analytics | Desktop workspace (works on tablet) |
+| Moderators | Handling flagged content quickly with recorded reasons | Desktop |
+| Platform administrators | Cities, units, categories, institutions, roles, news sources, audit | Desktop |
+| Journalists, NGOs, researchers (secondary) | Transparent public statistics and exports | Public analytics |
+
+**Product principles** (these break ties during design):
+
+1. **Constructive, not adversarial.** The product celebrates resolutions as much as it surfaces problems (spec §2, §13).
+2. **Honest by construction.** No fabricated numbers, sources or institutional activity. Demo content is always labelled (spec §15, §16, §34).
+3. **Phone first, thumb first.** Every citizen flow is designed at 390 px before it is designed at 1440 px (spec §22).
+4. **Officials are accountable people behind institutional identities.** See §4.
+5. **Boring technology, carefully assembled.** A modular monolith, PostgreSQL, and as few moving parts as possible (spec §6, §39).
+
+---
+
+## 2. Requirements analysis
+
+### 2.1 Functional scope map
+
+| Spec § | Capability | Backend module(s) | Priority |
+|---|---|---|---|
+| 8 | Registration, login, sessions, verification, reset, profile | `auth`, `users` | P0 (email verification and reset: P0 when a mail provider is configured, Mailpit in dev) |
+| 4 | Cities, administrative units, city profile | `cities`, `admin-units` | P0 |
+| A | Institution profiles, departments, staff memberships | `institutions` | P0 (core), P1 (self-management by the institution's admin) |
+| 9 | Categories | `categories` | P0 |
+| 9 | Report creation wizard, images, drafts, edit rules | `reports`, `media` | P0 |
+| 9 | Similar-report detection | `reports` (similarity query) | P1 (a cheap version ships with the wizard in P0) |
+| 10 | Lifecycle, history, assignment, resolution feedback, reopen | `lifecycle` | P0 |
+| 11 | Interactive map, bbox queries, clustering, filters | `reports` (map query) + web `map` feature | P0 (heatmap P2) |
+| 12 | Voting, priority scores | `votes`, `reports` | P0 |
+| 13 | Community feed, search, resolved showcase | `reports` | P0 |
+| 14 | Comments, replies, official responses | `comments` | P0 |
+| 15 | Public and municipal analytics, CSV export | `analytics` | P1 (pulse KPIs are P0, because the home page needs them) |
+| 15 | City Health Index | `analytics` | P2 |
+| 16 | Local news, official announcements | `news` | P1 |
+| 17 | Citizen initiatives | `initiatives` | P2 |
+| 18 | In-app notifications, preferences | `notifications` | P1 (needed by presentation step 13) |
+| 19 | Municipal workspace | `lifecycle`, `analytics`, web `workspace` | P0 |
+| 20 | Super-admin panel | `admin` | P1 (minimal staff and institution management ships in P0) |
+| 20, 28 | Audit logs | `audit` | P1 (writing audit rows starts in P0) |
+| 14, 28 | Moderation, content flags | `moderation` | P1 |
+| 30 | PWA, offline drafts | web only | P1 |
+| 31 | WCAG 2.2 AA, i18n | cross-cutting | P0 for structure; English translation is P2 |
+
+### 2.2 Non-functional requirements
+
+| Area | Requirement | How it is verified |
+|---|---|---|
+| Performance | Lighthouse Perf ≥ 90, A11y ≥ 95, BP ≥ 90; LCP ≤ 2.5 s, CLS ≤ 0.1, INP ≤ 200 ms on key public pages (spec §29). These are targets, not promises. | Lighthouse CI on a production build, mobile preset. Results recorded in `docs/PERFORMANCE.md` with the environment, and never estimated. |
+| API latency | p95 ≤ 300 ms for list and detail endpoints, ≤ 800 ms for analytics, on the demo dataset scaled ×10 | Integration benchmark script plus `EXPLAIN ANALYZE` of hot queries |
+| Availability | Non-essential integrations (news, geocoding, mail) never take the app down | Failure-injection tests (`TESTING.md` §4.6) |
+| Security | OWASP Top 10 controls, spec §28 list | `SECURITY.md` §2 mapping plus authorization matrix tests |
+| Accessibility | WCAG 2.2 AA | axe in E2E plus a manual checklist (`TESTING.md` §9) |
+| Localization | Bosnian primary; i18n-ready for en, hr, sr-Latn, sr-Cyrl; Europe/Sarajevo time zone | i18n key lint; unit tests for pluralisation and date formatting |
+| Maintainability | Strict TypeScript everywhere, one module per domain, no cyclic module dependencies | `tsc --noEmit`, ESLint import rules, review |
+| Portability | `docker compose up` plus `npm run dev` on Windows, macOS and Linux | Spike in Phase 0, CI on Linux |
+| Data honesty | Every statistic traces to a documented SQL definition | KPI definitions in §10 plus analytics fixture tests |
+
+### 2.3 Gaps, inconsistencies and decisions
+
+The spec is strong, but it leaves out or contradicts the points below. Each one gets a decision, which the owner may overrule.
+
+| ID | Finding | Decision |
+|---|---|---|
+| G-01 | Statuses are listed, but there is **no transition matrix** and no rule for who may perform each transition. | Explicit state machine (§9), shared by frontend and backend. Only institution staff change status. Backward moves need a reason. |
+| G-02 | **REOPENED** is ambiguous: a working state or a transient one? | A working state. Staff must move it on (to UNDER_REVIEW, VERIFIED, PLANNED, IN_PROGRESS, RESOLVED, REJECTED or DUPLICATE). |
+| G-03 | "Aktivni / U procesu / Riješeni" are undefined. | Defined precisely in §10 and reused everywhere: pulse, analytics, filters. |
+| G-04 | Resolution time is ambiguous for reports that were reopened. | Time from `createdAt` to the **latest** RESOLVED. Reopen counts are reported separately. |
+| G-05 | Entities `Municipality` and `Settlement` assume one hierarchy, but spec §4 says not to assume identical structures (Sarajevo: city → 4 municipalities → local communities; Tuzla: city → local communities; Brčko: district → local communities). | One self-referencing **`AdministrativeUnit`** table with a `type` (MUNICIPALITY, CITY_AREA, LOCAL_COMMUNITY, SETTLEMENT). The `/municipalities` resource group becomes `/administrative-units`. |
+| G-06 | "Municipal Officer" is a global role in §7, but Addendum A introduces institutions. | An officer is a **membership** in an institution scoped to a city, not a global role (§4). |
+| G-07 | "Moderation report" clashes with "report" (the problem report). | The entity is called **`ContentFlag`**. In the UI: "Prijavi neprimjeren sadržaj". |
+| G-08 | Can authors vote on their own reports? Can anyone vote on closed reports? | No to both. The author's support is implicit. Voting is frozen on RESOLVED, REJECTED and DUPLICATE, and existing votes are kept. |
+| G-09 | Edit rules are only "u skladu s pravilima statusa". | The author may edit content only while SUBMITTED, which stops bait-and-switch after votes arrive. Later, the author may only add photos (until terminal) and comments. |
+| G-10 | Reporter privacy: in small communities, publishing a name can deter reporting (retaliation risk). | Per-report **"Objavi anonimno"** flag. The public sees "Anonimno". Staff see the display name but never the e-mail. Anonymous reports never appear on the public profile. |
+| G-11 | The hero copy „Zajedno za ljepši [naziv grada]" is **ungrammatical for most cities**: the accusative and the gender agreement change ("za ljepše Sarajevo", "za ljepšu Tuzlu", "za ljepši Mostar"). | Cities store grammatical forms (nominative, genitive, accusative, locative, gender) per locale. Full table in `DESIGN_SYSTEM.md` §1.4. |
+| G-12 | **"Prijava" means both "report" and "login"** in Bosnian. The nav item "Prijavi" (report) sits next to account actions. | Glossary: auth uses "Prijavi se", "Registracija" and "Nalog". Reporting uses "Prijavi problem" and "prijava (problema)". URL `/prijavi-se` is login, `/prijavi` is the report wizard (`DESIGN_SYSTEM.md` §1.3). |
+| G-13 | Sarajevo/RS context: user content and news may be in **Cyrillic** (Banja Luka, Doboj and Bijeljina feeds are Cyrillic). | Store text as written. Search normalisation transliterates Serbian Cyrillic to Latin and folds diacritics (č→c, đ→dj). i18n plans sr-Cyrl. |
+| G-14 | Spec §16 wants real local news, but the verified feeds carry only "all rights reserved" footers, and Tuzla expressly forbids reproduction (§11.3). | Headline-and-link mode by default. Per-source permission tracking. First-party **official announcements** from institution profiles. Labelled demo items. The owner decides on activation (§15 Q4). |
+| G-15 | The OSM tile server and the Nominatim API **forbid** heavy use, autocomplete, bulk geocoding and offline caching. | Browser fetches tiles directly with attribution. Geocoding is search-on-submit through a backend throttle (1 req/s globally) and a cache. Tests never hit OSM. Production tile and geocoder providers are configurable (§11). |
+| G-16 | Demo seed must not present invented institutional activity as real (spec §34). | Simulated institutions get **generic names** ("Služba za javnu rasvjetu — Sarajevo"), never real company names, and carry a "Simulacija" badge. A global demo banner appears in `DEMO_MODE`. |
+| G-17 | Seed photos: only own, generated or licensed images are allowed. | Category-tinted "bez fotografije" media treatment by default. Optional CC0/CC-BY illustrative photos with stored attribution, downloaded only with the owner's approval. The live demo uses a real phone photo. |
+| G-18 | "Aktivnosti" in the bottom nav is undefined. | The personal activity hub: notifications plus followed reports. The community feed lives on Početna and on `/:city/prijave`. |
+| G-19 | Analytics bucketing time zone is unspecified. | All timestamps are `timestamptz` in UTC. Bucketing uses the city's time zone (`Europe/Sarajevo`). |
+| G-20 | Brčko is a district, not a city. | `City.kind = DISTRICT`, so the UI says "Brčko distrikt BiH". |
+| G-21 | Account deletion rules are missing (spec §26 asks for deletion and archival rules). | Anonymise-in-place. Reports stay as a civic record attributed to "Bivši korisnik". Details in `DATABASE_DESIGN.md` §9. |
+| G-22 | Emergency guidance must exist (spec §9), but the numbers are not given. | Show BiH emergency numbers (122 police, 123 fire, 124 ambulance). **Verify against an official source before launch.** Categories carry a safety hint. |
+| G-23 | 17 categories overlap ("Oštećenja cesta" vs "Udarne rupe"; "Divlje deponije" vs "Neodvezen otpad"). | Group them into 8 families with examples and "kada odabrati" hints in the picker (`DESIGN_SYSTEM.md` §4.2). Staff can reclassify. |
+| G-24 | Share links to reports have no previews: an SPA has no per-page Open Graph tags. | P2: server-side meta injection for `/prijave/:number`. |
+| G-25 | Who may mark duplicates: moderators ("identifikovati duplikate") or officers (status)? | Moderators flag "moguć duplikat", which shows up in the staff queue. Only staff set DUPLICATE, so lifecycle authority stays in one role. |
+| G-26 | Concurrent staff edits of the same report. | Optimistic concurrency: status changes carry `expectedStatus`, and a conflict returns 409. |
+| G-27 | Users on flaky mobile networks resubmit reports. | Each report POST carries a client-generated `clientSubmissionId`. The server returns the same report on retry (idempotent). |
+| G-28 | Spec §32 needs "nedostupnost news API-ja", but the real feeds are third-party sites. | News tests run against a local mock HTTP server. CI never fetches real feeds. |
+| G-29 | Profile statistic "Broj podržanih inicijativa" depends on a P2 module. | Hidden until the initiatives module ships. No placeholder zeros. |
+| G-30 | Registration can be used for account enumeration. | When mail is configured, registration always answers "provjeri e-mail". Without mail, the explicit error is rate-limited (`SECURITY.md` §3.6). |
+
+### 2.4 Risk register
+
+| ID | Risk | L | I | Mitigation |
+|---|---|---|---|---|
+| R-01 | **The project lives in OneDrive with spaces in the path.** OneDrive syncs tens of thousands of `node_modules` files, locks native binaries (Prisma, esbuild, sharp) and slows Docker bind mounts. | H | H | Move the repo to e.g. `C:\dev\mojgrad` before Phase 0 (owner decision), or exclude it from sync. |
+| R-02 | **Version traps.** `npm i prisma` installs **8.0.0-rc.36** (npm `latest` tag). TypeScript 7 breaks typescript-eslint (peer `<6.1`). ESLint 10 breaks jsx-a11y (peer `≤9`). React Router 8 removed `react-router-dom`. Tailwind 4 is CSS-first. Zod 4 and Prisma 7 APIs differ from older tutorials. | H | M | Exact pins (§5), CLAUDE.md rules, a Renovate group per ecosystem. |
+| R-03 | The Prisma 7 + ESM + bundling + Docker chain is new territory. | M | H | Phase 0 spike: dev (tsx), test, prod bundle and Docker image end to end, before any feature work. |
+| R-04 | Native modules (argon2, sharp) on Windows and in Linux images. | M | M | Debian-slim images (glibc). Spike installs them on both. Fallback `@node-rs/argon2`. |
+| R-05 | **Scope breadth**: 29+ pages and 17 modules. Risk of many half-done features. | H | H | Strict P0 gate (`IMPLEMENTATION_PLAN.md`). DoD per feature. Unfinished features are hidden, never faked. |
+| R-06 | News sources have no explicit reuse licence. Some feeds are stale or malformed. | H | M | §11.3: headline-only mode, permission tracking, official announcements, labelled demo. |
+| R-07 | OSM tile and Nominatim policy violations (CI, autocomplete, bulk seeding). | M | H | Local blank tiles in tests. Submit-only search. No geocoding during seed. |
+| R-08 | `vaul` (the shadcn Drawer dependency) is unmaintained ("This repo is unmaintained"). | — | M | Custom accessible `BottomSheet` built on Motion and Radix Dialog primitives. |
+| R-09 | iOS Safari: HEIC photos, sticky footers with the soft keyboard, geolocation prompts. | M | M | Client-side re-encode to WebP/JPEG. `interactive-widget=resizes-content`. Playwright WebKit project. Manual test on a real iPhone. |
+| R-10 | LCP on the hero photo and the map. | M | M | Responsive AVIF/WebP, `fetchpriority=high`, map lazy-loaded below the fold, performance budget (§8.8). |
+| R-11 | Seed realism vs honesty (fake but believable). | M | H | Global demo banner, "Simulacija" badges, `isDemo` flags, deterministic seed. |
+| R-12 | Map accessibility (WCAG). | M | M | The list is the accessible equivalent, keyboard-focusable markers, non-drag alternatives (§8.6). |
+| R-13 | Analytics correctness: off-by-one-day bucketing, survivorship bias in averages. | M | H | Fixture tests with hand-computed answers. The N behind every KPI is shown. |
+| R-14 | Library-managed tables (pg-boss, rate limiter) trigger Prisma "drift detected". | M | M | Separate Postgres schemas (`pgboss`, `ratelimit`) outside Prisma's schema. |
+| R-15 | The generic "shadcn look" reads as AI-generated, which spec §1 explicitly forbids. | H | H | Original token set, signature components, and a visual audit rubric (`DESIGN_SYSTEM.md` §15). |
+| R-16 | Seeding real street names next to fictional problems could mislead. | L | M | Demo banner plus per-report "Simulirani podaci" footnote. No real people or companies. |
+
+L = likelihood, I = impact (L/M/H).
+
+---
+
+## 3. Users, roles and scopes (summary)
+
+| Actor | How assigned | Scope | Notes |
+|---|---|---|---|
+| Guest | — | Public read | Cannot report, vote, comment or flag |
+| Citizen | Registration | Own resources | `User.role = CITIZEN` |
+| Institution staff — `OFFICER` | Super Admin grants an `InstitutionMembership` | The institution's **city** | This is the spec's "Municipal Officer" |
+| Institution staff — `INSTITUTION_ADMIN` | Super Admin | Own institution's profile, departments, and (P1) members | Cannot grant platform roles |
+| Moderator | Super Admin sets `User.role = MODERATOR` | Global, content only | Cannot change lifecycle status |
+| Super Admin | Bootstrap CLI or another Super Admin | Platform | Cannot edit or delete audit logs, cannot change their own role, and the last Super Admin cannot be demoted |
+
+The full permission matrix is in `API_DESIGN.md` §4. Enforcement design is in `SECURITY.md` §5.
+
+---
+
+## 4. Institutional profiles (Addendum A)
+
+The owner asked that citizens **and** the responsible authorities have profiles. The design:
+
+```mermaid
+flowchart LR
+  subgraph Public
+    IP["Institution profile<br/>/institucije/:slug<br/>• verified / simulated badge<br/>• jurisdiction (city, units)<br/>• contacts & emergency line<br/>• departments<br/>• real performance stats<br/>• official responses & announcements"]
+  end
+  U1["Lejla (user account)"] -- "membership: OFFICER<br/>dept: Javna rasvjeta" --> I["Institution<br/>Gradska uprava — Sarajevo (simulacija)"]
+  U2["Mirza (user account)"] -- "membership: INSTITUTION_ADMIN" --> I
+  I --> IP
+  I -- "assigned reports" --> R["Reports"]
+  U1 -- "acts as institution:<br/>status change, official response" --> R
+  R -- "public sees: 'Gradska uprava — Sarajevo · službeni odgovor'" --> Public
+  U1 -. "audit log records the person" .-> A["AuditLog"]
+```
+
+Decisions:
+
+1. **No shared institutional logins.** An institution is an organisation record. People act on its behalf through `InstitutionMembership`. Accountability (audit) and the security basics (individual credentials, revocation) depend on this. Spec §28 requires session hygiene, which shared accounts would break.
+2. **The public sees the institution.** Official responses and status changes render with the institution's name, logo and "Službeni odgovor" treatment. The officer's name appears only if they enable `showNamePublicly`. Internally, audit and history always record the individual.
+3. **Verification states.** `SIMULATED` (demo; badge "Simulacija"), `UNVERIFIED` (created, not yet confirmed), `VERIFIED` (confirmed by a Super Admin after real-world verification, with `verifiedAt` and `verifiedBy`).
+4. **City-scoped authority (P0).** Staff of any institution in city X can triage and progress reports in city X. Assignment says who is responsible. (Spec §7 requires city scoping, and the presentation scenario has one officer do everything.) The P1 option "only the assigned institution may progress status, coordinators may triage" is modelled with `Institution.isCoordinator` but stays off by default.
+5. **Performance stats on profiles** are real queries: assigned, resolved, median time to first response, median time to resolution, reopen rate. A minimum N applies before a median is shown.
+6. **Official announcements (P1)** published from institution profiles feed the local news section. That gives a first-party source that needs no third-party licence (§11.3).
+
+---
+
+## 5. Technology stack (verified 2026-11-29)
+
+Versions were read from the public npm registry on 2026-11-29. "Pin" is the version line we will install. Exact versions are locked in `package-lock.json`.
+
+### 5.1 Platform
+
+| Component | Choice | Notes |
+|---|---|---|
+| Runtime | **Node.js 24 LTS** ("Krypton", local 24.21.0, latest 24.22.3) | Node 26 is the newer LTS ("Lithium", 26.13.1). We stay on 24 because it is installed locally and every dependency supports it. Upgrading is a one-line change. All engines constraints checked (e.g. `jsdom` needs ≥ 24.15, React Router 8 needs ≥ 22.22). |
+| Package manager | **npm 11 workspaces** | Already installed. pnpm/Turborepo are not justified for 3 packages. |
+| Database | **PostgreSQL 17** (`postgres:17` image) | Mature and universally supported by managed hosts. Images for 18 and 19 exist. 18 is a candidate after the Prisma compatibility check in Phase 0. PostGIS path: `postgis/postgis:17-3.7` (§12). |
+| Extensions | `pg_trgm` (contrib) | Trigram similarity for search and duplicate detection. No `unaccent`: normalisation happens in the application (`DATABASE_DESIGN.md` §6.3). |
+| Containers | Docker 29 / Compose v5 (installed, daemon running) | Debian-slim based images (glibc) for native modules |
+
+### 5.2 Frontend
+
+| Package | Latest seen | Pin | Why / notes |
+|---|---|---|---|
+| react, react-dom | 19.3.1 | ^19.3 | Required by React Router 8 (≥ 19.2.7) and react-leaflet 5 |
+| vite | 8.4.0 | ^8.4 | Rolldown-based. Node ≥ 22.12. |
+| @vitejs/plugin-react | 6.3.0 | ^6.3 | Requires Vite 8 |
+| typescript | **7.0.2** | **6.0.3 (exact)** | TS 7 (native compiler) is not yet supported by typescript-eslint 8.74 (peer `>=4.8.4 <6.1.0`). Configs stay TS 7-ready: no `baseUrl`, `moduleResolution: bundler`, `verbatimModuleSyntax`, `erasableSyntaxOnly`. |
+| tailwindcss + @tailwindcss/vite | 4.3.5 | ^4.3 | CSS-first config (`@theme`). No `tailwind.config.js`. |
+| shadcn (CLI) | 4.23.1 | dev tool | Generates component source into the repo. Initialise with **Radix** primitives (spec §5), then restyle with our tokens. |
+| radix-ui | 1.8.1 | ^1.8 | Unified package |
+| motion | 14.14.0 | ^14 | `motion/react`. Use `LazyMotion` + `m` to keep the bundle small. |
+| lucide-react | 1.84.0 | ^1 | Plus custom category glyphs drawn on Lucide's grid (`DESIGN_SYSTEM.md` §9) |
+| react-router | **8.5.3** | ^8.5 | Data mode (`createBrowserRouter`; `RouterProvider` from `react-router/dom`). **`react-router-dom` no longer exists in v8.** ESM-only, middleware always on. |
+| @tanstack/react-query | 5.108.4 | ^5 | Server state, caching, dedup, optimistic updates |
+| @tanstack/react-virtual | 3.14.29 | ^3 | Virtualised lists (map list panel, long feeds) |
+| react-hook-form + @hookform/resolvers | 7.92.0 / 7.0.9 | ^7 | v8 is still beta. The resolvers support zod ^4. |
+| zod | 4.6.7 | ^4.6 | Shared with the backend (`packages/shared`) |
+| recharts | 3.11.3 | ^3 | Lazy-loaded only on analytics routes |
+| leaflet | 1.9.4 | 1.9.4 | 2.0 is still **beta.5**. react-leaflet 5 declares `leaflet ^1.9`. |
+| react-leaflet | 5.0.0 | ^5 | Peer react ^19. v6 is a beta. |
+| react-leaflet-cluster | 4.1.3 | ^4 | Declares react-leaflet ^5. Wraps `leaflet.markercluster` ^1.5.3 (spiderfy, `zoomToShowLayer`). |
+| leaflet.heat | 1.0.1 | ^1 (P2) | README says it works with Leaflet 1.9 and 2.0. Only for the optional heatmap. The density grid is server-side (§10.3). |
+| sonner | 2.0.8 | ^2 | Toasts (shadcn convention) |
+| vite-plugin-pwa | 2.0.0 | ^2 | Peer includes Vite 8. Workbox 7.4. |
+| idb-keyval | 6.3.0 | ^6 | IndexedDB for drafts with photo blobs (localStorage cannot hold them) |
+| i18next + react-i18next | 27.2.10 / 18.0.3 | ^27 / ^18 | Namespaces, lazy locales, `Intl.PluralRules` plurals (Bosnian one/few/other) |
+| @fontsource-variable/inter, …/manrope | 5.3.0 | ^5 | Self-hosted (no Google Fonts CDN, which is a privacy concern), latin-ext plus cyrillic subsets via `unicode-range` |
+| clsx, tailwind-merge, class-variance-authority | 2.1.1 / 3.7.1 / 0.7.1 | — | shadcn conventions |
+
+**Deliberately not used:** `vaul` (unmaintained, see R-08), `embla-carousel` (CSS scroll-snap is enough), `date-fns` and other date libraries (the `Intl` APIs cover `bs-BA` formatting and relative time), axios (a small typed `fetch` wrapper is enough), Redux/Zustand (TanStack Query plus URL state cover our needs), `cmdk` (only if a command palette is added later).
+
+### 5.3 Backend
+
+| Package | Latest seen | Pin | Why / notes |
+|---|---|---|---|
+| express | 5.3.0 | ^5.3 | Rejected promises reach the error handler natively. path-to-regexp v8 syntax. |
+| prisma, @prisma/client, @prisma/adapter-pg | **8.0.0-rc.36** tagged `latest` / 7.10.1 | **7.10.1 (exact, all three)** | Prisma 7: `prisma-client` generator with an explicit `output`, `prisma.config.ts` holds connection and seed settings, **a driver adapter is required**, env vars are not auto-loaded, ESM only, `migrate dev` no longer seeds or generates. |
+| pg | 8.23.1 | ^8.23 | Driver for the adapter. Configure pool timeouts explicitly (Prisma 7 inherits pg's no-timeout default). |
+| zod | 4.6.7 | ^4.6 | Validation plus the OpenAPI source |
+| argon2 | 0.45.2 | ^0.45 | Argon2id with PHC strings and `needsRehash`. Fallback: `@node-rs/argon2` 2.2.2. |
+| helmet | 8.3.0 | ^8 | Security headers for API responses |
+| rate-limiter-flexible | 11.6.2 | ^11 | In-memory limits plus Postgres-backed brute-force counters (schema `ratelimit`) |
+| multer | 2.5.0 | ^2 | Multipart parsing (memory storage, strict limits) |
+| sharp | 0.35.6 | ^0.35 | Decode-validate, auto-orient, strip metadata, resize, WebP |
+| pino, pino-http (+ pino-pretty dev) | 10.4.0 / 11.0.0 | ^10 / ^11 | Structured JSON logs with redaction |
+| @asteasolutions/zod-to-openapi | 9.1.0 | ^9 | Peer zod ^4. OpenAPI 3.1 is generated from the same schemas the routes validate with. |
+| swagger-ui-express | 5.0.1 | ^5 | Spec §5 asks for Swagger. Disabled by default in production. |
+| pg-boss | 12.40.0 | ^12 | Postgres-backed jobs: cron, retries, a record of failed jobs (spec §33). No Redis. |
+| nodemailer | 10.6.1 | ^10 | SMTP. Mailpit in development. |
+| fast-xml-parser | 5.12.1 | ^5 | RSS/Atom parsing with our own normalisation (the real feeds have locale-specific dates and relative links, §11.3). `rss-parser` was rejected: no release since 2023. |
+| @aws-sdk/client-s3 | 3.1179.0 | ^3 | S3-compatible storage driver (production) |
+| tsx | 4.23.15 | ^4 | Dev runner |
+| tsdown / esbuild | 0.23.7 / 0.28.2 | decided in the Phase 0 spike | Production bundle of the API, including workspace sources and the Prisma-generated client |
+
+### 5.4 Quality tooling
+
+| Package | Latest seen | Pin | Notes |
+|---|---|---|---|
+| vitest (+ @vitest/coverage-v8) | 5.1.2 | ^5.1 | Peer Vite ≤ 8 |
+| @testing-library/react / user-event / jest-dom | 16.3.3 / 14.6.13 / 8.0.0 | — | jest-dom 8 requires vitest 5 |
+| jsdom | 31.0.1 | ^31 | Node ≥ 24.15 |
+| msw | 3.0.8 | ^3 | Network mocking in component tests |
+| supertest | 7.3.2 | ^7 | HTTP integration tests |
+| @playwright/test, @axe-core/playwright | 1.65.1 / 4.14.1 | — | E2E, visual QA, accessibility |
+| @lhci/cli | 0.16.1 | — | Lighthouse CI |
+| eslint + @eslint/js | **10.16.0** latest | **9.39.x** | `eslint-plugin-jsx-a11y` 6.10.2 peer allows ESLint ≤ 9 |
+| typescript-eslint | 8.74.0 | ^8.74 | Supports ESLint 9/10 and TS < 6.1 |
+| eslint-plugin-react-hooks, eslint-plugin-jsx-a11y | 7.1.1 / 6.10.2 | — | |
+| prettier | 3.10.1 | ^3 | |
+| @types/node | 26.x latest | **^24** | Matches the runtime |
+| fake-indexeddb, autocannon, gitleaks (CI) | — | checked at install | Supporting test tools: IndexedDB in jsdom, API load smoke, secret scanning |
+
+---
+
+## 6. System architecture
+
+### 6.1 Context
+
+```mermaid
+flowchart TB
+  citizen(["Citizen / Guest<br/>mobile browser, PWA"])
+  staff(["Institution staff<br/>desktop"])
+  mod(["Moderator / Super Admin"])
+  subgraph platform["MojGrad.ba"]
+    web["Web app (SPA, PWA)"]
+    api["API + job worker<br/>(modular monolith)"]
+    db[("PostgreSQL 17")]
+    obj[("Object storage<br/>local disk / S3")]
+  end
+  tiles["Map tile provider<br/>OSM (demo) / CARTO etc. (prod)"]
+  geo["Geocoder<br/>Nominatim (demo) / Geoapify etc. (prod)"]
+  news["News sources<br/>RSS/Atom feeds, optional news API"]
+  mail["SMTP provider<br/>(Mailpit in dev)"]
+
+  citizen --> web
+  staff --> web
+  mod --> web
+  web -- "HTTPS JSON /api/v1" --> api
+  web -- "tiles fetched directly by browser" --> tiles
+  api --> db
+  api --> obj
+  web -- "images /media/*" --> obj
+  api -- "throttled 1 rps, cached" --> geo
+  api -- "scheduled, SSRF-guarded" --> news
+  api --> mail
+```
+
+### 6.2 Containers and deployment
+
+```mermaid
+flowchart LR
+  subgraph prod["Production (reference: one VM + Docker Compose)"]
+    caddy["Caddy<br/>TLS, HTTP/2-3, compression<br/>serves SPA build<br/>proxies /api, /media"]
+    apiC["api container<br/>Node 24, non-root<br/>ROLE=api (+worker)"]
+    pg[("postgres:17<br/>or managed Postgres")]
+    s3[("S3-compatible bucket")]
+    bk["backup job<br/>pg_dump → bucket"]
+  end
+  browser["Browser"] --> caddy
+  caddy --> apiC
+  apiC --> pg
+  apiC --> s3
+  bk --> pg
+  bk --> s3
+```
+
+- **Same origin.** The SPA and the API are served from one origin (`https://mojgrad.ba`, `/api/*` proxied). That removes CORS, makes `SameSite=Lax` cookies first-party, and keeps CSRF simple (`SECURITY.md` §4). In development, the Vite dev server proxies `/api` and `/media` to the API, so dev is same-origin too.
+- **Worker.** pg-boss workers run in the API process by default (`ROLE=all`). Setting `ROLE=api` / `ROLE=worker` splits them into two containers from the same image when load justifies it.
+- **Environments.**
+
+| | Development | CI / test | Production |
+|---|---|---|---|
+| Apps | `npm run dev` on the host (HMR) | built apps or Vite preview | Docker images |
+| DB | compose `postgres:17` (`mojgrad_dev`) | GitHub Actions service container (`mojgrad_test`) | managed or compose |
+| Mail | compose Mailpit (web UI on :8025) | `MAIL_DRIVER=memory` (integration), Mailpit service (E2E) | SMTP provider |
+| Storage | local disk `./storage` | temp dir | S3-compatible |
+| Tiles | OSM standard (attribution) | **local blank tiles** (no third-party traffic) | configurable provider |
+| Geocoder | Nominatim via throttle | mock server | configurable provider |
+| News | demo plus enabled sources | mock server | enabled sources |
+
+### 6.3 Repository layout
+
+```
+mojgrad/
+├─ apps/
+│  ├─ api/                    Express API (+ jobs)
+│  │  ├─ prisma/              schema.prisma, migrations/, seed/
+│  │  ├─ prisma.config.ts
+│  │  ├─ src/
+│  │  │  ├─ app.ts            express app factory (used by tests)
+│  │  │  ├─ server.ts         bootstrap, listen, graceful shutdown
+│  │  │  ├─ config/           zod-validated env
+│  │  │  ├─ core/             http, errors, auth, security, logging, db, storage, images, mail, jobs, geo, cache, openapi
+│  │  │  ├─ modules/          one folder per domain module (§7.2)
+│  │  │  └─ generated/prisma/ Prisma client output (git-ignored)
+│  │  └─ test/                integration tests, factories, mock servers
+│  └─ web/                    React SPA
+│     ├─ public/              icons, manifest assets, blank test tiles
+│     └─ src/                 (§8.1)
+├─ packages/
+│  └─ shared/                 zod schemas, enums, lifecycle table, scoring, KPI ids, constants (no Node/DOM deps)
+├─ e2e/                       Playwright specs, fixtures, visual-audit script
+├─ docker/                    Dockerfiles, Caddyfile, postgres init (roles, extensions)
+├─ docs/
+├─ .github/workflows/
+├─ docker-compose.yml         dev infrastructure (postgres, mailpit, optional minio)
+├─ docker-compose.prod.yml
+├─ .env.example
+├─ package.json               workspaces + root scripts
+├─ tsconfig.base.json
+├─ eslint.config.js
+├─ CLAUDE.md
+└─ PROJECT_SPEC.md
+```
+
+`packages/shared` is an internal package that exports TypeScript source. Vite and tsx consume it directly, and the production API bundle inlines it. **Rule:** shared code imports nothing from `node:*`, the DOM, Prisma or React.
+
+---
+
+## 7. Backend architecture
+
+### 7.1 Layers and request pipeline
+
+```
+routes      → HTTP binding: path, method, auth guard, zod validation, OpenAPI registration
+controller  → maps validated HTTP input to service calls and service results to DTOs
+service     → business rules, policies, transactions, side effects (notifications, audit)
+repository  → all Prisma / SQL access for the module (select only needed fields)
+```
+
+A single `defineRoute()` helper registers the Express handler **and** the OpenAPI operation from the same zod schemas, so docs cannot drift from validation (`API_DESIGN.md` §9).
+
+Middleware order (top to bottom):
+
+1. `requestId` (accepts a valid inbound `X-Request-Id` from the trusted proxy, otherwise generates a UUIDv7, and echoes it back)
+2. `pino-http` logger (redaction, route pattern instead of raw URL, coarse coordinates)
+3. `helmet` (API headers) and `trust proxy` (configured hop count)
+4. body parsers with size limits (JSON 100 kB; multipart only on upload routes)
+5. `session` (cookie → hashed token lookup → actor context, sliding idle expiry)
+6. `originGuard` + `csrfGuard` on unsafe methods
+7. rate limiters (global and per route)
+8. routes (`/api/v1/*`, `/api/health*`, `/api/docs` when enabled)
+9. 404 handler, then the central error handler (RFC 9457 Problem Details)
+
+### 7.2 Module catalog
+
+| Module | Responsibility | Depends on | Pri. |
+|---|---|---|---|
+| `auth` | Register, login, logout, session, CSRF token, verification, reset | users, mail, audit | P0 |
+| `users` | Profile, settings, sessions list, notification preferences, deletion, public profile, stats | cities, media | P0 |
+| `cities` | Cities, city profile, grammar forms | — | P0 |
+| `admin-units` | Administrative unit hierarchy, point-to-unit suggestion | cities | P0 |
+| `institutions` | Institutions, departments, memberships, public profile stats, announcements (P1) | cities, admin-units, categories, audit | P0 |
+| `categories` | Category catalogue | — | P0 |
+| `media` | Upload pipeline, storage driver, variants, quarantine | storage, images | P0 |
+| `reports` | Create, edit, delete, detail, feed, search, map bbox query, similar reports, follow, save | cities, admin-units, categories, media, audit | P0 |
+| `votes` | Votes with transactional counters | reports | P0 |
+| `comments` | Comments, replies, official responses | reports, institutions, notifications | P0 |
+| `lifecycle` | State machine, status changes, history, assignment, triage, resolution feedback, reopen review | reports, institutions, media, notifications, audit, analytics-cache | P0 |
+| `notifications` | Creation, listing, unread count, preferences, dedupe | users | P1 |
+| `analytics` | Pulse, public KPIs, time series, categories, areas, density grid, municipal KPIs, CSV | reports (read-only SQL) | P0 pulse / P1 rest |
+| `news` | Sources, provider adapters, refresh jobs, articles, merged feed | cities, institutions, jobs | P1 |
+| `moderation` | Content flags, moderation actions, queue | reports, comments, media, audit, notifications | P1 |
+| `admin` | Super-admin CRUD (cities, units, categories, institutions, users and roles, news sources), system stats | most modules, through their services | P1 |
+| `audit` | Append-only audit writer and read API | — | P0 writer / P1 viewer |
+| `geocoding` | Forward and reverse geocoding proxy, throttle, cache | geo core | P0 |
+| `initiatives` | Initiatives, support, participation, updates | cities, media, notifications | P2 |
+
+**Dependency rules.** Modules call each other only through exported service functions, never another module's repository. `audit` and `notifications` are leaf modules: they write rows and import no domain modules. Cycles are forbidden and enforced with an ESLint `import/no-cycle`-style rule or `dependency-cruiser`, decided in Phase 0.
+
+### 7.3 Cross-cutting concerns
+
+| Concern | Design |
+|---|---|
+| Config | `config/env.ts` parses `process.env` with zod at startup and fails fast with readable errors. Node's native `--env-file` loads `.env` (no `dotenv`). `prisma.config.ts` loads env explicitly (Prisma 7 does not). |
+| Errors | `AppError` subclasses map to status codes. Prisma known errors are mapped (P2002 → 409, P2025 → 404). Unknown errors return a 500 with `requestId` only. Messages are localisable codes (`API_DESIGN.md` §2). |
+| Actor context | `req.actor = { userId, role, emailVerified, memberships: [{institutionId, cityId, role, departmentId}] }`, loaded once per request with the session. |
+| Policies | `core/auth/policies.ts` has pure functions (`canManageReport(actor, report)`, …) that are unit-tested exhaustively and called from services after loading the resource (`SECURITY.md` §5). |
+| Transactions | `db.$transaction(async tx => …)`. Repositories accept `tx`. Row locks via `SELECT … FOR UPDATE` where documented (`DATABASE_DESIGN.md` §8). |
+| Storage | `StorageDriver { put, delete, move, publicUrl }` with `LocalDiskStorage` (dev) and `S3Storage` (prod). Keys are random UUID paths, never user filenames. |
+| Images | `core/images` pipeline (`SECURITY.md` §7): decode-validate → orient → strip → 400/800/1600 px WebP → 16 px placeholder. |
+| Mail | `Mailer { send(template, to, data) }` with `smtp`, `memory` (tests) and `none` drivers. Templates are plain text plus simple HTML, in Bosnian. |
+| Jobs | pg-boss in schema `pgboss`. Handlers are registered by modules (§7.4). Failed jobs stay visible to Super Admin. |
+| Cache | An in-process TTL cache for public read models (cities, categories, pulse, analytics). Explicit invalidation on lifecycle events. A Redis adapter only when a second API instance exists (spec §5). |
+| Geo | `core/geo` has bbox math, haversine distance, and point-in-polygon for unit suggestion (GeoJSON boundaries when available). |
+| OpenAPI | Registry plus generator. `/api/v1/openapi.json` and `/api/docs` (Swagger UI) appear when `OPENAPI_DOCS_ENABLED=true`. |
+| Time | `core/time` defines `now()` (injectable clock for tests), city time-zone helpers, and duration formatting for analytics. |
+
+### 7.4 Background jobs
+
+| Job | Schedule / trigger | Notes | Pri. |
+|---|---|---|---|
+| `media.purgeOrphans` | hourly | Deletes PENDING uploads older than 24 h (DB row and storage objects) | P0 |
+| `sessions.purgeExpired` | daily | Deletes sessions expired more than 7 days ago, and used or expired auth tokens | P0 |
+| `reports.scrubDeleted` | daily | Scrubs the content of author-deleted reports older than 30 days and deletes their images. Rows and history are kept. | P1 |
+| `news.refreshSource` | per source (`refreshIntervalMinutes`, default 60) | Conditional GET, parse, dedupe, health tracking, exponential backoff | P1 |
+| `notifications.purgeOld` | weekly | Read notifications older than 180 days | P1 |
+| `mail.send` | on demand | Verification, reset and (P2) notification e-mails, with retry and backoff | P0/P2 |
+| `analytics.reconcileCounters` | nightly | Recomputes vote, comment and follower counters and **logs** any drift (it does not hide drift silently) | P1 |
+
+---
+
+## 8. Frontend architecture
+
+### 8.1 Structure
+
+```
+apps/web/src/
+├─ main.tsx
+├─ app/            providers (QueryClient, Router, i18n, MotionConfig, Toaster), error boundary, session bootstrap
+├─ routes/         route tree (lazy), guards (requireAuth, requireStaff, requireRole), route metadata
+├─ layouts/        PublicShell, FocusedFlowLayout (wizard), AuthLayout, WorkspaceShell, AdminShell
+├─ features/       auth, home, cities, reports (feed, detail, create, edit, mine, saved), map, analytics,
+│                  news, notifications, profile, settings, institutions, workspace, moderation, admin,
+│                  initiatives (P2), legal, system (404, 403, offline)
+│                  each feature: pages/, components/, api.ts (query/mutation hooks), keys.ts, utils
+├─ components/
+│  ├─ ui/          shadcn-generated Radix primitives, restyled with tokens
+│  ├─ brand/       Logo, mark, demo banner, simulation badge
+│  └─ patterns/    StatusPill, CategoryGlyph, ReportCard (4 variants), VoteControl, Timeline, KpiTile,
+│                  EmptyState, ErrorState, Skeletons, PageHeader, FilterBar, BottomSheet, ImageUploader,
+│                  Gallery, LocationPicker, CitySwitcher, ConfirmDialog, OfflineBanner, DataTable
+├─ lib/            api client (fetch + CSRF + Problem parsing), format (Intl bs-BA), geo, image compression,
+│                  drafts (idb-keyval), search normalisation (from shared), cn()
+├─ hooks/          useMediaQuery, useReducedMotion, useGeolocation, useOnlineStatus, useDebouncedValue
+├─ i18n/           bs (default), en (P2) resources, typed keys
+└─ styles/         tokens.css (@theme), base.css
+```
+
+### 8.2 Route map
+
+Bosnian, human-readable URLs. City-scoped pages live under `/:citySlug`. City slugs are validated against a **reserved list** shared with the backend (`prijave`, `prijavi`, `profil`, `admin`, …), so static routes never collide with city routes.
+
+| # (spec §24) | Page | Path | Access | Layout |
+|---|---|---|---|---|
+| 1 | Landing | `/` (redirects to `/:city` when a preferred city is known), `/o-platformi` | public | PublicShell |
+| 2 | Login | `/prijavi-se` | guest | AuthLayout |
+| 3 | Register | `/registracija` | guest | AuthLayout |
+| 4 | Forgot password | `/zaboravljena-lozinka`, `/nova-lozinka?token=` | guest | AuthLayout |
+| — | Verify e-mail | `/potvrda-emaila?token=` | public | AuthLayout |
+| 5 | City selection | `/gradovi` | public | PublicShell |
+| 6 | Personalised home | `/:citySlug` | public (personalised when signed in) | PublicShell |
+| 7 | Interactive map | `/:citySlug/mapa` | public | PublicShell (full-bleed) |
+| 8 | Community feed | `/:citySlug/prijave` | public | PublicShell |
+| 9 | Report details | `/prijave/:number` | public (hidden content: author and staff only) | PublicShell |
+| 10 | Create report | `/prijavi` | citizen | FocusedFlowLayout |
+| 11 | Edit report | `/prijave/:number/uredi` | author, while SUBMITTED | FocusedFlowLayout |
+| 12 | City overview | `/:citySlug/o-gradu` | public | PublicShell |
+| 13 | City analytics | `/:citySlug/analitika` | public | PublicShell |
+| 14 | Resolved issues | `/:citySlug/rijeseno` | public | PublicShell |
+| 15 | Local news | `/:citySlug/vijesti` | public | PublicShell |
+| — | Institutions | `/:citySlug/institucije`, `/institucije/:slug` | public | PublicShell |
+| 16 | Notifications / activity | `/aktivnosti` (tabs: Obavijesti, Praćeno) | citizen | PublicShell |
+| 17 | User profile | `/profil` (own), `/korisnici/:userId` (public) | citizen / public | PublicShell |
+| 18 | My reports | `/profil/prijave` | citizen | PublicShell |
+| 19 | Saved reports | `/profil/sacuvano` | citizen | PublicShell |
+| 20 | Account settings | `/postavke` (profil, sigurnost i sesije, obavijesti, privatnost, brisanje naloga) | citizen | PublicShell |
+| 21 | Privacy policy | `/privatnost` | public | PublicShell |
+| 22 | Terms of use | `/uslovi-koristenja` | public | PublicShell |
+| — | Data sources & attribution | `/izvori-podataka` | public | PublicShell |
+| 23 | Municipal dashboard | `/radni-prostor` | staff | WorkspaceShell |
+| 24 | Report management | `/radni-prostor/prijave`, `/radni-prostor/prijave/:number` | staff (city-scoped) | WorkspaceShell |
+| — | Operational map | `/radni-prostor/mapa` | staff | WorkspaceShell |
+| 25 | Municipal analytics | `/radni-prostor/analitika` | staff | WorkspaceShell |
+| — | Institution management | `/radni-prostor/institucija` | institution admin (P1) | WorkspaceShell |
+| — | Activity history | `/radni-prostor/aktivnost` | staff | WorkspaceShell |
+| 26 | Super-admin dashboard | `/admin` (+ `/admin/gradovi`, `/jedinice`, `/institucije`, `/korisnici`, `/kategorije`, `/izvori-vijesti`, `/audit`, `/sistem`) | super admin | AdminShell |
+| 27 | Moderation | `/moderacija` | moderator, super admin | WorkspaceShell |
+| 28 | Not found | `*` | public | PublicShell |
+| 29 | Access denied | rendered by guards; `/zabranjen-pristup` | public | PublicShell |
+| — | Offline fallback | served by the service worker | public | minimal |
+| P2 | Initiatives | `/:citySlug/inicijative`, `/inicijative/:id`, `/inicijative/nova` | public / citizen | PublicShell |
+| dev | UI gallery | `/dev/ui` (excluded from production builds) | dev only | — |
+
+Guards fetch the session once (TanStack Query `['session']`). Client guards are a UX convenience only. **Every rule is enforced by the API.**
+
+### 8.3 Server state and caching
+
+| Data | Query key | staleTime | Notes |
+|---|---|---|---|
+| Session | `['session']` | 5 min | Refetched on focus. Holds the CSRF token in memory only. |
+| Cities, categories | `['cities']`, `['categories']` | 1 h | Also cached in the service worker (stale-while-revalidate, public) |
+| Feed pages | `['reports', filters]` | 30 s | Infinite query with cursors |
+| Map points | `['reports-map', bboxRounded, filters]` | 30 s | bbox rounded to tile-like steps so small pans reuse the cache. `placeholderData: keepPreviousData`. |
+| Report detail | `['report', id]` | 30 s | Seeded from card data for instant navigation |
+| Comments, history | `['report', id, 'comments']` … | 30 s | |
+| Unread count | `['notifications', 'unread']` | — | Polls every 60 s while visible. SSE in P2. |
+| Analytics | `['analytics', city, range]` | 5 min | |
+
+Optimistic updates (with rollback and a toast on failure): vote, follow, save, mark notification read. Mutations invalidate their precise keys. A lifecycle change invalidates `report`, `reports`, `reports-map` and `analytics` for that city.
+
+### 8.4 Forms and validation
+
+React Hook Form + `zodResolver` with the **same zod schemas** the API uses (`packages/shared/schemas`). Server Problem responses that carry field errors map back onto form fields. The report wizard is one form validated per step (`trigger(stepFields)`). It persists a debounced draft to IndexedDB, photos included.
+
+### 8.5 UI state
+
+Filters, sort, search, map viewport and selected report live in the **URL search params**, so shareable links restore the same view. Ephemeral UI state (sheet snap point, open dialogs) uses local component state. Map ↔ list selection sync uses a small context.
+
+### 8.6 Map architecture
+
+- `react-leaflet` 5 with a `TileLayer` configured by env (`VITE_MAP_TILE_URL`, attribution, max zoom). The attribution is always visible.
+- Data: `GET /reports/map?bbox=…` on `moveend` (debounced 250 ms). The server caps results at 2,000 points and returns `truncated: true` with the prompt "Približi mapu za sve prijave". Points are lightweight (`API_DESIGN.md` §6.3).
+- Clustering: `react-leaflet-cluster` with `chunkedLoading`. Custom cluster icons show the count and a status ring (P1 polish).
+- Markers: `divIcon` pins with the category glyph. Fill and badge show status, using **shape and badge, not colour alone**. Selected and hovered states are synced with the list.
+- Desktop (≥ 1024 px): split view, a virtualised list (400–440 px) plus the map. Clicking a list item calls `zoomToShowLayer` and opens the preview. Clicking a marker scrolls to and highlights the list item.
+- Mobile: a full-bleed map, floating controls (locate, reset, layers) at ≥ 44 px, and a **non-modal BottomSheet** with snap points (peek / half / full). Preview cards render in the sheet, never as Leaflet popups.
+- Accessibility: markers are keyboard-focusable with full `aria-label`s. "Prikaži kao listu" switches to an equivalent list. Buttons offer an alternative to dragging the sheet (WCAG 2.5.7). A skip link jumps past the map.
+- The Leaflet bundle is lazy-loaded per route. The home page shows a lightweight map preview that loads on viewport intersection.
+
+### 8.7 PWA and offline
+
+- `vite-plugin-pwa` (generateSW): precaches the app shell and hashed assets, serves an offline fallback page, and uses stale-while-revalidate only for **public, unauthenticated** GETs (cities, categories).
+- **Never cached by the service worker:** authenticated API responses, `/api/v1/auth/*`, map tiles (provider policy), uploads.
+- Drafts: IndexedDB (`idb-keyval`) stores the form state and compressed photo blobs. The draft UI says "Nije poslano — sačuvano samo na ovom uređaju" until the API confirms creation.
+- An online/offline banner (`navigator.onLine` plus failed-fetch detection). Submit is disabled offline, with a clear explanation. No background sync in P1. It is a P2 option where supported.
+
+### 8.8 Performance budget (initial, revised after the Phase 1 measurement)
+
+| Asset | Budget (gzip) |
+|---|---|
+| Entry JS for `/:city` (home) | ≤ 200 kB |
+| Map route chunk (Leaflet + cluster + map UI) | ≤ 90 kB extra |
+| Analytics route chunk (Recharts) | ≤ 130 kB extra |
+| CSS total | ≤ 35 kB |
+| Fonts on first paint | ≤ 2 woff2 files (Inter latin + latin-ext). Manrope is loaded for headings with `font-display: swap`. |
+| Hero image | AVIF/WebP, responsive `srcset`, ≤ 120 kB at 390 px width |
+
+---
+
+## 9. Report lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> SUBMITTED : citizen submits
+  SUBMITTED --> UNDER_REVIEW
+  SUBMITTED --> VERIFIED
+  SUBMITTED --> REJECTED : reason required
+  SUBMITTED --> DUPLICATE : canonical + reason
+  UNDER_REVIEW --> VERIFIED
+  UNDER_REVIEW --> REJECTED : reason required
+  UNDER_REVIEW --> DUPLICATE : canonical + reason
+  VERIFIED --> PLANNED
+  VERIFIED --> IN_PROGRESS
+  VERIFIED --> RESOLVED : public note
+  VERIFIED --> REJECTED : reason (e.g. not in jurisdiction)
+  VERIFIED --> DUPLICATE
+  PLANNED --> IN_PROGRESS
+  PLANNED --> RESOLVED : public note
+  PLANNED --> VERIFIED : reason (plan cancelled)
+  IN_PROGRESS --> RESOLVED : public note (+ evidence encouraged)
+  IN_PROGRESS --> PLANNED : reason (rescheduled)
+  RESOLVED --> REOPENED : staff decision or accepted reopen request, reason required
+  REOPENED --> UNDER_REVIEW
+  REOPENED --> VERIFIED
+  REOPENED --> PLANNED
+  REOPENED --> IN_PROGRESS
+  REOPENED --> RESOLVED
+  REOPENED --> REJECTED
+  REOPENED --> DUPLICATE
+  REJECTED --> UNDER_REVIEW : re-review, reason required
+  DUPLICATE --> UNDER_REVIEW : unlinked, reason required
+```
+
+Rules (encoded once in `packages/shared/lifecycle.ts` and tested exhaustively):
+
+- **Who:** only active staff of an institution in the report's city. Citizens never change status. The author may delete their own report while SUBMITTED, which is a soft delete, not a status.
+- **Reasons:** required for REJECTED, DUPLICATE, REOPENED and every backward move. RESOLVED requires a public resolution note. Evidence photos are strongly prompted, and a per-city policy can make them mandatory.
+- **DUPLICATE:** `duplicateOfId` must be in the same city, must not be the report itself, must not itself be a DUPLICATE (chain depth 1), and must not be REJECTED. Followers of the duplicate become followers of the canonical report.
+- **Concurrency:** the request carries `expectedStatus`. The update is `WHERE status = expectedStatus`. Zero rows means 409.
+- **Side effects, in one transaction:** a history row, `statusChangedAt`, `firstResponseAt` (first staff action), `resolvedAt` and `resolutionCycle` (on RESOLVED), notifications, an audit row, and analytics cache invalidation.
+- **Resolution feedback:** after RESOLVED, any registered citizen may submit `CONFIRMED_RESOLVED` or `NOT_RESOLVED` (with a reason, optional photo) once per resolution cycle, within 30 days. `NOT_RESOLVED` items enter the staff queue. Accepting one performs RESOLVED → REOPENED, citing the feedback. Declining records a public response. Citizens never reopen directly.
+
+---
+
+## 10. Scoring and KPI definitions
+
+### 10.1 Community support (popularity, public)
+
+`support = upvotes − downvotes`. It is shown as "+12" with a breakdown ("15 podržava · 3 ne smatra prioritetom"). "Najpodržanije" sorts by `support DESC, upvotes DESC, createdAt DESC` over non-terminal reports. Copy states that a vote expresses **priority or relevance, not authenticity**, and a downvote never hides a report.
+
+### 10.2 Operational priority (urgency, staff queue default sort)
+
+```
+severityEffective = report.severity (staff-assessed) if not UNASSESSED, else category.defaultSeverity
+band              = { CRITICAL: 300, HIGH: 200, MEDIUM: 100, LOW: 0 }[severityEffective]
+agePoints         = min(60, wholeDaysOpen)                          // open = not RESOLVED/REJECTED/DUPLICATE
+supportPoints     = min(30, round(10 × log10(1 + max(0, support))))  // 1→3, 9→10, 99→20, 999→30
+priority          = band + agePoints + supportPoints
+```
+
+Modifiers add up to at most 90, which is less than the 100-point gap between bands. **So a more severe band always outranks a less severe one,** and a dangerous problem with few votes can never fall behind a popular cosmetic one (spec §12). Within a band, older and better-supported reports rise. The UI explains each score ("Zašto je ovo prioritet?"). The score is computed in SQL at read time and never stored.
+
+### 10.3 KPI definitions (identical across pulse, analytics and exports)
+
+The period P = [from, to) is in the city's time zone. Cohort = reports *created* in P. HIDDEN (moderated) and DELETED reports are excluded from public figures and reported separately to staff.
+
+| KPI | Definition |
+|---|---|
+| Active (snapshot) | status ∈ {SUBMITTED, UNDER_REVIEW, VERIFIED, PLANNED, IN_PROGRESS, REOPENED} |
+| In progress (snapshot) | status ∈ {PLANNED, IN_PROGRESS} |
+| Resolved (all time / in P) | status = RESOLVED / `resolvedAt` ∈ P |
+| Total reported in P | count(cohort) |
+| Resolution rate (cohort) | resolved ÷ (cohort − REJECTED − DUPLICATE). REJECTED and DUPLICATE counts and shares are shown next to it. |
+| Average / median resolution time | mean / `percentile_cont(0.5)` of (`resolvedAt − createdAt`) for reports with `resolvedAt` ∈ P. N is always shown. Hidden when N < 5. |
+| Top categories | count(cohort) by category |
+| Most active areas | count(cohort) by the most specific administrative unit, with "Neodređeno" for unassigned |
+| Time series | created per bucket (by `createdAt`) and resolved per bucket (by `resolvedAt`); day/week/month buckets in city time |
+| Geographic concentration | count per grid cell (~300 m), computed server-side, with a text table alternative |
+| Trend indicator | change vs the previous period of equal length, shown as "nedovoljno podataka" if the previous N < 5 |
+| Avg age of unresolved (staff) | mean(now − createdAt) over Active |
+| Awaiting first response (staff) | SUBMITTED, `firstResponseAt` null, age > 3 days |
+| Overdue (staff) | Active and `estimatedResolutionAt` < now |
+| Workload (staff) | Active count by assigned institution / department |
+
+City Health Index (P2): a transparent weighted composite (resolution rate, median first response, median resolution time, reopen rate, backlog trend), named "Indeks uspješnosti rješavanja prijava". It shows its methodology, its data sufficiency, and why it changed. It never claims to measure quality of life.
+
+---
+
+## 11. External integrations
+
+All three are **non-essential**. Their failure degrades one feature with a clear message. It never breaks a page.
+
+### 11.1 Map tiles (verified 2026-11-29 on provider pages, re-verify before production)
+
+| Use | Provider | Key facts |
+|---|---|---|
+| Development and demo | OSM standard tiles (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`) | Attribution "© OpenStreetMap contributors" visible on the map. Valid Referer (browser default policy). No prefetch, bulk download or offline use. Best effort, no SLA. Access "may be withdrawn". **Not for production.** |
+| Production, preferred | CARTO basemaps (raster) | Free tier allows commercial use up to a stated monthly volume (page read via a summariser). A key is required (no key gives a watermark). Attribution "© OpenStreetMap © CARTO". Verify the full terms before committing. |
+| Production, alternatives | MapTiler / Stadia (free tiers worded non-commercial), Thunderforest (paid), self-hosted tiles | Choose at deployment time, by config only |
+| Tests and CI | Local blank tiles from `apps/web/public/test-tiles` | No automated traffic to third-party tile servers |
+
+### 11.2 Geocoding
+
+| Use | Provider | Rules we implement |
+|---|---|---|
+| Development and demo | Nominatim public API | **1 request/s for the whole application** (a server-side queue rejects with 503 after 3 s of waiting). An identifying `User-Agent`, set by the operator via `GEOCODER_USER_AGENT`, never a personal e-mail hard-coded. Results cached (30 days forward, 90 days reverse keyed by 4-decimal coordinates). **No search-as-you-type.** Search runs on submit only. Reverse geocoding only for the single point a user chose, never grids or seeds. Attribution shown. |
+| Production | Geoapify (free tier allows production within limits, per its pricing page), paid OpenCage (allows permanent storage), or self-hosted Nominatim | Same `Geocoder` interface: `search(q, cityBbox)`, `reverse(lat, lng)` |
+
+Searches are restricted to the selected city (`viewbox` + `bounded=1`, `countrycodes=ba`, `accept-language=bs`).
+
+### 11.3 News sources (verified 2026-11-29 by fetching each feed)
+
+| Source | Feed | Finding | Proposed default |
+|---|---|---|---|
+| Grad Mostar | `mostar.ba/feed/` | Recent, 10 items, excerpt plus full text, no images. Official domain to confirm. | Headline + link |
+| Općina Novi Grad Sarajevo | `novigradsarajevo.ba/feed/` | Recent, full HTML with images | Headline + link |
+| Općina Stari Grad Sarajevo | `starigrad.ba/feed/` | Recent, excerpt plus full text | Headline + link |
+| Grad Zenica | `zenica.ba/feed/` | Recent | Headline + link |
+| Grad Banja Luka | `banjaluka.rs.ba/feed/` | Recent, Cyrillic, **pubDate uses Serbian day/month names** (needs a custom date parser) | Headline + link |
+| Grad Trebinje | `trebinje.rs.ba/feed/` | Recent | Headline + link |
+| Grad Doboj | `doboj.gov.ba/feed/` | Last item 18 Nov 2026 | Headline + link (monitor freshness) |
+| Grad Bijeljina | `gradbijeljina.org/rss/` | Malformed: relative links, no pubDate, date only in description | Adapter options, or skip |
+| Grad Tuzla | `grad.tuzla.ba/feed/` | Stale (29 Oct 2026). **Footer expressly forbids reproduction without written permission.** | **Disabled until permission is granted** |
+| Kanton Sarajevo Vlada | `vlada.ks.gov.ba/rss.xml` | Stale (Mar 2026) | Disabled |
+| KJKP GRAS | `gras.ba/feed/` | Recent service notices | Headline + link |
+| ViK Sarajevo | `vik.ba/feed/` | Recent outage notices. Titles often just "OBAVIJEST!" | Headline + link with a source-labelled fallback title |
+| Vodovod Banja Luka | `vodovod-bl.com/feed/` | Recent service information | Headline + link |
+| Grad Sarajevo, Centar, Novo Sarajevo, Bihać, Brčko, Prijedor (official) | — | No feed found | Covered by official announcements and demo items |
+| News APIs | World News API | The only API with confirmed BiH coverage (`ba`, 13 sources). The free plan requires a backlink. Commercial terms unconfirmed. | Optional provider, off by default |
+| | NewsAPI.org, GNews (free), Google News RSS | Dev-only, non-commercial, or terms prohibit display | Not used |
+
+No verified source grants an explicit reuse licence. Every one carries a generic "all rights reserved" footer. **Policy:** store and show only the title, source, date, city and link (no full text, no feed images). Excerpts or images only after recorded permission (`NewsSource.permissionStatus = GRANTED`). Sources flagged `reuseProhibited` cannot be activated without permission. Permission requests should go out before any production launch.
+
+Design: `NewsProvider` interface (RSS/Atom adapter with per-source parser options for date locale, relative-link resolution and date extraction; optional World News API adapter). Fetching goes through an SSRF-guarded HTTP client with timeouts, a size cap, conditional GET and per-host rate limits. URL-hash deduplication. Per-source health: `lastSuccessAt`, `consecutiveFailures`, backoff. The news page **merges** external headlines, **official announcements** from institution profiles (first-party, P1) and **demo items** (labelled "Demo").
+
+---
+
+## 12. Spatial strategy
+
+- **Now:** `latitude` / `longitude` as `double precision` with CHECK ranges and a B-tree index. Bbox queries use range predicates. Distance uses haversine in SQL after a bbox prefilter. Density grids use `floor(lat / cell)` grouping. That is adequate for tens of thousands of reports per city.
+- **Upgrade trigger:** more than about 250k reports, polygon-heavy features (official unit boundaries, point-in-polygon in SQL), or measured p95 above target.
+- **Upgrade path:** switch the image to `postgis/postgis:17-3.7`. Add `geom geography(Point, 4326)` generated from lat/lng plus a GiST index in a raw migration. Declare it in Prisma as `Unsupported("geography(Point,4326)")`. Port bbox, nearby and grid queries to `ST_MakeEnvelope`, `ST_DWithin` and `ST_SnapToGrid`. API contracts stay unchanged.
+
+---
+
+## 13. Observability and reliability
+
+| Concern | Design |
+|---|---|
+| Logs | pino JSON to stdout: `time, level, msg, requestId, userId, method, route (pattern), status, durationMs`. Redaction covers `password`, `token`, `cookie`, `authorization`, `x-csrf-token` and e-mail fields. Query coordinates are rounded to 2 decimals. |
+| Request IDs | `X-Request-Id` on every response, and `requestId` in every Problem body, so a user can quote it to support |
+| Health | `GET /api/health` (liveness), `GET /api/health/ready` (DB `SELECT 1` with a 2 s timeout plus the migrations check) → 200/503. Used by Docker health checks. |
+| Metrics | Duration logged per request. An in-memory rolling p50/p95 per route, exposed to Super Admin at `/admin/sistem` (P1). |
+| External failures | Each integration call logs `{integration, outcome, durationMs}`. News source health is persisted. Geocoder errors become a friendly 503 Problem. |
+| Jobs | The pg-boss failed-job archive is visible to Super Admin, with retry and backoff per job type |
+| Shutdown | SIGTERM → stop accepting connections → drain (10 s) → stop pg-boss → disconnect Prisma |
+| Backups | Daily `pg_dump -Fc` to object storage. Retention: 7 daily, 4 weekly, 6 monthly. Encrypted at rest. Monthly restore drill into a scratch DB with a smoke test. Media bucket versioning. Managed DB: PITR as provided. (`DATABASE_DESIGN.md` §14) |
+
+---
+
+## 14. CI/CD
+
+GitHub Actions (third-party actions pinned by commit SHA):
+
+1. **PR pipeline:** install (`npm ci`, cached) → lint → typecheck → unit → integration (service container `postgres:17`) → build → E2E (Playwright, built apps, seeded e2e DB, local tiles) → upload reports and screenshots as artifacts.
+2. **Main pipeline:** the PR pipeline, then build and push Docker images to GHCR, then Lighthouse CI on the preview build (recorded, not gating until baselines exist).
+3. **Deploy (manual approval):** pull images on the server, run migrations with the migrator role, rolling restart, then health-check gate.
+4. **Supply chain:** Dependabot or Renovate (grouped), `npm audit --omit=dev` in CI with an allow-list for reviewed advisories.
+
+---
+
+## 15. Architecture decision log
+
+| ADR | Decision | Rationale |
+|---|---|---|
+| 001 | Modular monolith, one API process (+ in-process workers) | Spec §6. Lowest operational cost, clear module boundaries. |
+| 002 | Same-origin deployment behind Caddy | No CORS, first-party cookies, simple CSRF |
+| 003 | Custom DB-backed sessions (random 256-bit token, SHA-256 stored) | Revocation, session list, idle and absolute timeouts, hashed at rest. Express-session stores raw IDs. |
+| 004 | Origin check + per-session synchronizer CSRF token | Defense in depth beyond SameSite. Covers login CSRF. |
+| 005 | Shared zod schemas drive validation, forms and OpenAPI | One contract, no drift |
+| 006 | Hierarchical `AdministrativeUnit` instead of fixed Municipality/Settlement tables | Spec §4: heterogeneous structures |
+| 007 | Institutions + memberships, no shared logins | Addendum A plus accountability |
+| 008 | lat/lng now, PostGIS-ready | Spec §5. §12 upgrade path. |
+| 009 | Denormalised counters with transactional maintenance | Feed sorting performance. Reconciled nightly (`DATABASE_DESIGN.md` §7). |
+| 010 | pg-boss for jobs, no Redis | Spec §5 (Redis only when needed). Failed-job history (spec §33). |
+| 011 | Local-disk / S3 storage driver | Spec §5 |
+| 012 | Prisma 7.10.1, TS 6.0.3, ESLint 9 pinned | Verified compatibility (§5) |
+| 013 | Custom BottomSheet (no vaul) | vaul is unmaintained |
+| 014 | Headline-only news by default, official announcements as first-party source | Verified licensing situation (§11.3) |
+| 015 | OSM tiles and Nominatim for demo only, configurable providers for production | Provider policies (§11) |
+| 016 | Bosnian URLs, English code and API | Spec §31 (Bosnian UI), engineering convention |
+| 017 | Problem Details (RFC 9457) error format | Standard, machine-readable codes plus localisable messages |
+| 018 | UUIDv7 primary keys + public sequential report numbers | Index locality, unguessable resource IDs, shareable short refs |
+
+---
+
+## 16. Open questions for the owner
+
+| # | Question | Default if no answer |
+|---|---|---|
+| Q1 | May I move the project out of OneDrive (e.g. to `C:\dev\mojgrad`) and run `git init`? | Ask again at Phase 0. Work stays in place until then. |
+| Q2 | Do you approve the institution-profile design (§4), including generic simulated institution names? | As designed |
+| Q3 | Do you approve the `AdministrativeUnit` deviation from the spec's Municipality/Settlement entities (G-05)? | As designed |
+| Q4 | News: may the demo show headline + link from the verified official feeds (§11.3, excluding Tuzla), or should all external feeds stay off until permission is obtained? | Off. Demo items and official announcements only. |
+| Q5 | Photos: may I later download CC0/CC-BY city cover photos (Wikimedia Commons) with attribution, or will you supply your own? | Ask at Phase 3 with a concrete file list |
+| Q6 | Working cadence: a checkpoint for your review after each phase, or only at the P0 gate and the end? | After each phase |
+| Q7 | Will there be a real deployment (domain, VPS, managed DB), or is local plus CI enough for the course? | Local + CI, with production configs prepared |

@@ -1,0 +1,29 @@
+// Loads the root .env (if present) and points everything at the test database.
+import { fileURLToPath } from "node:url";
+
+export function applyTestEnv(): void {
+  try {
+    process.loadEnvFile(fileURLToPath(new URL("../../../.env", import.meta.url)));
+  } catch {
+    // CI provides real environment variables.
+  }
+  const testUrl = process.env.TEST_DATABASE_URL;
+  const testMigratorUrl = process.env.TEST_MIGRATOR_DATABASE_URL;
+  if (!testUrl || !testMigratorUrl) {
+    throw new Error("TEST_DATABASE_URL and TEST_MIGRATOR_DATABASE_URL must be set for integration tests");
+  }
+  Object.assign(process.env, {
+    NODE_ENV: "test",
+    LOG_LEVEL: "silent",
+    DATABASE_URL: testUrl,
+    MIGRATOR_DATABASE_URL: testMigratorUrl,
+    APP_ORIGIN: "http://localhost:5173",
+    MAIL_DRIVER: "memory",
+    GEOCODER_PROVIDER: "none",
+    JOBS_ENABLED: "false",
+    DEMO_MODE: "false",
+    OPENAPI_DOCS_ENABLED: "true",
+    COOKIE_SECURE: "false",
+    STORAGE_DRIVER: "local",
+  });
+}

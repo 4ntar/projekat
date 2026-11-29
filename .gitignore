@@ -1,0 +1,39 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+build/
+*.tsbuildinfo
+.vite/
+
+# generated
+apps/api/src/generated/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# runtime data
+storage/
+apps/api/storage/
+artifacts/
+
+# test output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.lighthouseci/
+
+# logs & OS noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# local tool settings
+.claude/settings.local.json
+.vscode/*
+!.vscode/extensions.json

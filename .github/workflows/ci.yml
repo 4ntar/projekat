@@ -1,0 +1,90 @@
+# CI pipeline (docs/TESTING.md §11). Third-party actions should be pinned by commit SHA
+# once the repository is on GitHub (docs/SECURITY.md §14). Tags are used until then.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+  PRISMA_HIDE_UPDATE_MESSAGE: "1"
+  APP_ORIGIN: http://localhost:5173
+  DATABASE_URL: postgresql://mojgrad_app:app_ci@localhost:5432/mojgrad_test
+  MIGRATOR_DATABASE_URL: postgresql://mojgrad_migrator:migrator_ci@localhost:5432/mojgrad_test
+  TEST_DATABASE_URL: postgresql://mojgrad_app:app_ci@localhost:5432/mojgrad_test
+  TEST_MIGRATOR_DATABASE_URL: postgresql://mojgrad_migrator:migrator_ci@localhost:5432/mojgrad_test
+
+jobs:
+  quality:
+    name: Lint, typecheck, unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: OpenAPI drift check
+        run: |
+          npm run openapi
+          git diff --exit-code apps/api/openapi.json
+
+  integration:
+    name: API integration (PostgreSQL 17)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Create roles and databases (same script as docker compose)
+        env:
+          PGPASSWORD: postgres_ci
+          MOJGRAD_APP_PASSWORD: app_ci
+          MOJGRAD_MIGRATOR_PASSWORD: migrator_ci
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          PGHOST: localhost
+        run: bash docker/postgres/init/01-roles-and-databases.sh
+      - run: npm run test:integration
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [quality]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Dependency audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high

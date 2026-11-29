@@ -1,0 +1,332 @@
+# MojGrad.ba — User Flows & Information Architecture
+
+Status: **proposed** (2026-11-29). Screens reference the routes in `ARCHITECTURE.md` §8.2 and the components in `DESIGN_SYSTEM.md` §10.
+
+---
+
+## 1. Personas
+
+| Persona | Context | Goals | Design implications |
+|---|---|---|---|
+| **Amra** (34), Novo Sarajevo | Walks her children to school and commutes by tram. Uses an Android phone, often one-handed. | Report the dark crossing in under a minute. See whether anyone is fixing it. | Thumb-reachable CTA, camera-first wizard, saved drafts, clear status timeline, notifications |
+| **Dragan** (61), Banja Luka | Retired engineer, tablet, reads Latin and Cyrillic, larger text setting | Report a broken bench in the park. Check what the city has resolved. | 200% zoom without breakage, Cyrillic-safe search, plain language, large targets |
+| **Jasmin** (22), Mostar (guest) | Opens a report link shared on Viber | Understand the problem and its status without signing up | Fast public detail page, clear "what is this platform" cues, sign-up only at the moment of action |
+| **Lejla** (29), officer, "Gradska uprava — Sarajevo (simulacija)" | Desk, two monitors, keyboard-first, 60+ reports a day | Triage quickly, assign correctly, respond officially, avoid mistakes | Dense table, filters, priority sort, quick-triage side sheet, confirmations, 409 conflict handling |
+| **Nermin** (40), moderator | Volunteer, short sessions | Clear flags fast and fairly, with recorded reasons | Queue with full context, one-click actions with a required reason, history |
+| **Selma** (45), Super Admin | Platform operations | Onboard institutions and staff, maintain categories and sources, audit | Admin tables, verification workflow, read-only audit with filters |
+
+---
+
+## 2. Information architecture
+
+```mermaid
+flowchart TB
+  root["/ Landing"] --> gradovi["/gradovi City selection"]
+  root --> city["/:city Home"]
+  city --> mapa["/:city/mapa Map"]
+  city --> feed["/:city/prijave Feed"]
+  city --> rijeseno["/:city/rijeseno Resolved"]
+  city --> analitika["/:city/analitika Analytics"]
+  city --> vijesti["/:city/vijesti News"]
+  city --> ogradu["/:city/o-gradu City overview"]
+  city --> inst["/:city/institucije Institutions"]
+  inst --> instp["/institucije/:slug Institution profile"]
+  feed --> detail["/prijave/:number Report detail"]
+  mapa --> detail
+  detail --> uredi["/prijave/:number/uredi Edit (author)"]
+  city --> prijavi["/prijavi Create (wizard)"]
+  subgraph account["Signed in"]
+    akt["/aktivnosti Obavijesti · Praćeno"]
+    profil["/profil"] --> mine["/profil/prijave"]
+    profil --> saved["/profil/sacuvano"]
+    postavke["/postavke"]
+  end
+  subgraph auth["Auth"]
+    login["/prijavi-se"]; reg["/registracija"]; forgot["/zaboravljena-lozinka"]; reset["/nova-lozinka"]; verify["/potvrda-emaila"]
+  end
+  subgraph staff["Radni prostor (staff)"]
+    ws["/radni-prostor"] --> wsq["/radni-prostor/prijave"] --> wsd["/radni-prostor/prijave/:number"]
+    ws --> wsm["/radni-prostor/mapa"]; ws --> wsa["/radni-prostor/analitika"]; ws --> wsi["/radni-prostor/institucija"]; ws --> wsh["/radni-prostor/aktivnost"]
+  end
+  mod["/moderacija"]
+  admin["/admin + sub-pages"]
+  legal["/privatnost · /uslovi-koristenja · /izvori-podataka"]
+```
+
+### 2.1 Navigation model
+
+| Context | Mobile (< 1024) | Desktop (≥ 1024) |
+|---|---|---|
+| Citizen and guest | Top bar (mark, city pill, search, bell) + **bottom nav**: Početna · Mapa · **Prijavi** · Aktivnosti · Profil | Sidebar (city switcher, Početna, Mapa, Prijave, Riješeno, Analitika, Vijesti, Institucije; Aktivnosti, Profil, Postavke) + top utility bar (search, "Prijavi problem", bell, avatar) |
+| Guest taps Prijavi / Aktivnosti / Profil | A friendly sign-in sheet explains the benefit, then returns to the intended action after sign-in | Same, as a dialog |
+| Staff | An account menu entry „Radni prostor" opens the WorkspaceShell | Same. The workspace has its own Forest sidebar and a link back to the public app. |
+| Moderator / Super Admin | Account menu entries „Moderacija" / „Administracija" | Same |
+
+---
+
+## 3. Use cases
+
+```mermaid
+flowchart LR
+  G([Guest]) --- U1((Browse map, feed, reports))
+  G --- U2((View analytics, news, institutions))
+  C([Citizen]) --- U3((Report a problem))
+  C --- U4((Vote · comment · follow · save))
+  C --- U5((Confirm resolution / request re-review))
+  C --- U6((Flag inappropriate content))
+  C --- U7((Manage profile, sessions, notifications))
+  O([Institution staff]) --- U8((Triage · classify · set severity))
+  O --- U9((Change status with evidence))
+  O --- U10((Assign to institution / department))
+  O --- U11((Post official response / announcement))
+  O --- U12((Review reopen requests))
+  O --- U13((Workspace analytics · CSV))
+  IA([Institution admin]) --- U14((Edit institution profile, departments))
+  M([Moderator]) --- U15((Resolve flags · hide / restore content))
+  SA([Super Admin]) --- U16((Cities · units · categories · news sources))
+  SA --- U17((Institutions · verification · memberships · roles))
+  SA --- U18((Audit log · system health))
+  C -. "is a" .-> G
+  O -. "is a" .-> C
+  IA -. "is a" .-> O
+```
+
+---
+
+## 4. Journeys
+
+Each journey lists steps, the system response, and the states that must exist. Acceptance criteria reference these as `J<n>.<step>`.
+
+### J1. First visit and city selection (guest)
+
+| # | Screen | User | System |
+|---|---|---|---|
+| 1 | `/` Landing | Opens mojgrad.ba | Purpose in one line („Prijavi problem u svom gradu i prati kako se rješava"), real pulse numbers across cities, a primary CTA „Odaberi grad", a secondary „Kako funkcioniše" |
+| 2 | `/gradovi` | Picks Sarajevo | Saves the preference (localStorage for guests), routes to `/sarajevo` |
+| 3 | `/sarajevo` | Scrolls | Hero „Zajedno za ljepše Sarajevo.", pulse, latest, priorities, map preview, resolved, news |
+| 4 | — | Returns next day | `/` redirects to `/sarajevo` (known preference) |
+
+Edge cases: no cities loaded (ErrorState + retry); location permission is never requested on landing.
+
+### J2. Registration and e-mail verification
+
+| # | Screen | User | System |
+|---|---|---|---|
+| 1 | Any gated action | Taps „Prijavi" | Sign-in sheet: „Za prijavu problema potreban je nalog" with „Registruj se" / „Prijavi se" |
+| 2 | `/registracija` | E-mail, display name, password, primary city (prefilled from context), accepts terms (linked) | Inline validation, password guidance, show/hide toggle |
+| 3 | — | Submits | `202`: „Provjeri e-mail" screen (Mailpit in dev). The same response for existing addresses (SECURITY §3.6). |
+| 4 | `/potvrda-emaila?token=` | Opens the link | Verified. Signed-in session. Returns to the intended action (`next`) with a success toast. |
+
+Edge cases: expired link (offer resend), already verified (go on), mail disabled (immediate `201` and session).
+
+### J3. Sign in, session expiry, password reset
+
+| # | Screen | User | System |
+|---|---|---|---|
+| 1 | `/prijavi-se` | E-mail + password (+ „Zapamti me") | Success: back to `next`. Failure: a generic error. Throttling: „Previše pokušaja, pokušaj za X min". |
+| 2 | Any | Session expires mid-task | A `401` keeps the in-progress draft. A dialog asks to sign in again. Afterwards the user returns with the state intact. |
+| 3 | `/zaboravljena-lozinka` | Enters e-mail | Always „Ako nalog postoji, poslali smo upute" |
+| 4 | `/nova-lozinka?token=` | Sets a new password | The token is stripped from the URL. Success: all sessions revoked, signed in fresh, notice e-mail. |
+
+### J4. Report a problem (core flow, mobile-first)
+
+```mermaid
+flowchart TD
+  S([Tap Prijavi]) --> A{Signed in and verified?}
+  A -- no --> L[Sign-in sheet → J2/J3] --> S
+  A -- yes --> D{Draft exists?}
+  D -- yes --> R["Nastavi nacrt?" Continue / Discard]
+  D -- no --> C1
+  R --> C1
+  C1[1. Kategorija: grouped cards + search] --> C2[2. Opis: title, description, examples, safety hint if relevant]
+  C2 --> C3[3. Fotografije: camera / gallery, compress, upload with progress, ≤ 6]
+  C3 --> C4[4. Lokacija: my location (asks permission now) / move map under pin / address search on submit]
+  C4 --> V{Inside coverage?}
+  V -- other city --> SW[Suggest switching city] --> C4
+  V -- none --> OUT[Out of coverage message] --> C4
+  V -- yes --> C5[5. Slične prijave: candidates by category + distance + text]
+  C5 -- Podrži postojeću --> SUP[Upvote + follow existing, discard draft with undo] --> DET([Existing report detail])
+  C5 -- Ovo je drugi problem / none found --> C6[6. Pregled: all fields + Uredi links, anonymity toggle]
+  C6 --> SUB{Online?}
+  SUB -- no --> OFF[Stays a draft: Nije poslano, retry when online]
+  SUB -- yes --> POST[POST /reports with clientSubmissionId]
+  POST -- 201/200 --> OK([Success: arch animation, SA-10042, Prati status, Podijeli])
+  POST -- error --> ERR[Keep draft, show reason, retry]
+```
+
+| Step | Details and states |
+|---|---|
+| 1 Category | 17 categories in 8 families, a „Kada odabrati" hint per card, search. Selecting one advances automatically. |
+| 2 Description | Title (8–120) with live counter and examples („Npr. Ne radi ulična rasvjeta kod škole"), description (20–2000) with prompts (what, since when, risk). A safety notice for dangerous categories. A permanent footnote: „Za hitne slučajeve pozovi 122 / 123 / 124" (numbers verified before launch). |
+| 3 Photos | „Fotografiši" (`capture=environment`) and „Iz galerije". Client resize to ≤ 2048 px WebP/JPEG (EXIF dropped). Upload starts immediately with a progress ring. Errors per file (format, size, network). Optional („Preskoči"). Privacy hint about faces and plates. |
+| 4 Location | Fixed centre pin, the map moves beneath it. „Koristi moju lokaciju" asks permission only on tap. Denied: a message plus manual selection. Address search runs on submit only (provider policy). Reverse geocode suggests the address text (editable). Location note optional. |
+| 5 Similar | Up to 5 candidates within ~250 m, same category family, open or recently resolved. Shows the distance, status and support. Skipped silently if none. |
+| 6 Review | Summary with photos, map thumbnail and „Objavi anonimno" (explained). Submit is disabled while photos are still uploading, with a status line. |
+| Success | Reference `SA-10042`, „Prijava je vidljiva na mapi", „Prati status" (already following), share, „Prijavi još jedan problem". |
+
+Edge cases: app closed mid-flow (the draft is restored); offline (the draft persists and is labelled; submit is disabled); upload failure (per-photo retry); `409 REPORT_NOT_EDITABLE`; `422 LOCATION_OUT_OF_COVERAGE`; rate limit (`429` with a friendly explanation); duplicate submit (idempotent).
+
+### J5. Explore the map
+
+| # | Mobile | Desktop |
+|---|---|---|
+| 1 | Map at city zoom. Sheet peek: „47 prijava u ovom području" | List (left) and map (right) in sync |
+| 2 | Pans and zooms: points reload (debounced). Clusters split. | Same. The list follows the viewport. |
+| 3 | Taps a marker: MapPreview in the sheet. „Detalji" opens the report. | Clicks a marker: its row scrolls into view and is highlighted. Clicking a row runs `zoomToShowLayer` and opens the preview. |
+| 4 | „Filteri": status, category, date, then apply. The URL updates. | Inline filters. Chips show what is active. |
+| 5 | „Moja lokacija" (permission on tap), „Resetuj prikaz" | Same |
+
+States: loading (skeleton rows, map shimmer-free), empty viewport („Nema prijava ovdje — pomjeri mapu ili promijeni filtere"), truncated (`truncated: true` → „Približi za sve prijave"), tile failure (map area message, the list keeps working), keyboard (Tab through markers, Enter opens the preview), „Prikaži kao listu" toggle.
+
+### J6. Support and discuss
+
+| # | User | System |
+|---|---|---|
+| 1 | Taps „Podržavam" | Optimistic fill and count. `PUT /vote`. On failure: roll back with the toast „Glas nije sačuvan". |
+| 2 | Taps again | Removes the vote (`DELETE /vote`) |
+| 3 | Taps „Nije prioritet" | Switches the vote. An explainer appears on first use: „Glas izražava prioritet, ne potvrđuje tačnost." |
+| 4 | Writes a comment | Posted with an optimistic append. Edit and delete own. One reply level. Linkified URLs. |
+| 5 | „Prati" / „Sačuvaj" | Toggles with toasts. Saved reports appear in `/profil/sacuvano`. |
+| 6 | „Prijavi neprimjeren sadržaj" (menu) | Reason sheet (spam, uvredljivo, privatnost, moguć duplikat, …) → „Hvala, moderatori će pregledati" |
+
+Disabled states with reasons: guest (sign-in sheet), author („Ovo je tvoja prijava"), closed report („Glasanje je zatvoreno — prijava je riješena").
+
+### J7. Follow progress and notifications
+
+| # | Event | Recipient | Notification text (example) |
+|---|---|---|---|
+| 1 | Status → VERIFIED / IN_PROGRESS / RESOLVED / REJECTED / DUPLICATE / REOPENED | Author (every public status change) + followers (these significant ones) | „Tvoja prijava #10042 je u statusu Radovi u toku — Služba za javnu rasvjetu" |
+| 2 | Official response | Author + followers | „Službeni odgovor na prijavu #10042" |
+| 3 | Reply to my comment | Parent comment author | „Amra je odgovorila na tvoj komentar" |
+| 4 | Content moderated | The content's author | „Tvoj komentar je sakriven: razlog …" |
+| 5 | Assignment | Members of the assigned institution | „Nova dodijeljena prijava #10042" |
+
+The unread badge appears on Aktivnosti (mobile) and the bell (desktop). Tapping a notification opens the report at the relevant timeline entry and marks it read. „Označi sve kao pročitano". Preferences in `/postavke → Obavijesti`. Dedupe: one notification per event per recipient.
+
+### J8. Resolution feedback and reopen request
+
+| # | Actor | Action | System |
+|---|---|---|---|
+| 1 | Citizen (any verified) | Opens a RESOLVED report: „Da li je problem zaista riješen?" | Two options: „Da, riješeno je" / „Nije riješeno" |
+| 2 | Citizen | „Nije riješeno" + reason (+ optional photo) | Recorded (once per resolution cycle, ≤ 30 days). The report shows „1 zahtjev za ponovno razmatranje". The staff queue shows it. |
+| 3 | Staff | Reviews in `/radni-prostor` → „Prihvati" (with reason) | RESOLVED → REOPENED. The timeline shows that it was triggered by citizen feedback. Notifications sent. |
+| 3′ | Staff | „Odbij" with a public explanation | The feedback is marked declined. The citizen is notified with the explanation. |
+
+### J9. Staff triage → assign → progress → resolve (presentation core)
+
+```mermaid
+sequenceDiagram
+  actor L as Lejla (officer)
+  participant W as Workspace UI
+  participant A as API
+  L->>W: Opens /radni-prostor (overview KPIs)
+  L->>W: Queue sorted by priority, filter "Nedodijeljeno"
+  W->>A: GET /workspace/reports?city=sarajevo&assigned=unassigned&sort=priority
+  L->>W: Opens #10042 (quick-triage sheet)
+  L->>W: Status → Potvrđeno (expectedStatus SUBMITTED)
+  W->>A: PATCH /reports/:id/status
+  A-->>W: 200 (history entry) / 409 if changed meanwhile
+  L->>W: Severity → Visoka, estimate 15. 12.
+  W->>A: PATCH /reports/:id/triage
+  L->>W: Assign → Služba za javnu rasvjetu / Odjel održavanja
+  W->>A: PUT /reports/:id/assignment
+  L->>W: Status → Radovi u toku (confirm dialog: followers will be notified)
+  W->>A: PATCH /reports/:id/status
+  Note over A: notifications to author + followers
+  L->>W: Upload "after" photo, Status → Riješeno + public note
+  W->>A: POST /uploads/images (RESOLUTION) → PATCH status {evidenceImageIds}
+  A-->>W: 200, analytics cache invalidated
+```
+
+States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik — osvježi"), reason required, evidence upload failure, a confirm dialog for every notifying status change, success toasts, an undo window (none: status changes are final, so the dialog prevents mistakes).
+
+### J10. Institution profile
+
+| # | Actor | Flow |
+|---|---|---|
+| 1 | Anyone | `/institucije/:slug`: header (Simulacija/Verified badge), stats (with N), tabs (assigned reports, official responses, announcements, about) |
+| 2 | Institution admin (P1) | `/radni-prostor/institucija`: edit description, contacts, working hours, departments. Preview, then save (audited). |
+| 3 | Staff (P1) | Publish an announcement (type, title, body, validity, optional location): it appears in the news section and on the profile |
+
+### J11. Moderation
+
+| # | Actor | Flow |
+|---|---|---|
+| 1 | Citizen | Flags content with a reason |
+| 2 | Moderator | `/moderacija` queue (priority: PRIVACY first, then by flag count and age) showing the content, context, author history summary and existing flags |
+| 3 | Moderator | „Sakrij" (reason required, author notified, image quarantined) / „Odbaci prijavu" (no action, note) / „Moguć duplikat" (forward to staff with the candidate) |
+| 4 | Author | Sees the hidden state with the reason on their content |
+
+### J12. Super Admin operations
+
+| # | Flow |
+|---|---|
+| 1 | Create or edit a city (slug validated against the reserved list, grammar forms, bbox, cover with attribution) |
+| 2 | Create an institution: verification `UNVERIFIED`/`SIMULATED`, then `VERIFIED` after real confirmation (step-up re-auth in P1) |
+| 3 | Grant membership: search for the existing user by e-mail, choose institution, role and department. The user's sessions are revoked so the new permissions apply. |
+| 4 | Change a platform role (not self; last-admin guard; confirm dialog) |
+| 5 | Manage news sources: URL check, permission status, display mode, activate, „Osvježi sada", health |
+| 6 | Audit log: filter by actor, action, entity or date. Read-only. Export CSV. |
+
+### J13. Analytics
+
+| # | Actor | Flow |
+|---|---|---|
+| 1 | Anyone | `/:city/analitika`: choose a range. KPIs with deltas and N. Charts with table toggles. Methodology popovers. |
+| 2 | Anyone | Insufficient data: „Premalo podataka za pouzdan prikaz (N = 3)" instead of a misleading chart |
+| 3 | Staff | `/radni-prostor/analitika`: aging, workload, overdue, awaiting first response, weekly and monthly progress → „Izvezi CSV" |
+
+### J14. News
+
+`/:city/vijesti`: merged list (official announcements first when currently valid, then external headlines and demo items), filters (Sve / Službene obavijesti / Lokalni izvori), each item with source, date and an external-link icon („otvara izvorni članak"), „Izvori i ažuriranje" link → `/izvori-podataka`. If every source is down: a cached list plus „Vijesti trenutno nisu dostupne — posljednje ažuriranje prije 3 h". The rest of the app is unaffected.
+
+### J15. Citizen initiatives (P2)
+
+List → detail (organiser, endorsement status „Nije službeno odobreno" unless endorsed) → „Podržavam" / „Prijavi učešće" → organiser updates (important ones notify) → completion with photos.
+
+### J16. Account settings
+
+`/postavke`: Profil (display name, avatar, city, public profile toggle) · Sigurnost (change password, active sessions with revoke) · Obavijesti (per-type toggles) · Privatnost (how data is used, link to the policy) · Brisanje naloga (explains anonymisation, requires the password + typing „OBRIŠI").
+
+---
+
+## 5. Final presentation scenario (spec §38) mapped to the product
+
+| # | Step | Screen | API | Observable result |
+|---|---|---|---|---|
+| 1 | Citizen creates an account | `/registracija` → Mailpit → `/potvrda-emaila` | `POST /auth/register`, `POST /auth/verify-email` | Signed in, verified |
+| 2 | Chooses Sarajevo | City field at registration or `/gradovi` | `PATCH /users/me` | Home shows „Zajedno za ljepše Sarajevo." |
+| 3 | Notices a broken streetlight | `/prijavi` step 1 | `GET /categories` | Category „Pokvarena javna rasvjeta" selected |
+| 4 | Photographs it | Step 3 | `POST /uploads/images` | Thumbnail with progress, stored without EXIF |
+| 5 | Marks the location | Step 4 | `GET /geo/reverse` | Pin plus address text |
+| 6 | Creates the report | Steps 5–6 | `GET /reports/similar`, `POST /reports` | Success screen `SA-10xxx` |
+| 7 | Visible on the public map | `/sarajevo/mapa` (guest window) | `GET /reports/map` | Marker with the SUBMITTED style |
+| 8 | Second citizen supports and comments | Report detail (second browser) | `PUT /vote`, `POST /comments` | Support +1 and the comment is visible on the report (a new comment does not notify the author by default, per spec §18 "ne slati nepotrebne obavijesti") |
+| 9 | Officer opens the dashboard | `/radni-prostor` | `GET /workspace/overview` | KPIs include the new report |
+| 10 | Reviews and verifies | Quick-triage sheet | `PATCH /status` (→ VERIFIED) | Timeline updated |
+| 11 | Assigns to a service | Assign control | `PUT /assignment` | „Dodijeljeno: Služba za javnu rasvjetu" |
+| 12 | Status → IN_PROGRESS | Status control + confirm | `PATCH /status` | Timeline: „Radovi u toku" |
+| 13 | Citizen gets a notification | `/aktivnosti` (citizen window) | `GET /notifications/unread-count` (poll) | Badge shows 1. Opens the report. |
+| 14 | Officer adds an "after" photo | Status sheet | `POST /uploads/images` (RESOLUTION) | Evidence thumbnail |
+| 15 | → RESOLVED | Status control + note | `PATCH /status` (evidence attached) | Before/after visible |
+| 16 | Analytics change | `/sarajevo/analitika` | `GET /analytics/.../summary` | „Riješeno" +1 immediately (cache invalidated) |
+| 17 | Full transparent lifecycle | Report detail | `GET /reports/:id/history` | Timeline: Zaprimljeno → Potvrđeno → Radovi u toku → Riješeno, with institution, reasons, photos, times |
+
+This scenario is automated as the E2E spec `e2e/demo-scenario.spec.ts` (`TESTING.md` §6.3) and rehearsed manually before the presentation.
+
+---
+
+## 6. Cross-cutting edge cases
+
+| Situation | Behaviour |
+|---|---|
+| Offline | Banner. Reads served from the TanStack cache where available. Writes disabled with an explanation. Wizard drafts persist locally and are labelled „Nije poslano". |
+| Slow network | Skeletons. Optimistic updates for toggles. Uploads with progress and per-file retry. Map requests cancelled on pan (AbortController). |
+| Location denied | Manual map selection. „Nearby" sections fall back to „Najnovije u gradu". Never a dead end. |
+| Session expired | Draft kept. Re-auth dialog. Original action resumed. |
+| 403 on a direct URL | Access-denied page (spec page 29) explaining why, with a link home (no internal details) |
+| 404 report | „Prijava nije pronađena ili više nije dostupna" with links to the map and feed |
+| Hidden content (author view) | A banner with the moderation reason and a contact link |
+| Concurrent staff edits | `409` → a dialog with the current state and „Osvježi" |
+| Empty city (new city) | Encouraging empty states („Budi prvi koji će prijaviti problem u Bihaću") |
+| Demo mode | Persistent banner. „Simulacija" badges. Demo news labelled. |
