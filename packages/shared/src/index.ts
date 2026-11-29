@@ -4,3 +4,6 @@ export * from "./search";
 export * from "./scoring";
 export * from "./constants";
 export * from "./errors";
+export * from "./schemas/common";
+export * from "./schemas/reports";
+export * from "./catalog/categories";

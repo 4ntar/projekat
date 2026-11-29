@@ -1,0 +1,43 @@
+import {
+  BarChart3,
+  Bell,
+  Building2,
+  CircleCheckBig,
+  HandHeart,
+  Home,
+  ListChecks,
+  Map,
+  Newspaper,
+  Settings,
+  User,
+  type LucideIcon,
+} from "lucide-react";
+import type { Messages } from "@/i18n/bs";
+
+export interface NavItem {
+  key: keyof Messages["nav"];
+  icon: LucideIcon;
+  to: (citySlug: string | null) => string;
+  /** Exact match for the active state (home links). */
+  end?: boolean;
+}
+
+const cityPath = (citySlug: string | null, sub = "") => (citySlug ? `/${citySlug}${sub}` : "/gradovi");
+
+export const PRIMARY_NAV: NavItem[] = [
+  { key: "home", icon: Home, to: (c) => cityPath(c), end: true },
+  { key: "map", icon: Map, to: (c) => cityPath(c, "/mapa") },
+  { key: "feed", icon: ListChecks, to: (c) => cityPath(c, "/prijave") },
+  { key: "resolved", icon: CircleCheckBig, to: (c) => cityPath(c, "/rijeseno") },
+  { key: "analytics", icon: BarChart3, to: (c) => cityPath(c, "/analitika") },
+  { key: "news", icon: Newspaper, to: (c) => cityPath(c, "/vijesti") },
+  { key: "institutions", icon: Building2, to: (c) => cityPath(c, "/institucije") },
+];
+
+export const ACCOUNT_NAV: NavItem[] = [
+  { key: "activity", icon: Bell, to: () => "/aktivnosti" },
+  { key: "profile", icon: User, to: () => "/profil" },
+  { key: "settings", icon: Settings, to: () => "/postavke" },
+];
+
+export const INITIATIVES_NAV: NavItem = { key: "initiatives", icon: HandHeart, to: (c) => cityPath(c, "/inicijative") };

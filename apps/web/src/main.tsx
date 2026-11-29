@@ -1,17 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "./i18n";
 import "./styles/index.css";
-
-function Bootstrap() {
-  return (
-    <main className="p-8">
-      <h1 className="text-2xl font-bold">MojGrad.ba</h1>
-    </main>
-  );
-}
+import { App } from "./app/App";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Bootstrap />
+    <App />
   </StrictMode>,
 );

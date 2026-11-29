@@ -1,3 +1,6 @@
+/* MojGrad.ba design tokens: docs/DESIGN_SYSTEM.md §2–7.
+   Stock Tailwind colors are reset on purpose: components may only use our palette and
+   semantic tokens, so off-brand colors cannot slip in. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -6,126 +9,378 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme static {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Brand green (anchor #176B53, dark forest #103F35) */
+  --color-green-50: #eef7f3;
+  --color-green-100: #d6ede3;
+  --color-green-200: #add9c7;
+  --color-green-300: #7dc0a6;
+  --color-green-400: #4a9f82;
+  --color-green-500: #2a8467;
+  --color-green-600: #176b53;
+  --color-green-700: #125a46;
+  --color-green-800: #0e4c3d;
+  --color-green-900: #103f35;
+  --color-green-950: #0a2a23;
+
+  /* Moss neutrals (green-tinted greys) */
+  --color-moss-50: #f6f8f7;
+  --color-moss-100: #eef2f0;
+  --color-moss-200: #e3e9e6;
+  --color-moss-300: #d3dcd8;
+  --color-moss-400: #b6c2bd;
+  --color-moss-500: #8e9c96;
+  --color-moss-600: #6e7d77;
+  --color-moss-700: #5b6b65;
+  --color-moss-800: #3e4d47;
+  --color-moss-900: #172521;
+
+  /* Tenelija sand: the only warm accent (positive impact, institution headers) */
+  --color-sand-50: #faf7f1;
+  --color-sand-100: #f3ede1;
+  --color-sand-200: #e6dcc8;
+  --color-sand-300: #d2c4a6;
+  --color-sand-700: #6b5b3e;
+
+  /* Feedback */
+  --color-success: #16865c;
+  --color-success-fg: #127a52;
+  --color-success-tint: #e8f5ee;
+  --color-warning: #d97706;
+  --color-warning-fg: #9a5b07;
+  --color-warning-tint: #fdf3e3;
+  --color-info: #2563eb;
+  --color-info-fg: #1d4ed8;
+  --color-info-tint: #eaf2fa;
+  --color-danger: #dc2626;
+  --color-danger-fg: #b91c1c;
+  --color-danger-tint: #fbecea;
+
+  /* Report status: solid (markers) / fg (text, ≥4.5:1) / tint (pill backgrounds) */
+  --color-status-submitted: #6b7a74;
+  --color-status-submitted-fg: #55635e;
+  --color-status-submitted-tint: #eff2f0;
+  --color-status-review: #2f6fb0;
+  --color-status-review-fg: #245c95;
+  --color-status-review-tint: #eaf2fa;
+  --color-status-verified: #6e4fa8;
+  --color-status-verified-fg: #5b3f92;
+  --color-status-verified-tint: #f2eef9;
+  --color-status-planned: #13798a;
+  --color-status-planned-fg: #0f6574;
+  --color-status-planned-tint: #e6f4f6;
+  --color-status-progress: #c77a12;
+  --color-status-progress-fg: #9a5b07;
+  --color-status-progress-tint: #fdf3e3;
+  --color-status-resolved: #1e8a5a;
+  --color-status-resolved-fg: #17714a;
+  --color-status-resolved-tint: #e8f5ee;
+  --color-status-rejected: #c23a2b;
+  --color-status-rejected-fg: #a12f22;
+  --color-status-rejected-tint: #fbecea;
+  --color-status-duplicate: #7a8480;
+  --color-status-duplicate-fg: #5e6864;
+  --color-status-duplicate-tint: #f0f2f1;
+  --color-status-reopened: #d0602a;
+  --color-status-reopened-fg: #a84a1d;
+  --color-status-reopened-tint: #fcefe7;
+
+  /* Category families: tile tint / glyph ink */
+  --color-cat-roads: #3f5f7a;
+  --color-cat-roads-tint: #eaf0f5;
+  --color-cat-lighting: #8a6a12;
+  --color-cat-lighting-tint: #f7f1e1;
+  --color-cat-waste: #5e7a2e;
+  --color-cat-waste-tint: #eef3e6;
+  --color-cat-water: #2c6e9e;
+  --color-cat-water-tint: #e8f1f8;
+  --color-cat-spaces: #3e7d4f;
+  --color-cat-spaces-tint: #e9f3ec;
+  --color-cat-access: #6a4fa0;
+  --color-cat-access-tint: #f0ecf7;
+  --color-cat-env: #9c5a2e;
+  --color-cat-env-tint: #f6ede6;
+  --color-cat-other: #5b6b65;
+  --color-cat-other-tint: #eef2f0;
+}
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Manrope Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-display);
+  --font-mono: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
+
+  /* Type scale (DESIGN_SYSTEM §3). Fluid sizes clamp between mobile and desktop. */
+  --text-display-xl: clamp(2.25rem, 1.55rem + 2.8vw, 3.5rem);
+  --text-display-xl--line-height: 1.05;
+  --text-display-xl--letter-spacing: -0.02em;
+  --text-display-xl--font-weight: 800;
+  --text-display: clamp(1.875rem, 1.5rem + 1.6vw, 2.75rem);
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 800;
+  --text-h1: clamp(1.625rem, 1.4rem + 1vw, 2.25rem);
+  --text-h1--line-height: 1.15;
+  --text-h1--letter-spacing: -0.015em;
+  --text-h1--font-weight: 700;
+  --text-h2: clamp(1.375rem, 1.25rem + 0.6vw, 1.75rem);
+  --text-h2--line-height: 1.2;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h2--font-weight: 700;
+  --text-h3: clamp(1.125rem, 1.08rem + 0.2vw, 1.25rem);
+  --text-h3--line-height: 1.3;
+  --text-h3--letter-spacing: -0.005em;
+  --text-h3--font-weight: 700;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.35;
+  --text-title--font-weight: 600;
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: 1.55;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.45;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.4;
+  --text-caption--letter-spacing: 0.005em;
+  --text-overline: 0.75rem;
+  --text-overline--line-height: 1.35;
+  --text-overline--letter-spacing: 0.06em;
+  --text-overline--font-weight: 600;
+  --text-kpi: clamp(2rem, 1.8rem + 0.8vw, 2.5rem);
+  --text-kpi--line-height: 1;
+  --text-kpi--letter-spacing: -0.02em;
+  --text-kpi--font-weight: 800;
+
+  /* Moderate radii (spec §21: avoid over-rounding) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+
+  /* Elevation tinted with dark forest instead of neutral black */
+  --shadow-xs: 0 1px 2px rgb(16 63 53 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(16 63 53 / 0.08), 0 1px 2px rgb(16 63 53 / 0.04);
+  --shadow-md: 0 6px 16px -4px rgb(16 63 53 / 0.12), 0 2px 4px -2px rgb(16 63 53 / 0.06);
+  --shadow-lg: 0 16px 36px -8px rgb(16 63 53 / 0.18);
+  --shadow-xl: 0 28px 64px -16px rgb(16 63 53 / 0.24);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --breakpoint-3xl: 120rem;
+
+  --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
+
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+/* Semantic tokens (shadcn-compatible names), resolved through CSS variables so a dark
+   theme can later be a token-file addition (DESIGN_SYSTEM §14). */
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-warm: var(--surface-warm);
+  --color-surface-inverse: var(--surface-inverse);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-overlay: var(--overlay);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.5rem;
+
+  --background: var(--color-moss-50);
+  --foreground: var(--color-moss-900);
+  --card: #ffffff;
+  --card-foreground: var(--color-moss-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-moss-900);
+  --primary: var(--color-green-600);
+  --primary-hover: var(--color-green-700);
+  --primary-active: var(--color-green-800);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-moss-100);
+  --secondary-foreground: var(--color-moss-900);
+  --muted: var(--color-moss-100);
+  --muted-foreground: var(--color-moss-700);
+  --accent: var(--color-green-50);
+  --accent-foreground: var(--color-green-900);
+  --destructive: var(--color-danger);
+  --destructive-foreground: #ffffff;
+  /* Card hairlines are decorative; input borders must reach 3:1 (WCAG 1.4.11): #84928c = 3.25:1 */
+  --border: var(--color-moss-200);
+  --input: #84928c;
+  --ring: var(--color-green-600);
+
+  --surface: #ffffff;
+  --surface-muted: var(--color-moss-100);
+  --surface-warm: var(--color-sand-100);
+  --surface-inverse: var(--color-green-900);
+  --border-subtle: var(--color-moss-200);
+  --border-strong: #84928c;
+  --overlay: rgb(10 42 35 / 0.45);
+
+  --chart-1: #176b53;
+  --chart-2: #2f6fb0;
+  --chart-3: #6e4fa8;
+  --chart-4: #13798a;
+  --chart-5: #c77a12;
+  --chart-6: #c23a2b;
+  --chart-7: #5e7a2e;
+  --chart-8: #6e7d77;
+
+  /* Workspace (staff) sidebar on dark forest */
+  --sidebar: var(--color-green-900);
+  --sidebar-foreground: #dcebe4;
+  --sidebar-primary: var(--color-green-300);
+  --sidebar-primary-foreground: var(--color-green-950);
+  --sidebar-accent: rgb(255 255 255 / 0.08);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.1);
+  --sidebar-ring: var(--color-green-300);
+
+  /* Layout metrics used for scroll padding (focus never hides under sticky bars, WCAG 2.4.11) */
+  --app-header-h: 3.5rem;
+  --app-bottomnav-h: calc(4rem + env(safe-area-inset-bottom));
 }
 
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+@media (min-width: 64rem) {
+  :root {
+    --app-header-h: 4rem;
+    --app-bottomnav-h: 0px;
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-    }
-  body {
-    @apply bg-background text-foreground;
-    }
+    @apply border-border;
+  }
   html {
     @apply font-sans;
-    }
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-padding-top: calc(var(--app-header-h) + 0.75rem);
+    scroll-padding-bottom: calc(var(--app-bottomnav-h) + 0.75rem);
+  }
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-green-100);
+    color: var(--color-green-900);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Inputs at 16px+ prevent iOS zoom-on-focus */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  /* Spinners appear only after 300ms, so fast actions never flash (DESIGN_SYSTEM §7) */
+  .reveal-delayed {
+    animation: reveal 150ms ease-out 300ms both;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
