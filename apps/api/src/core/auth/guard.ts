@@ -11,7 +11,11 @@ export function createAuthGuard(options: { mailEnabled: boolean }) {
     (_req, res, next) => {
       if (requirement === "public") return next();
       const actor = res.locals.actor;
-      if (!actor) throw unauthenticated();
+      if (!actor) {
+        throw res.locals.sessionExpired
+          ? unauthenticated("Sesija je istekla. Prijavi se ponovo.", "SESSION_EXPIRED")
+          : unauthenticated();
+      }
       if (actor.status === "SUSPENDED") {
         throw forbidden("Tvoj nalog je privremeno suspendovan.", "ACCOUNT_SUSPENDED");
       }

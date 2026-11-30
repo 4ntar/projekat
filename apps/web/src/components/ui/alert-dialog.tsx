@@ -21,7 +21,7 @@ function AlertDialogContent({ className, children, ...props }: React.ComponentPr
         className={cn(modalPanelClasses, "gap-5 sm:max-w-md", className)}
         {...props}
       >
-        <div aria-hidden="true" className="mx-auto -mt-3 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-moss-300 sm:hidden" />
+        <div aria-hidden="true" className="mx-auto -mt-3 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-ink-300 sm:hidden" />
         {children}
       </AlertDialogPrimitive.Content>
     </AlertDialogPrimitive.Portal>

@@ -49,3 +49,6 @@ export const RESERVED_DISPLAY_NAME_TERMS: readonly string[] = [
 
 /** Emergency numbers shown in the wizard. Verify against an official source before launch (ARCHITECTURE G-22). */
 export const EMERGENCY_NUMBERS = { police: "122", fire: "123", ambulance: "124" } as const;
+
+/** Version of the terms of use and privacy notice users accept at registration. */
+export const TERMS_VERSION = "2026-11";

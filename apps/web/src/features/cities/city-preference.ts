@@ -1,5 +1,5 @@
 import { useParams } from "react-router";
-import { useSession } from "@/features/session/session";
+import { useSession, type SessionUser } from "@/features/session/session";
 
 const STORAGE_KEY = "mg.city";
 
@@ -24,4 +24,10 @@ export function useCurrentCitySlug(): string | null {
   const { citySlug } = useParams();
   const { user } = useSession();
   return citySlug ?? user?.primaryCitySlug ?? readStoredCity();
+}
+
+/** Where "home" is: the user's primary city, else the last city chosen on this device, else the picker. */
+export function homePathFor(user: Pick<SessionUser, "primaryCitySlug"> | null): string {
+  const city = user?.primaryCitySlug ?? readStoredCity();
+  return city ? `/${city}` : "/gradovi";
 }

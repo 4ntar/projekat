@@ -13,7 +13,7 @@ describe("cn", () => {
 
 describe("cn with custom type tokens", () => {
   it("keeps the text colour when a custom font-size token is merged in", () => {
-    expect(cn("bg-white text-green-900", "h-[52px] px-5 text-body")).toBe("bg-white text-green-900 h-[52px] px-5 text-body");
+    expect(cn("bg-white text-ink-900", "h-[52px] px-5 text-body")).toBe("bg-white text-ink-900 h-[52px] px-5 text-body");
     expect(cn("text-body", "text-caption")).toBe("text-caption");
   });
 });

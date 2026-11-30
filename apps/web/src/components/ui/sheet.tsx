@@ -16,11 +16,11 @@ const SheetClose = (props: React.ComponentProps<typeof SheetPrimitive.Close>) =>
 
 const sideClasses = {
   right:
-    "inset-y-0 right-0 h-full w-full border-l border-moss-200 sm:max-w-md lg:max-w-lg data-open:slide-in-from-right data-closed:slide-out-to-right",
-  left: "inset-y-0 left-0 h-full w-[85%] max-w-sm border-r border-moss-200 data-open:slide-in-from-left data-closed:slide-out-to-left",
+    "inset-y-0 right-0 h-full w-full border-l border-ink-200 sm:max-w-md lg:max-w-lg data-open:slide-in-from-right data-closed:slide-out-to-right",
+  left: "inset-y-0 left-0 h-full w-[85%] max-w-sm border-r border-ink-200 data-open:slide-in-from-left data-closed:slide-out-to-left",
   bottom:
     "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)] data-open:slide-in-from-bottom data-closed:slide-out-to-bottom",
-  top: "inset-x-0 top-0 border-b border-moss-200 data-open:slide-in-from-top data-closed:slide-out-to-top",
+  top: "inset-x-0 top-0 border-b border-ink-200 data-open:slide-in-from-top data-closed:slide-out-to-top",
 } as const;
 
 function SheetContent({
@@ -44,11 +44,11 @@ function SheetContent({
         )}
         {...props}
       >
-        {side === "bottom" && <div aria-hidden="true" className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-moss-300" />}
+        {side === "bottom" && <div aria-hidden="true" className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-ink-300" />}
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close
-            className="absolute top-3 right-3 inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-moss-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute top-3 right-3 inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-ink-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Zatvori"
           >
             <X className="size-5" />
@@ -71,7 +71,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-footer"
-      className={cn("sticky bottom-0 mt-auto flex gap-2 border-t border-moss-200 bg-surface px-5 py-4", className)}
+      className={cn("sticky bottom-0 mt-auto flex gap-2 border-t border-ink-200 bg-surface px-5 py-4", className)}
       {...props}
     />
   );

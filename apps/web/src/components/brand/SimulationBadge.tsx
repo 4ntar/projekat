@@ -8,7 +8,7 @@ export function SimulationBadge({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1 rounded-full bg-sand-200 px-2 text-caption font-semibold text-sand-700",
+        "inline-flex h-6 items-center gap-1 rounded-full bg-cream-200 px-2 text-caption font-semibold text-amber-700",
         className,
       )}
       title="Institucija i njene aktivnosti su simulirane za potrebe demonstracije."

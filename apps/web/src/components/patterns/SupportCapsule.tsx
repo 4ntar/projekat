@@ -40,7 +40,7 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
       aria-label={t("support.net")}
       className={cn(
         "relative z-10 inline-flex items-center rounded-full border bg-surface",
-        myVote === 1 ? "border-green-200" : "border-moss-200",
+        myVote === 1 ? "border-brand-200" : "border-ink-200",
         className,
       )}
     >
@@ -53,8 +53,8 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
         className={cn(
           h,
           "group/up inline-flex items-center gap-1.5 rounded-l-full pr-2.5 pl-3 text-body-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          myVote === 1 ? "bg-green-50 text-green-800" : "text-foreground",
-          interactive ? "hover:bg-green-50" : "cursor-default",
+          myVote === 1 ? "bg-brand-50 text-brand-800" : "text-foreground",
+          interactive ? "hover:bg-brand-50" : "cursor-default",
         )}
       >
         <m.span
@@ -69,7 +69,7 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
         <span className="sr-only">{t("support.upvote")}</span>
         <AnimatedCount value={net} />
       </button>
-      <span aria-hidden="true" className="h-5 w-px bg-moss-200" />
+      <span aria-hidden="true" className="h-5 w-px bg-ink-200" />
       <button
         type="button"
         aria-pressed={myVote === -1}
@@ -79,8 +79,8 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
         className={cn(
           h,
           "inline-flex aspect-square items-center justify-center rounded-r-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          myVote === -1 ? "bg-moss-100 text-moss-900" : "text-muted-foreground",
-          interactive ? "hover:bg-moss-100" : "cursor-default",
+          myVote === -1 ? "bg-ink-100 text-ink-900" : "text-muted-foreground",
+          interactive ? "hover:bg-ink-100" : "cursor-default",
         )}
       >
         <ArrowBigDown className={cn("size-5", myVote === -1 && "fill-current")} aria-hidden="true" />

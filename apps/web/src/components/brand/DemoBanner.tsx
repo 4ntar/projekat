@@ -18,7 +18,7 @@ export function DemoBanner() {
   const [dismissed, setDismissed] = useState(readDismissed);
   if (dismissed) return null;
   return (
-    <div role="note" className="relative border-b border-sand-200 bg-sand-100 text-sand-700">
+    <div role="note" className="relative border-b border-cream-200 bg-cream-100 text-amber-700">
       <div className="mx-auto flex max-w-[90rem] items-center justify-center gap-2 px-12 py-1.5 text-center text-caption font-medium">
         <FlaskConical className="size-3.5 shrink-0" aria-hidden="true" />
         <span>{t("demo.banner")}</span>
@@ -33,7 +33,7 @@ export function DemoBanner() {
             // storage unavailable: the banner simply returns on reload
           }
         }}
-        className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md hover:bg-sand-200 focus-visible:ring-2 focus-visible:ring-ring"
+        className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md hover:bg-cream-200 focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={t("demo.dismiss")}
       >
         <X className="size-4" aria-hidden="true" />

@@ -25,5 +25,7 @@ export function applyTestEnv(): void {
     OPENAPI_DOCS_ENABLED: "true",
     COOKIE_SECURE: "false",
     STORAGE_DRIVER: "local",
+    RATE_LIMIT_STORE: "memory",
+    RATE_LIMIT_GLOBAL_PER_MINUTE: "100000",
   });
 }

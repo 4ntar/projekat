@@ -20,11 +20,11 @@ function Toaster(props: ToasterProps) {
       toastOptions={{
         classNames: {
           toast:
-            "!rounded-lg !border !border-moss-200 !bg-surface !text-foreground !shadow-lg !font-sans !text-body-sm !gap-3 !px-4 !py-3",
+            "!rounded-lg !border !border-ink-200 !bg-surface !text-foreground !shadow-lg !font-sans !text-body-sm !gap-3 !px-4 !py-3",
           title: "!font-semibold",
           description: "!text-muted-foreground",
           actionButton: "!bg-primary !text-primary-foreground !rounded-md !font-semibold",
-          cancelButton: "!bg-moss-100 !text-foreground !rounded-md",
+          cancelButton: "!bg-ink-100 !text-foreground !rounded-md",
         },
       }}
       {...props}

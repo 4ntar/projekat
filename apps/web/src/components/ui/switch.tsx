@@ -7,17 +7,17 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer group/switch relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors outline-none",
+        "peer group/switch relative inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 outline-none",
         "after:absolute after:-inset-x-2 after:-inset-y-2.5",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-        "data-checked:bg-primary data-unchecked:bg-moss-500 data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        "focus-visible:ring-[3px] focus-visible:ring-brand-300 focus-visible:ring-offset-2",
+        "data-checked:bg-primary data-unchecked:bg-ink-500 data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}
       {...props}
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block size-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out data-checked:translate-x-4 data-unchecked:translate-x-0"
+        className="pointer-events-none block size-[27px] rounded-full bg-white shadow-[0_3px_8px_rgb(0_0_0/0.15),0_1px_1px_rgb(0_0_0/0.16)] transition-transform duration-200 ease-[var(--ease-spring)] data-checked:translate-x-5 data-unchecked:translate-x-0"
       />
     </SwitchPrimitive.Root>
   );

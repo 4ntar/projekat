@@ -42,11 +42,11 @@ function DialogContent({
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content data-slot="dialog-content" className={cn(modalPanelClasses, "gap-5", className)} {...props}>
-        <div aria-hidden="true" className="mx-auto -mt-3 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-moss-300 sm:hidden" />
+        <div aria-hidden="true" className="mx-auto -mt-3 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-ink-300 sm:hidden" />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
-            className="absolute top-3 right-3 inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-moss-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute top-3 right-3 inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-ink-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Zatvori"
           >
             <X className="size-5" />

@@ -157,7 +157,7 @@ IX: `primary_city_id`; `(role)` partial `WHERE role <> 'CITIZEN'` (small admin l
 |---|---|---|---|
 | id | uuid | | PK |
 | token_hash | char(64) | | UQ. SHA-256 hex of the 256-bit cookie token. |
-| csrf_token_hash | char(64) | | SHA-256 of the per-session CSRF token |
+| csrf_token | varchar(64) | | Per-session CSRF synchronizer token (random, base64url). Stored raw so `/auth/session` can return it after a reload; it is not a credential on its own (useless without the HttpOnly session cookie). |
 | user_id | uuid | | FK→users (CASCADE) |
 | is_privileged | boolean | | Snapshot: did the user hold staff, moderator or admin capability at creation? Selects the timeouts. |
 | created_at | timestamptz | | |

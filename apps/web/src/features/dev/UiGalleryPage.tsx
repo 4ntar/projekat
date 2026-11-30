@@ -106,9 +106,9 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-brand">
         <SectionHeader id="g-brand" title="Brend" />
-        <div className="flex flex-wrap items-center gap-8 rounded-lg border border-moss-200 bg-surface p-6">
+        <div className="flex flex-wrap items-center gap-8 rounded-lg border border-ink-200 bg-surface p-6">
           <Logo />
-          <div className="rounded-lg bg-green-900 p-4">
+          <div className="rounded-lg bg-ink-900 p-4">
             <Logo inverse />
           </div>
           <ArchMark className="size-12" />
@@ -118,12 +118,12 @@ export function UiGalleryPage() {
       <section aria-labelledby="g-color">
         <SectionHeader id="g-color" title="Boje" description="Paleta i statusni tokeni (tekst ≥ 4.5:1)." />
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
-          <Swatch name="green-600 primary" className="bg-green-600" />
-          <Swatch name="green-900 forest" className="bg-green-900" />
-          <Swatch name="moss-50 background" className="bg-moss-50" />
-          <Swatch name="moss-700 muted text" className="bg-moss-700" />
-          <Swatch name="moss-900 text" className="bg-moss-900" />
-          <Swatch name="sand-100 warm" className="bg-sand-100" />
+          <Swatch name="brand-600 primary" className="bg-brand-600" />
+          <Swatch name="ink-900 forest" className="bg-ink-900" />
+          <Swatch name="ink-50 background" className="bg-ink-50" />
+          <Swatch name="ink-700 muted text" className="bg-ink-700" />
+          <Swatch name="ink-900 text" className="bg-ink-900" />
+          <Swatch name="cream-100 warm" className="bg-cream-100" />
         </div>
         <div className="mt-6 flex flex-wrap gap-2">
           {REPORT_STATUSES.map((s) => (
@@ -134,7 +134,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-type">
         <SectionHeader id="g-type" title="Tipografija" />
-        <div className="space-y-3 rounded-lg border border-moss-200 bg-surface p-6">
+        <div className="space-y-3 rounded-lg border border-ink-200 bg-surface p-6">
           <p className="font-display text-display-xl">Zajedno za ljepše Sarajevo.</p>
           <p className="font-display text-display">Bolji grad počinje od nas</p>
           <p className="text-h1">Naslov stranice H1</p>
@@ -152,7 +152,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-buttons">
         <SectionHeader id="g-buttons" title="Dugmad" />
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-moss-200 bg-surface p-6">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-ink-200 bg-surface p-6">
           <Button>
             <Plus aria-hidden="true" strokeWidth={2.5} />
             Prijavi problem
@@ -175,14 +175,14 @@ export function UiGalleryPage() {
             <Search aria-hidden="true" />
           </Button>
         </div>
-        <div className="mt-3 inline-flex rounded-lg bg-green-900 p-4">
+        <div className="mt-3 inline-flex rounded-lg bg-ink-900 p-4">
           <Button variant="inverse">Na tamnoj podlozi</Button>
         </div>
       </section>
 
       <section aria-labelledby="g-forms">
         <SectionHeader id="g-forms" title="Forme" />
-        <div className="grid gap-6 rounded-lg border border-moss-200 bg-surface p-6 md:grid-cols-2">
+        <div className="grid gap-6 rounded-lg border border-ink-200 bg-surface p-6 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="g-title">Naslov prijave</Label>
             <Input id="g-title" placeholder="Npr. Ne radi ulična rasvjeta kod škole" />
@@ -229,14 +229,14 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-cats">
         <SectionHeader id="g-cats" title="Kategorije" description="17 kategorija u 8 porodica, vlastiti glifovi na Lucide mreži." />
-        <div className="mb-4 flex flex-wrap gap-3 rounded-lg border border-moss-200 bg-surface p-4">
+        <div className="mb-4 flex flex-wrap gap-3 rounded-lg border border-ink-200 bg-surface p-4">
           {CATEGORY_CATALOG.map((c) => (
             <CategoryGlyph key={c.slug} iconKey={c.iconKey} group={c.group} size="lg" label={c.name} />
           ))}
         </div>
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {CATEGORY_CATALOG.map((c) => (
-            <li key={c.slug} className="flex items-center gap-3 rounded-lg border border-moss-200 bg-surface p-3">
+            <li key={c.slug} className="flex items-center gap-3 rounded-lg border border-ink-200 bg-surface p-3">
               <CategoryGlyph iconKey={c.iconKey} group={c.group} />
               <div className="min-w-0">
                 <p className="truncate text-body-sm font-semibold">{c.name}</p>
@@ -254,7 +254,7 @@ export function UiGalleryPage() {
           <ReportFeedCard report={reports[1]!} now={NOW} voteDisabledReason="Prijavi se da bi glasao/la." />
           <ReportResolvedCard report={reports[2]!} daysToResolve={4} />
         </div>
-        <div className="mt-6 max-w-md space-y-1 rounded-lg border border-moss-200 bg-surface p-2">
+        <div className="mt-6 max-w-md space-y-1 rounded-lg border border-ink-200 bg-surface p-2">
           <ReportRowCard report={reports[0]!} now={NOW} selected asLink={false} />
           <ReportRowCard report={reports[1]!} now={NOW} asLink={false} />
         </div>
@@ -262,7 +262,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-support">
         <SectionHeader id="g-support" title="Podrška zajednice" />
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-moss-200 bg-surface p-6">
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-ink-200 bg-surface p-6">
           <SupportCapsule up={up} down={down} myVote={vote} onVote={setVote} />
           <SupportCapsule up={5} down={1} myVote={null} disabledReason="Ovo je tvoja prijava." />
           <SupportCapsule up={12} down={0} myVote={1} size="sm" />
@@ -281,7 +281,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-timeline">
         <SectionHeader id="g-timeline" title="Tok prijave" />
-        <div className="max-w-xl rounded-lg border border-moss-200 bg-surface p-6">
+        <div className="max-w-xl rounded-lg border border-ink-200 bg-surface p-6">
           <Timeline
             entries={[
               { id: "1", status: "SUBMITTED", at: "2026-11-25T08:40:00Z", actor: "Anonimno" },
@@ -296,13 +296,13 @@ export function UiGalleryPage() {
       <section aria-labelledby="g-states">
         <SectionHeader id="g-states" title="Stanja" />
         <div className="grid gap-4 lg:grid-cols-3">
-          <div className="rounded-lg border border-moss-200 bg-surface">
+          <div className="rounded-lg border border-ink-200 bg-surface">
             <EmptyState icon={Inbox} title="Nema prijava u ovoj kategoriji" description="To je dobra vijest. Promijeni filtere ili prijavi novi problem." action={<Button variant="secondary">Promijeni filtere</Button>} />
           </div>
-          <div className="rounded-lg border border-moss-200 bg-surface">
+          <div className="rounded-lg border border-ink-200 bg-surface">
             <ErrorState error={new ApiError(503, "SERVICE_UNAVAILABLE", { requestId: "0193b6c2-6f0e-7d2a" })} onRetry={() => undefined} />
           </div>
-          <div className="space-y-3 rounded-lg border border-moss-200 bg-surface p-4">
+          <div className="space-y-3 rounded-lg border border-ink-200 bg-surface p-4">
             <Skeleton className="aspect-[4/3] w-full rounded-lg" />
             <Skeleton className="h-4 w-1/3" />
             <Skeleton className="h-5 w-4/5" />
@@ -313,7 +313,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-overlays">
         <SectionHeader id="g-overlays" title="Dijalozi, paneli, obavijesti" />
-        <div className="flex flex-wrap gap-3 rounded-lg border border-moss-200 bg-surface p-6">
+        <div className="flex flex-wrap gap-3 rounded-lg border border-ink-200 bg-surface p-6">
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="secondary">Otvori dijalog</Button>

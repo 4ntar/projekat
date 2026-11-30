@@ -40,6 +40,9 @@ const schema = z.object({
   GEOCODER_BASE_URL: z.url().default("https://nominatim.openstreetmap.org"),
   GEOCODER_USER_AGENT: z.string().min(8).default("MojGrad.ba/0.1"),
 
+  RATE_LIMIT_STORE: z.enum(["memory", "postgres"]).default("postgres"),
+  RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().min(1).default(300),
+
   JOBS_ENABLED: bool.default(true),
   NEWS_REFRESH_ENABLED: bool.default(false),
   /** Test-only escape hatch for the SSRF guard (allows a localhost mock feed server). */

@@ -1,4 +1,5 @@
-import { Bell, ChevronDown, Plus, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Bell, ChevronDown, MapPin, Plus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { ArchMark } from "@/components/brand/Logo";
@@ -6,45 +7,63 @@ import { Button } from "@/components/ui/button";
 import { useCurrentCitySlug } from "@/features/cities/city-preference";
 import { useSession } from "@/features/session/session";
 
-function BellLink({ unread }: { unread: number }) {
+const iconButton =
+  "relative inline-flex size-11 items-center justify-center rounded-full text-ink-800 outline-none transition-colors hover:bg-white/80 focus-visible:ring-[3px] focus-visible:ring-brand-300";
+
+function BellLink({ unread, className }: { unread: number; className?: string }) {
   const { t } = useTranslation();
   return (
     <Link
       to="/aktivnosti"
-      className="relative inline-flex size-11 items-center justify-center rounded-md text-moss-800 outline-none hover:bg-moss-100 focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(iconButton, className)}
       aria-label={unread ? `${t("nav.notifications")} (${unread})` : t("nav.notifications")}
     >
-      <Bell className="size-[22px]" aria-hidden="true" />
-      {unread > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-danger ring-2 ring-background" />}
+      <Bell className="size-[22px]" strokeWidth={2} aria-hidden="true" />
+      {unread > 0 && (
+        <span className="absolute top-1.5 right-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] leading-[18px] font-bold text-white tabular ring-2 ring-canvas">
+          {unread > 99 ? "99+" : unread}
+        </span>
+      )}
     </Link>
   );
 }
 
-/** Mobile header: mark, city pill, search and notifications. Profile lives in the bottom nav. */
+export function Avatar({ name, className }: { name: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "flex size-10 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-body-sm font-extrabold text-white shadow-sm ring-2 ring-white",
+        className,
+      )}
+      aria-hidden="true"
+    >
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+/** Phone header: mark, city capsule, search and notifications, on frosted glass. */
 export function MobileHeader({ cityName, unread = 0 }: { cityName: string | null; unread?: number }) {
   const { t } = useTranslation();
   const city = useCurrentCitySlug();
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-moss-200 bg-background/95 px-3 lg:hidden">
-      <Link to={city ? `/${city}` : "/"} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <ArchMark />
+    <header className="glass sticky top-0 z-30 flex h-[var(--app-header-h)] items-center gap-2 border-x-0 border-t-0 border-b-ink-900/[0.06] px-3 lg:hidden">
+      <Link to={city ? `/${city}` : "/"} className="rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
+        <ArchMark className="size-9" />
         <span className="sr-only">MojGrad.ba</span>
       </Link>
       <Link
         to="/gradovi"
-        className="inline-flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-moss-200 bg-surface pr-2.5 pl-3.5 text-body-sm font-semibold outline-none hover:bg-moss-100 focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-10 min-w-0 items-center gap-1.5 rounded-full bg-white/80 pr-3 pl-2.5 text-body-sm font-bold text-ink-900 shadow-xs ring-1 ring-ink-900/[0.06] outline-none hover:bg-white focus-visible:ring-[3px] focus-visible:ring-brand-300"
         aria-label={`${t("nav.chooseCity")}: ${cityName ?? "—"}`}
       >
+        <MapPin className="size-4 shrink-0 text-brand-600" strokeWidth={2.4} aria-hidden="true" />
         <span className="truncate">{cityName ?? t("nav.chooseCity")}</span>
-        <ChevronDown className="size-4 shrink-0 text-moss-600" aria-hidden="true" />
+        <ChevronDown className="size-4 shrink-0 text-ink-500" aria-hidden="true" />
       </Link>
       <div className="ml-auto flex items-center">
-        <Link
-          to={city ? `/${city}/prijave?trazi=1` : "/gradovi"}
-          className="inline-flex size-11 items-center justify-center rounded-md text-moss-800 outline-none hover:bg-moss-100 focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={t("actions.search")}
-        >
-          <Search className="size-[22px]" aria-hidden="true" />
+        <Link to={city ? `/${city}/prijave?trazi=1` : "/gradovi"} className={iconButton} aria-label={t("actions.search")}>
+          <Search className="size-[22px]" strokeWidth={2} aria-hidden="true" />
         </Link>
         <BellLink unread={unread} />
       </div>
@@ -52,14 +71,14 @@ export function MobileHeader({ cityName, unread = 0 }: { cityName: string | null
   );
 }
 
-/** Desktop utility bar: city-scoped search, the primary CTA, notifications, account. */
+/** Desktop utility bar: city-scoped search, the primary action, notifications, account. */
 export function DesktopTopBar({ unread = 0 }: { unread?: number }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const city = useCurrentCitySlug();
   const { user } = useSession();
   return (
-    <header className="sticky top-0 z-30 hidden h-16 items-center gap-4 border-b border-moss-200 bg-background/95 px-6 lg:flex xl:px-8">
+    <header className="sticky top-0 z-30 hidden h-[var(--app-header-h)] items-center gap-4 px-6 lg:flex xl:px-8">
       <form
         role="search"
         className="relative w-full max-w-md"
@@ -69,35 +88,31 @@ export function DesktopTopBar({ unread = 0 }: { unread?: number }) {
           if (city) void navigate(`/${city}/prijave${q ? `?q=${encodeURIComponent(q)}` : ""}`);
         }}
       >
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-moss-600" aria-hidden="true" />
+        <Search className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-ink-500" aria-hidden="true" />
         <input
           name="q"
           type="search"
-          placeholder="Pretraži prijave u gradu…"
-          aria-label="Pretraži prijave"
-          className="h-10 w-full rounded-full border border-moss-300 bg-surface pr-4 pl-10 text-body-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20"
+          placeholder={t("search.placeholder")}
+          aria-label={t("search.label")}
+          className="glass h-12 w-full rounded-full pr-4 pl-11 text-body-sm font-medium shadow-sm outline-none placeholder:text-ink-500 focus-visible:ring-4 focus-visible:ring-brand-500/20"
         />
       </form>
       <div className="ml-auto flex items-center gap-2">
         <Button asChild>
           <Link to="/prijavi">
-            <Plus aria-hidden="true" strokeWidth={2.5} />
+            <Plus aria-hidden="true" strokeWidth={2.75} />
             {t("actions.reportProblem")}
           </Link>
         </Button>
         {user ? (
           <>
             <BellLink unread={unread} />
-            <Link
-              to="/profil"
-              className="flex size-10 items-center justify-center rounded-full bg-green-100 text-body-sm font-bold text-green-800 outline-none hover:ring-2 hover:ring-green-200 focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={t("nav.profile")}
-            >
-              {user.displayName.slice(0, 1).toUpperCase()}
+            <Link to="/profil" className="rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300" aria-label={t("nav.profile")}>
+              <Avatar name={user.displayName} />
             </Link>
           </>
         ) : (
-          <Button asChild variant="tertiary">
+          <Button asChild variant="secondary">
             <Link to="/prijavi-se">{t("nav.signIn")}</Link>
           </Button>
         )}

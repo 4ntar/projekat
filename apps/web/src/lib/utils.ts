@@ -1,7 +1,7 @@
 import { createCn } from "cn/config";
 
 // Our type scale uses custom `text-*` tokens (styles/index.css). Without registering them, class
-// merging treats e.g. `text-body` as a colour and silently drops `text-green-900`.
+// merging treats e.g. `text-body` as a colour and silently drops `text-ink-900`.
 export const cn = createCn({
   extend: {
     classGroups: {

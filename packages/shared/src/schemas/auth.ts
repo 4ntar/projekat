@@ -1,0 +1,101 @@
+// Auth and account contracts shared by API validation and web forms (docs/API_DESIGN.md §5.2–5.3).
+import { z } from "zod";
+import { LIMITS } from "../constants";
+import { MEMBERSHIP_ROLES, USER_ROLES } from "../enums";
+
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(LIMITS.email.max)
+  .pipe(z.email());
+
+const password = z.string().min(LIMITS.password.min).max(LIMITS.password.max);
+
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(LIMITS.displayName.min)
+  .max(LIMITS.displayName.max)
+  .regex(/^[\p{L}\p{M}\p{N} .'\-_]+$/u, "Ime smije sadržavati slova, brojeve, razmak i znakove . ' - _");
+
+export const registerBodySchema = z.strictObject({
+  email,
+  password,
+  displayName: displayNameSchema,
+  primaryCitySlug: z.string().min(1).max(60).optional(),
+  acceptTerms: z.literal(true, { error: "Potrebno je prihvatiti uslove korištenja i politiku privatnosti." }),
+});
+export type RegisterBody = z.infer<typeof registerBodySchema>;
+
+export const loginBodySchema = z.strictObject({
+  email,
+  password: z.string().min(1, "Unesi lozinku.").max(LIMITS.password.max),
+  remember: z.boolean().optional(),
+});
+export type LoginBody = z.infer<typeof loginBodySchema>;
+
+export const tokenBodySchema = z.strictObject({ token: z.string().min(20).max(200) });
+export type TokenBody = z.infer<typeof tokenBodySchema>;
+
+export const resendVerificationBodySchema = z.strictObject({ email: email.optional() });
+
+export const forgotPasswordBodySchema = z.strictObject({ email });
+export type ForgotPasswordBody = z.infer<typeof forgotPasswordBodySchema>;
+
+export const resetPasswordBodySchema = z.strictObject({
+  token: z.string().min(20).max(200),
+  newPassword: password,
+});
+export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>;
+
+export const changePasswordBodySchema = z.strictObject({
+  currentPassword: z.string().min(1, "Unesi trenutnu lozinku.").max(LIMITS.password.max),
+  newPassword: password,
+});
+export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;
+
+export const updateMeBodySchema = z.strictObject({
+  displayName: displayNameSchema.optional(),
+  primaryCitySlug: z.string().min(1).max(60).nullable().optional(),
+  isProfilePublic: z.boolean().optional(),
+});
+export type UpdateMeBody = z.infer<typeof updateMeBodySchema>;
+
+export const deleteAccountBodySchema = z.strictObject({
+  password: z.string().min(1).max(LIMITS.password.max),
+  confirm: z.literal("OBRIŠI", { error: "Upiši OBRIŠI za potvrdu." }),
+});
+export type DeleteAccountBody = z.infer<typeof deleteAccountBodySchema>;
+
+// ── responses ──
+export const sessionUserSchema = z
+  .strictObject({
+    id: z.uuid(),
+    displayName: z.string(),
+    avatarUrl: z.string().nullable(),
+    role: z.enum(USER_ROLES),
+    emailVerified: z.boolean(),
+    primaryCitySlug: z.string().nullable(),
+  })
+  .meta({ id: "SessionUser" });
+
+export const sessionMembershipSchema = z
+  .strictObject({
+    institutionSlug: z.string(),
+    institutionName: z.string(),
+    citySlug: z.string(),
+    role: z.enum(MEMBERSHIP_ROLES),
+  })
+  .meta({ id: "SessionMembership" });
+
+export const sessionResponseSchema = z
+  .strictObject({
+    data: z.strictObject({
+      user: sessionUserSchema.nullable(),
+      memberships: z.array(sessionMembershipSchema),
+      csrfToken: z.string().optional(),
+    }),
+  })
+  .meta({ id: "SessionResponse" });
+export type SessionPayload = z.infer<typeof sessionResponseSchema>["data"];

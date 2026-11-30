@@ -1,15 +1,21 @@
 import { randomUUID } from "node:crypto";
+import { bosnianErrorMap } from "@mojgrad/shared";
+import { z } from "zod";
 import express, { Router } from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import swaggerUi from "swagger-ui-express";
 import type { AppConfig } from "./config/env.ts";
 import { createAuthGuard } from "./core/auth/guard.ts";
+import { sessionMiddleware } from "./core/auth/session.ts";
 import type { Db } from "./core/db/database.ts";
 import { errorHandler, notFoundHandler } from "./core/errors/error-handler.ts";
 import { type AnyRoute, mountRoutes } from "./core/http/define-route.ts";
 import { type Logger, scrubUrl } from "./core/logging/logger.ts";
 import { buildOpenApiDocument } from "./core/openapi/document.ts";
+import type { Mailer } from "./core/mail/mailer.ts";
+import type { RateLimits } from "./core/security/rate-limit.ts";
+import { csrfGuard, originGuard } from "./core/security/request-guards.ts";
 import type { Clock } from "./core/time/clock.ts";
 import { healthRouter } from "./modules/health/health.router.ts";
 import { buildRoutes } from "./routes.ts";
@@ -19,7 +25,12 @@ export interface AppDeps {
   logger: Logger;
   db: Db;
   clock: Clock;
+  mailer: Mailer;
+  rateLimits: RateLimits;
 }
+
+// Validation messages in Bosnian for every zod schema (API Problem field errors).
+z.config({ customError: bosnianErrorMap });
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 
@@ -63,6 +74,12 @@ export function createApp(deps: AppDeps, routes: AnyRoute[] = buildRoutes(deps))
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/api", healthRouter(deps.db));
+
+  // CSRF defence in depth (SECURITY.md §4), then the session, then per-IP throttling.
+  app.use("/api", originGuard(config.APP_ORIGIN));
+  app.use("/api", sessionMiddleware({ db: deps.db, config, clock: deps.clock, logger }));
+  app.use("/api", csrfGuard);
+  app.use("/api/v1", deps.rateLimits.global);
 
   const v1 = Router();
   mountRoutes(v1, routes, {

@@ -225,7 +225,7 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | vite-plugin-pwa | 2.0.0 | ^2 | Peer includes Vite 8. Workbox 7.4. |
 | idb-keyval | 6.3.0 | ^6 | IndexedDB for drafts with photo blobs (localStorage cannot hold them) |
 | i18next + react-i18next | 27.2.10 / 18.0.3 | ^27 / ^18 | Namespaces, lazy locales, `Intl.PluralRules` plurals (Bosnian one/few/other) |
-| @fontsource-variable/inter, …/manrope | 5.3.0 | ^5 | Self-hosted (no Google Fonts CDN, which is a privacy concern), latin-ext plus cyrillic subsets via `unicode-range` |
+| @fontsource-variable/inter | 5.3.0 | ^5 | Self-hosted (no Google Fonts CDN, which is a privacy concern), `standard.css` (weight + optical-size axes), latin-ext plus cyrillic subsets via `unicode-range`. Apple devices use the system SF Pro first. Manrope was dropped in v2 (ADR 019). |
 | clsx, tailwind-merge, class-variance-authority | 2.1.1 / 3.7.1 / 0.7.1 | — | shadcn conventions |
 
 **Deliberately not used:** `vaul` (unmaintained, see R-08), `embla-carousel` (CSS scroll-snap is enough), `date-fns` and other date libraries (the `Intl` APIs cover `bs-BA` formatting and relative time), axios (a small typed `fetch` wrapper is enough), Redux/Zustand (TanStack Query plus URL state cover our needs), `cmdk` (only if a command palette is added later).
@@ -494,7 +494,7 @@ Bosnian, human-readable URLs. City-scoped pages live under `/:citySlug`. City sl
 
 | # (spec §24) | Page | Path | Access | Layout |
 |---|---|---|---|---|
-| 1 | Landing | `/` (redirects to `/:city` when a preferred city is known), `/o-platformi` | public | PublicShell |
+| 1 | Landing: onboarding | `/` (guests; signed-in users are redirected to their city home), `/o-platformi` (everyone) | public | standalone, outside PublicShell (`DESIGN_SYSTEM.md` §12.8) |
 | 2 | Login | `/prijavi-se` | guest | AuthLayout |
 | 3 | Register | `/registracija` | guest | AuthLayout |
 | 4 | Forgot password | `/zaboravljena-lozinka`, `/nova-lozinka?token=` | guest | AuthLayout |
@@ -584,7 +584,7 @@ Filters, sort, search, map viewport and selected report live in the **URL search
 | Map route chunk (Leaflet + cluster + map UI) | ≤ 90 kB extra |
 | Analytics route chunk (Recharts) | ≤ 130 kB extra |
 | CSS total | ≤ 35 kB |
-| Fonts on first paint | ≤ 2 woff2 files (Inter latin + latin-ext). Manrope is loaded for headings with `font-display: swap`. |
+| Fonts on first paint | ≤ 2 woff2 files (Inter latin + latin-ext, `font-display: swap`). Apple devices render the system SF Pro and normally need none. |
 | Hero image | AVIF/WebP, responsive `srcset`, ≤ 120 kB at 390 px width |
 
 ---
@@ -783,6 +783,26 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | 016 | Bosnian URLs, English code and API | Spec §31 (Bosnian UI), engineering convention |
 | 017 | Problem Details (RFC 9457) error format | Standard, machine-readable codes plus localisable messages |
 | 018 | UUIDv7 primary keys + public sequential report numbers | Index locality, unguessable resource IDs, shareable short refs |
+| 019 | Visual direction v2 "Fairy" (2026-11-30): the owner's palette as accessible tonal scales, system SF Pro / Inter typography, CSS-only 3D and animated gradients, floating pill navigation, guest onboarding | The owner asked for a complete restyle. Details below. |
+
+### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
+
+**Context.** After Phase 1 the project owner asked for a complete restyle so the product no longer looks AI-generated: an Apple-type design with Duolingo-style UX; rotating 3D effects and a turning blur gradient; an iPhone-like, slightly bolder font; a new palette from a board called "Fairy" (`#A163F7` purple, `#6F88FC` periwinkle, `#45E3FF` aqua, and a fourth swatch labelled `#FF7582` coral but displayed as cream); analytics in the main navigation; a pill-shaped bottom bar instead of a full-width one; and a first screen that explains the app in a few animated steps, with a „Prijavi se" button that leads to the home page. References: a Dribbble app UI ("SubPilot") and Duolingo's screens. The request overrides the visual guidance of spec §21 (the spec colours, "moderate radii", "avoid glassmorphism and gradients") and changes parts of spec §22 and §23.
+
+**Decision.**
+
+- **Palette:** each anchor becomes a tonal ramp (Brand, Iris, Aqua, Coral), plus Cream for warm surfaces, Ink neutrals tinted toward the board's navy, and functional green, amber, orange and olive for meaning. The bright originals are decorative only; text-bearing fills use the 600+ steps. The stock Tailwind palette is reset so off-palette colours cannot be used.
+- **Typography:** the system SF Pro on Apple devices, self-hosted Inter Variable with optical sizes everywhere else (Apple's licence does not allow serving SF Pro as a web font to other devices). Manrope is dropped. Body weight 450, headings 700–800 with negative tracking.
+- **Effects:** an animated aurora (a rotating conic gradient and drifting light pools) and CSS-only 3D shapes (perspective + `preserve-3d`, transform-only keyframes) instead of a WebGL library such as three.js. This protects mobile performance and battery and keeps the effects out of the bundle budget (§8.8). 3D appears on the onboarding and auth pages, plus small accents on highlight cards.
+- **Navigation and controls:** a floating glass pill nav on phones (Početna, Mapa, „+", Analitika, Profil; notifications move to the header bell), a floating glass sidebar on desktop, capsule buttons with a pressable lip, white cards on a grey-blue canvas.
+- **First run:** a guest onboarding at `/` (four illustrated steps, „Započni" / „Prijavi se"). The city home is rebuilt around a greeting, a KPI card and a quick-report card.
+
+**Consequences.**
+
+- Contrast rules: text only on 600+ fills and steps; the bright originals, `--gradient-brand` and `--gradient-sunset` never carry text; focus indicators and glyphs on solid status fills must reach 3:1, so IN_PROGRESS and DUPLICATE solids take dark glyphs. Verified pairs are listed in `DESIGN_SYSTEM.md` §2.1.
+- Motion obligations: all ambient motion is static under `prefers-reduced-motion` or the in-app „Smanji animacije" switch; auto-advancing content needs a pause button (WCAG 2.2.2); 3D stays off task screens (forms, wizard, map, lists, detail, workspace).
+- Spec deviations, accepted by the owner's request: spec §21's visual guidance; spec §22's „Aktivnosti" tab gives its place to „Analitika" (notifications stay one tap away behind the header bell); spec §23's photo hero gives way to the greeting and highlight cards.
+- Docs and tokens updated: `DESIGN_SYSTEM.md` v2 (palette, type, shape, effects, components, blueprints 12.1, 12.6 and 12.8, rubric) and `apps/web/src/styles/index.css`; in this document, the fonts rows in §5.2 and §8.8 and the landing route in §8.2. Visual QA gates use the updated rubric (`DESIGN_SYSTEM.md` §15).
 
 ---
 

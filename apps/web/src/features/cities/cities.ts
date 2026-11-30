@@ -1,6 +1,6 @@
-import type { CityKind } from "@mojgrad/shared";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api/client";
+import type { Category, CityDetail, CityKind } from "@mojgrad/shared";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { api, isApiError } from "@/lib/api/client";
 import { useCurrentCitySlug } from "./city-preference";
 
 export interface CityGrammar {
@@ -43,3 +43,23 @@ export function useCurrentCity(): CitySummary | null {
 }
 
 export const useCurrentCityName = (): string | null => useCurrentCity()?.name ?? null;
+
+export function useCityDetail(slug: string | undefined) {
+  return useQuery({
+    queryKey: ["cities", slug],
+    queryFn: () => api<{ data: CityDetail }>(`/cities/${encodeURIComponent(slug ?? "")}`).then((r) => r.data),
+    enabled: !!slug,
+    staleTime: 10 * 60_000,
+    retry: (count, err) => !(isApiError(err) && err.status === 404) && count < 2,
+  });
+}
+
+export const categoriesQuery = queryOptions({
+  queryKey: ["categories"],
+  queryFn: () => api<{ data: Category[] }>("/categories").then((r) => r.data),
+  staleTime: 60 * 60_000,
+});
+
+export function useCategories() {
+  return useQuery(categoriesQuery);
+}

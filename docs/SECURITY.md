@@ -112,7 +112,7 @@ sequenceDiagram
   A->>D: find user by email
   A->>A: argon2.verify (dummy hash if not found)
   alt valid
-    A->>D: revoke presented session (if any); insert session {token_hash, csrf_token_hash, timeouts}
+    A->>D: revoke presented session (if any); insert session {token_hash, csrf_token, timeouts}
     A-->>B: 200 {user, capabilities, csrfToken} + Set-Cookie __Host-mg_session
   else invalid
     A->>A: record failure (ip+email, ip)
@@ -120,7 +120,7 @@ sequenceDiagram
   end
   B->>A: PATCH /reports/:id (Cookie, X-CSRF-Token, Origin)
   A->>D: session by sha256(token): not revoked, not expired
-  A->>A: verify Origin + CSRF hash, load actor, authorize
+  A->>A: verify Origin + CSRF token, load actor, authorize
   A-->>B: 200
 ```
 
@@ -158,7 +158,7 @@ Responses during a block: `429 LOGIN_THROTTLED` with `Retry-After`. **No hard ac
 
 - **Deployment is same-origin** (ARCHITECTURE ADR-002), so CORS is **disabled**: no `Access-Control-Allow-Origin` is ever sent. If a split-origin deployment is ever needed, an explicit allow-list via `cors` with `credentials: true` and exact origins only, never `*`.
 - **Origin guard** on every unsafe method (POST/PUT/PATCH/DELETE): `Origin` must equal `APP_ORIGIN`. If `Origin` is absent, `Sec-Fetch-Site` must be `same-origin`. If neither is present, reject with `403 ORIGIN_NOT_ALLOWED`. This also covers login CSRF.
-- **Synchronizer token** for authenticated unsafe requests: a random 32-byte token per session, SHA-256 stored, returned in `/auth/session` and login responses, and sent as `X-CSRF-Token`. Compared with `crypto.timingSafeEqual` on the hashes. Rotated with the session.
+- **Synchronizer token** for authenticated unsafe requests: a random 32-byte token per session, returned in `/auth/session` and login responses, and sent as `X-CSRF-Token`. Compared with `crypto.timingSafeEqual`. Rotated with the session. It is stored raw (not hashed) in `sessions.csrf_token` so a reloaded tab can fetch it again from `/auth/session`; this is safe because the token is worthless without the HttpOnly session cookie, and the session token itself is stored only as a SHA-256 hash. (Changed during Phase 2; the first design hashed it, which made reloads impossible without rotating the token for every tab.)
 - **SameSite=Lax** cookies. GET endpoints never change state (enforced in review and tests).
 - The CSRF token never lives in `localStorage`. It is held in memory and refetched on boot.
 

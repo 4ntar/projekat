@@ -60,12 +60,12 @@ export function ReportFeedCard({ report, onVote, onToggleSave, voteDisabledReaso
   return (
     <article
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-lg border border-moss-200 bg-surface transition-[box-shadow,transform] duration-150",
-        "hover:-translate-y-px hover:shadow-md focus-within:shadow-md",
+        "surface-card group relative flex flex-col overflow-hidden rounded-[28px] p-2 transition-[box-shadow,transform] duration-200",
+        "hover:-translate-y-0.5 hover:shadow-md focus-within:shadow-md",
         className,
       )}
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-moss-100">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-[22px] bg-ink-100">
         <ReportImage
           report={report}
           sizes="(min-width: 1280px) 400px, (min-width: 640px) 50vw, 100vw"
@@ -73,13 +73,13 @@ export function ReportFeedCard({ report, onVote, onToggleSave, voteDisabledReaso
         />
         <StatusPill status={report.status} tone="overlay" size="sm" className="absolute top-3 left-3" />
         {report.imageCount > 1 && (
-          <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-green-950/75 px-2 py-0.5 text-caption font-medium text-white">
+          <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-ink-950/75 px-2 py-0.5 text-caption font-medium text-white">
             <Images className="size-3.5" aria-hidden="true" />
             {report.imageCount}
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-4">
+      <div className="flex flex-1 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="flex items-center gap-2 text-caption text-muted-foreground">
           <CategoryGlyph iconKey={report.category.iconKey} group={report.category.group} size="xs" />
           <span className="truncate font-medium text-foreground/80">{report.category.name}</span>
@@ -95,7 +95,7 @@ export function ReportFeedCard({ report, onVote, onToggleSave, voteDisabledReaso
         </h3>
         <AddressLine report={report} />
       </div>
-      <footer className="flex items-center gap-1 border-t border-moss-100 px-3 py-2">
+      <footer className="flex items-center gap-1 px-2 pt-1 pb-1">
         <SupportCapsule
           size="sm"
           up={report.support.up}
@@ -114,7 +114,7 @@ export function ReportFeedCard({ report, onVote, onToggleSave, voteDisabledReaso
             type="button"
             onClick={onToggleSave}
             aria-pressed={report.isSaved}
-            className="relative z-10 ml-auto inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-moss-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative z-10 ml-auto inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-ink-100 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-brand-300"
             aria-label={report.isSaved ? t("actions.saved") : t("actions.save")}
           >
             {report.isSaved ? (
@@ -143,7 +143,7 @@ interface RowCardProps {
 export function ReportRowCard({ report, selected = false, onSelect, now, className, asLink = true }: RowCardProps) {
   const content = (
     <>
-      <div className="relative size-[72px] shrink-0 overflow-hidden rounded-md bg-moss-100">
+      <div className="relative size-[72px] shrink-0 overflow-hidden rounded-2xl bg-ink-100">
         <ReportImage report={report} sizes="72px" />
       </div>
       <div className="min-w-0 flex-1">
@@ -167,7 +167,7 @@ export function ReportRowCard({ report, selected = false, onSelect, now, classNa
   const classes = cn(
     "relative flex w-full gap-3 rounded-lg p-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
     "before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary before:opacity-0 before:transition-opacity",
-    selected ? "bg-green-50 before:opacity-100" : "hover:bg-moss-100",
+    selected ? "bg-brand-50 before:opacity-100" : "hover:bg-ink-100",
     className,
   );
   if (asLink) {
@@ -198,15 +198,15 @@ export function ReportResolvedCard({
 }) {
   const { t } = useTranslation();
   return (
-    <article className={cn("group relative flex flex-col overflow-hidden rounded-lg border border-sand-200 bg-surface-warm", className)}>
-      <div className="grid grid-cols-2 gap-px bg-sand-200">
-        <figure className="relative aspect-square overflow-hidden bg-moss-100">
+    <article className={cn("surface-card group relative flex flex-col overflow-hidden rounded-[28px] bg-surface-warm p-2", className)}>
+      <div className="grid grid-cols-2 gap-1.5 overflow-hidden rounded-[22px]">
+        <figure className="relative aspect-square overflow-hidden bg-ink-100">
           <ReportImage report={report} sizes="200px" />
-          <figcaption className="absolute bottom-2 left-2 rounded-full bg-green-950/75 px-2 py-0.5 text-caption font-medium text-white">
+          <figcaption className="absolute bottom-2 left-2 rounded-full bg-ink-950/75 px-2 py-0.5 text-caption font-medium text-white">
             Prije
           </figcaption>
         </figure>
-        <figure className="relative aspect-square overflow-hidden bg-moss-100">
+        <figure className="relative aspect-square overflow-hidden bg-ink-100">
           {after ? (
             <img src={after.urls["400"] ?? after.urls["800"]} alt={after.alt} className="size-full object-cover" loading="lazy" />
           ) : (
@@ -217,7 +217,7 @@ export function ReportResolvedCard({
           </figcaption>
         </figure>
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-4">
+      <div className="flex flex-1 flex-col gap-1.5 px-3 pt-3 pb-2">
         <h3 className="line-clamp-2 text-title">
           <Link to={reportHref(report)} className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline">
             {report.title}

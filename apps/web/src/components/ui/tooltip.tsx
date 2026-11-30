@@ -27,14 +27,14 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-[90] w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) rounded-md bg-green-950 px-2.5 py-1.5 text-caption text-white shadow-md",
+          "z-[90] w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) rounded-md bg-ink-950 px-2.5 py-1.5 text-caption text-white shadow-md",
           "data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:animate-out data-closed:fade-out-0",
           className,
         )}
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="fill-green-950" width={10} height={5} />
+        <TooltipPrimitive.Arrow className="fill-ink-950" width={10} height={5} />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );

@@ -64,7 +64,7 @@ Commands (to be created in Phase 0): `npm run dev`, `build`, `lint`, `typecheck`
 
 - Bosnian UI, English code. All copy via i18n keys. **Sentence case.** Informal "ti". Glossary: "Prijavi problem" (report) vs "Prijavi se" (sign in), "Podržavam" / "Nije prioritet", "Službeni odgovor", "Radni prostor" (DESIGN_SYSTEM §1.3).
 - City names in sentences use the stored grammatical forms (`za ljepše Sarajevo / ljepšu Tuzlu / ljepši Mostar`). Never concatenate.
-- Use semantic tokens only (`bg-surface`, `text-muted`, `status-*`). No raw hex in TSX. shadcn components must be restyled. The default shadcn look is a defect.
+- Use tokens only: semantic ones where they exist (`bg-surface`, `text-muted-foreground`, `status-*`), palette steps otherwise (`ink-*`, `brand-*`; the stock Tailwind palette is reset). No raw hex in TSX. shadcn components must be restyled. The default shadcn look is a defect.
 - Status is always icon + label (+ marker badge shape), never colour alone. Key touch targets ≥ 44 × 44.
 - Server state in TanStack Query (keys per feature). Filters and map viewport in URL params. Optimistic updates with rollback for vote, follow, save and read.
 - Every page and async component implements loading (skeleton), empty and error states.

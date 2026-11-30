@@ -8,9 +8,9 @@ import { useSession } from "@/features/session/session";
 
 function SystemFrame({ icon: Icon, title, body, children }: { icon: typeof Compass; title: string; body: string; children: React.ReactNode }) {
   return (
-    <section className="relative mx-auto flex max-w-xl flex-col items-center overflow-hidden px-6 py-20 text-center text-green-700">
+    <section className="relative mx-auto flex max-w-xl flex-col items-center overflow-hidden px-6 py-20 text-center text-brand-700">
       <ContourPattern className="opacity-[0.08]" />
-      <span className="relative mb-6 flex size-20 items-center justify-center rounded-full bg-green-50">
+      <span className="relative mb-6 flex size-20 items-center justify-center rounded-full bg-brand-50">
         <Icon className="size-9" strokeWidth={1.6} aria-hidden="true" />
       </span>
       <h1 className="relative text-h1 text-foreground">{title}</h1>

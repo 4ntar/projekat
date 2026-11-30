@@ -98,3 +98,10 @@ export const JOURNEY_MILESTONES = [
   "IN_PROGRESS",
   "RESOLVED",
 ] as const satisfies readonly ReportStatus[];
+
+/** The next milestone a citizen can expect (shown faintly at the end of the public timeline). */
+export function nextExpectedStatus(status: ReportStatus): ReportStatus | null {
+  if (isTerminal(status)) return null;
+  const order = PROGRESS_ORDER[status] ?? 0;
+  return JOURNEY_MILESTONES.find((m) => (PROGRESS_ORDER[m] ?? 0) > order) ?? null;
+}

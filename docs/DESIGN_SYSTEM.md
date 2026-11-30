@@ -1,6 +1,15 @@
 # MojGrad.ba — Design System
 
-Status: **proposed** (2026-11-29). This document defines the visual identity, tokens, components, patterns and the audit rubric that keeps the product from looking generic. Implementation: Tailwind CSS v4 `@theme` tokens + shadcn/ui source (Radix primitives), restyled. Nothing ships in shadcn's default look.
+Status: **v2 "Fairy"** (2026-11-30). This document defines the visual identity, tokens, components, patterns and the audit rubric that keeps the product from looking generic. Implementation: Tailwind CSS v4 `@theme` tokens in `apps/web/src/styles/index.css` + shadcn/ui source (Radix primitives), restyled. Nothing ships in shadcn's default look. Tokens, primitives, the app shell, the background effects and the onboarding are implemented; the other components and page blueprints describe the target design.
+
+**Revision history**
+
+| Version | Date | Change |
+|---|---|---|
+| v2 "Fairy" | 2026-11-30 | Replaces v1 "Most green" at the owner's request: the "Fairy" palette with accessible tonal scales, system SF / Inter type a notch bolder, generous radii and capsule controls, a floating glass pill navigation, an animated aurora and CSS-only 3D accents, a guest onboarding. Voice, glossary, city grammar, categories and accessibility rules carry over. Decision record: `ARCHITECTURE.md` §15, ADR 019. |
+| v1 "Most green" | 2026-11-29 | Forest green, moss neutrals and Tenelija sand; Manrope + Inter; moderate radii; full-width bottom nav with an arched „Prijavi" notch. Superseded. |
+
+**Direction.** Apple-like clarity (system typography, a soft grey-blue canvas with white rounded cards, big bold numbers, frosted glass on navigation only) with Duolingo-like warmth (chunky capsule buttons with a pressable lip, bright accents, a friendly step-by-step first run). The owner's references were a Dribbble app UI ("SubPilot": white cards on a grey-blue canvas, large bold numbers, a floating pill tab bar with a dark active item, donut and line charts, circular percentage rings) and Duolingo's screens. We borrow their principles, not their layouts. The owner's brief supersedes the visual guidance of spec §21 (spec colours, "moderate radii", "avoid glassmorphism and gradients"); the guardrails in §8.2 and §15 keep its intent: decoration stays purposeful, sparing and accessible.
 
 ---
 
@@ -14,13 +23,13 @@ The identity uses this idea sparingly and functionally:
 
 | Where | How |
 |---|---|
-| Logo mark | A single arch stroke with a dot at the keystone: a pin resting on a bridge |
-| Bottom navigation | The central "Prijavi" button sits in a shallow arch-shaped notch, which makes the primary action unmistakable |
-| Success moment | After submitting a report, the arch draws itself and the dot settles: "Prijava je poslana". A static icon replaces it under reduced motion. |
-| Warm surfaces | **Tenelija sand**, the limestone of Stari most, warms "positive impact" sections and institution headers. It is the only accent beyond the greens. |
-| Empty media | A faint topographic contour motif (BiH's valleys and hills) fills slots where a report has no photo. It is used only here, on auth pages and on the 404 page. |
+| Logo mark | A map pin whose window is a bridge arch: a place, and the bridge between residents and the city (§1.5) |
+| Onboarding and sign-in | The brand pin, extruded in CSS 3D, turns beside the onboarding illustrations and at the centre of the auth panel's scene (§8.2) |
+| Success moment | After submitting a report, the pin settles and its arch window draws itself: „Prijava je poslana". A static icon replaces it under reduced motion. |
+| Warm surfaces | **Cream** (`#FFFEF2`, the palette board's fourth swatch) warms positive-impact cards, official responses and demo notices, the role Tenelija sand had in v1 |
+| Empty media | A faint topographic contour motif (BiH's valleys and hills) fills slots where a report has no photo. It is used only here and on the 404 and 403 pages. |
 
-Personality: **trustworthy, calm, warm, local, competent**. It is not a complaints board, a government form or a startup toy.
+Personality: **trustworthy, warm, local, competent and friendly**, with moments of play (onboarding, success, empty states) that never slow a task down. It is not a complaints board, a government form or a toy.
 
 ### 1.2 Voice and tone (Bosnian UI)
 
@@ -42,7 +51,7 @@ Personality: **trustworthy, calm, warm, local, competent**. It is not a complain
 
 | Concept | UI term | Avoid |
 |---|---|---|
-| Report a problem (verb / CTA) | „Prijavi problem", nav: „Prijavi" | — |
+| Report a problem (verb / CTA) | „Prijavi problem" (also the accessible name of the gradient „+" in the pill nav) | — |
 | A report (noun) | „prijava" (context makes it a problem report) | „tiket", „slučaj" |
 | Sign in / sign up / sign out | „Prijavi se" / „Registruj se" / „Odjavi se" | „Prijava" as a heading for login |
 | Account | „Nalog" | „Profil" for settings (Profil is the public face) |
@@ -70,14 +79,14 @@ Copy templates use grammatical forms stored per city (`cities.localized_names`),
 | Doboj | m | za ljepši Doboj | u Doboju | iz Doboja |
 | Trebinje | n | za ljepše Trebinje | u Trebinju | iz Trebinja |
 
-The hero headline template is `hero.title` with an `{{cityAcc}}` interpolation plus a gender-selected adjective (`ljepši/ljepšu/ljepše`), covered by unit tests.
+Templates pick the stored form: the home headline `home.title` takes the locative („Šta se dešava u Tuzli"); the slogan headline `hero.title_m|f|n` takes the accusative with the gender-matched adjective (`ljepši/ljepšu/ljepše`). Each template gets a unit test per gender.
 
 ### 1.5 Logo
 
-- **Wordmark:** `mojgrad` in Manrope ExtraBold (800), tracking −0.02em, Forest 900. `.ba` in Green 600 at weight 700.
-- **Mark:** an arch stroke (2.25 px at 24 px size, round caps) over a short baseline, with a 4 px dot at the keystone. Green 600 on light, white on Forest.
-- **App icon / favicon:** Forest 900 rounded square (radius 22%), white arch, Green 300 dot. Maskable variant with a safe zone for the PWA.
-- Clear space = the dot diameter × 2. Minimum mark size 16 px.
+- **Mark (app-icon tile):** a white map pin whose window is a bridge arch, on a rounded square (corner radius 9/32, about 28%) filled with the brand gradient Brand 500 → Iris 500 → Aqua 400 on the diagonal, with a soft top sheen. Inverse variant for dark or coloured surfaces: a white tile with the gradient pin.
+- **Wordmark:** `mojgrad` in the UI face (§3) at weight 800, tracking −0.035em, Ink 900. `.ba` in Brand 600 (5.27:1 on white). Inverse: white with a Brand 200 `.ba`.
+- **App icon / favicon:** the tile itself. The maskable PWA variant keeps the pin inside the safe zone.
+- Clear space ≥ ¼ of the tile size on every side. Minimum size 16 px; 32–36 px in the app chrome. The SVG is `aria-hidden`; the surrounding link or logo carries „MojGrad.ba" as screen-reader text.
 
 ---
 
@@ -85,64 +94,117 @@ The hero headline template is `hero.title` with an `{{cityAcc}}` interpolation p
 
 ### 2.1 Primitive palette
 
-The spec's colours are the anchors (spec §21). Ramps are derived and contrast-checked.
+The owner's "Fairy" board supplies the anchors: purple `#A163F7`, periwinkle `#6F88FC`, aqua `#45E3FF` and a fourth swatch labelled `#FF7582` (coral) but displayed as cream. Both readings are used: coral is the warm accent, cream (`#FFFEF2`) the warm surface. Each anchor sits inside a derived, contrast-checked ramp (anchors in bold). Ink neutrals are tinted toward the board's navy backdrop (`#2B3A52`). The stock Tailwind palette is reset (`--color-*: initial`), so only these ramps (plus white, black, transparent and `currentColor`) exist as utilities.
 
-| Ramp | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| **Green** (brand) | #EEF7F3 | #D6EDE3 | #ADD9C7 | #7DC0A6 | #4A9F82 | #2A8467 | **#176B53** | #125A46 | #0E4C3D | **#103F35** (Dark forest) |
-| **Moss neutral** | #F6F8F7 (Background) | #EEF2F0 | #E3E9E6 | #D3DCD8 | #B6C2BD | #8E9C96 | #6E7D77 | **#5B6B65** | #3E4D47 | **#172521** (Text) |
-| **Tenelija sand** | #FAF7F1 | #F3EDE1 | #E6DCC8 | #D2C4A6 | — | — | — | #6B5B3E | — | — |
+| Ramp | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Brand** (purple) | #F8F5FF | #EFE9FE | #E0D2FF | #CBB1FF | #B589FE | **#A163F7** | #8848DA | #6F33B7 | #552190 | #3D136B | #230543 |
+| **Iris** (periwinkle) | #F4F7FE | #E7ECFE | #CED9FF | #ABBEFE | **#6F88FC** | #6881F4 | #5166D7 | #3F50B4 | #2D3A8E | #1E2769 | #0E1442 |
+| **Aqua** | #EBFAFD | #D5F3FA | #A8E7F4 | **#45E3FF** | #01B9D2 | #0B9DB3 | #048194 | #056877 | #014E5A | #013740 | — |
+| **Coral** | #FFF4F4 | #FEE6E7 | #FFCCCD | #FEA4A9 | **#FF7582** | #DF5868 | #C13D4F | #A1293C | #7D182B | #5C0C1C | — |
+| **Cream** | #FFFFFA | **#FFFEF2** | #FBF6DC | #F2E9BD | — | — | — | — | — | — | — |
+| **Ink** (neutral) | #F8FAFD | #F1F4F8 | #E2E6ED | #CFD5DE | #A3ABB8 | #778190 | #596475 | #424E60 | #2A3648 | #182232 | #080F1C |
 
-Surface: `#FFFFFF`.
+Canvas (app background): `#F3F4F9`. Surface: `#FFFFFF`.
 
-Secondary text was moved from the spec's **#64746E → #5B6B65** so it holds ≥ 5:1 on both the background (5.27:1) and white (5.62:1). The original measured 4.59:1 on the background, too close to the AA limit once tinted surfaces are involved.
+Functional hues outside the board, kept for meaning:
+
+| Ramp | Steps | Role |
+|---|---|---|
+| Green | 50 #EDF9F1 · 100 #E6F6EC · 400 #4CC77F · 500 #1F9D55 · 600 #187A43 · 700 #14663A · 800 #0E4A2A | Success, RESOLVED, public spaces |
+| Amber | 50 #FFF8E6 · 100 #FFF4D6 · 300 #FFD36B · 400 #FFC23D · 500 #E39B00 · 700 #8A5300 | Warning, IN_PROGRESS, lighting, warm badges |
+| Orange | 50 #FFF0E6 · 500 #F26B2A · 700 #A8461A | REOPENED |
+| Olive | 50 #F1F5E3 · 500 #8AA63A · 700 #5A6B1F | Waste |
+
+Roles of the board ramps:
+
+| Ramp | Role |
+|---|---|
+| Brand | Primary actions, links, selection, focus, the CTA gradient, VERIFIED, the accessibility category |
+| Iris | Gradient partner, info, UNDER_REVIEW, the roads category |
+| Aqua | Decorative highlight (aurora, 3D, illustrations), PLANNED, the water category |
+| Coral | Warm accent, danger and REJECTED, the environment category |
+| Cream | Warm surfaces (§1.1) |
+| Ink | Text, borders, neutral fills, the dark active item in navigation, tooltips, the offline bar |
+
+**Bright = decorative.** The four bright originals never carry text and never sit behind text. On white they measure `#A163F7` 3.72:1, `#6F88FC` 3.18:1, `#45E3FF` 1.53:1 and `#FF7582` 2.59:1. They appear only in decorative layers: the aurora, 3D shapes, the logo tile, confetti, illustration accents and chart marks that carry a direct label. Text-bearing fills use the 600+ steps:
+
+| Use | Allowed steps |
+|---|---|
+| White text on a fill | Brand 600+, Iris 600+, Aqua 600+, Coral 600+, Green 600+, Ink 600+, `--gradient-cta` |
+| Coloured text on white or canvas | Brand, Iris and Coral 600+; Aqua, Green, Amber, Orange and Olive 700; Ink 600+ |
+| Icons, dividers and decorative marks only | Ink 500 and lighter, the bright originals |
+
+Verified pairs (WCAG 2.x formula, computed from the token values on 2026-11-30):
+
+| Pair | Ratio | Where |
+|---|---|---|
+| White on Brand 600 `#8848DA` | 5.27:1 | Primary fills, start of `--gradient-cta` |
+| White on Iris 600 `#5166D7` | 4.96:1 | End of `--gradient-cta` |
+| Brand 700 on Brand 100 | 6.27:1 | Brand badge, VERIFIED pill, accessibility tile |
+| Ink 900 on white / canvas | 15.99 / 14.55:1 | Primary text |
+| Ink 700 on white / canvas | 8.43 / 7.68:1 | Body copy on cards and on the canvas |
+| Ink 600 `#596475` on white / canvas | 5.99 / 5.46:1 | Secondary text (`muted-foreground`) |
+| Ink 500 `#778190` on white | 3.94:1 | Icons, decorative marks, input placeholders (never the only label) |
+| Input border `#858E9D` on white / canvas | 3.31 / 3.01:1 | Control boundaries (WCAG 1.4.11) |
+| White on Coral 600 `#C13D4F` | 5.19:1 | Danger buttons, count badges |
+| White on Green 600 `#187A43` | 5.38:1 | Success fills that carry text |
+| Green 700 `#14663A` on Green 100 | 6.27:1 | RESOLVED pill, success badge |
+| Brand 500 (`--ring`) on white / canvas | 3.72 / 3.39:1 | Focus outline |
+
+An automated test that recomputes every pair from `index.css` was planned in v1 and does not exist yet.
 
 ### 2.2 Semantic tokens
 
-| Token | Value | Use |
+Semantic tokens use shadcn-compatible names (`:root` variables exposed through `@theme inline`), so generated components inherit the identity.
+
+| Token (utility) | Value | Use |
 |---|---|---|
-| `--color-bg` | Moss 50 `#F6F8F7` | App background |
-| `--color-surface` | `#FFFFFF` | Cards, sheets, inputs |
-| `--color-surface-muted` | Moss 100 `#EEF2F0` | Secondary panels, table headers |
-| `--color-surface-warm` | Sand 100 `#F3EDE1` | Positive impact, institution headers |
-| `--color-surface-inverse` | Green 900 `#103F35` | Workspace sidebar, footer |
-| `--color-text` | `#172521` | Primary text (15.6:1 on white) |
-| `--color-text-muted` | `#5B6B65` | Secondary text |
-| `--color-text-inverse` | `#FFFFFF` | On inverse surfaces |
-| `--color-border` | Moss 300 `#D3DCD8` | Inputs, dividers |
-| `--color-border-subtle` | Moss 200 `#E3E9E6` | Card hairlines |
-| `--color-primary` | `#176B53` | Primary buttons, links, selected states (6.43:1 on white) |
-| `--color-primary-hover` / `-active` | `#125A46` / `#0E4C3D` | |
-| `--color-primary-subtle` | `#EEF7F3` | Selected rows, subtle highlights |
-| `--color-focus` | `#176B53` ring + 2 px white offset (on dark surfaces: Green 300) | Focus indicators |
-| `--color-info` | `#2563EB` | Informational (5.17:1) |
-| `--color-success` | fill `#16865C` / text `#127A52` | Positive feedback (text 5.34:1) |
-| `--color-warning` | fill `#D97706` / text `#9A5B07` | Fill only with dark text. Warning text uses the darker shade (5.42:1). |
-| `--color-danger` | `#DC2626` / text `#B91C1C` | Errors, destructive actions |
+| `--background` (`bg-background`) | Canvas `#F3F4F9` | App background (soft grey-blue) |
+| `--foreground` | Ink 900 `#182232` | Primary text |
+| `--card`, `--popover`, `--surface` | `#FFFFFF` | Cards, sheets, popovers, inputs |
+| `--muted`, `--secondary`, `--surface-muted` | Ink 100 `#F1F4F8` | Secondary panels, neutral chips, table headers |
+| `--muted-foreground` | Ink 600 `#596475` | Secondary text |
+| `--surface-warm` | Cream 100 `#FFFEF2` | Positive impact, official responses (§1.1) |
+| `--surface-inverse` | Ink 900 | Inverse surfaces |
+| `--primary` / `--primary-hover` / `--primary-active` | Brand 600 / 700 / 800 | Primary fills, links, selected states |
+| `--primary-foreground` | `#FFFFFF` | Text on primary |
+| `--accent` / `--accent-foreground` | Brand 50 / Brand 800 | Subtle highlights, selected rows |
+| `--destructive` (`--color-danger`) | Coral 600 `#C13D4F` | Destructive actions (white text 5.19:1) |
+| `--border`, `--border-subtle` | Ink 200 `#E2E6ED` | Decorative hairlines and dividers |
+| `--input`, `--border-strong` | `#858E9D` | Input and control borders (3.31:1) |
+| `--ring` | Brand 500 | Focus outline (§13) |
+| `--overlay` | `rgb(8 15 28 / .42)` | Dialog and sheet scrim |
+| `--sidebar*` | White 72% glass, Brand 600 primary, Brand 50 accent | Desktop floating sidebar |
+| Feedback `success` · `warning` · `info` · `danger` | solid / `-fg` text / `-tint`: Green 500 / 700 / 100 · Amber 500 / 700 / 100 · Iris 500 / 700 / 100 · Coral 600 / 700 / 100 | Notices, toasts, deltas. Every `-fg` passes ≥ 5.7:1 on its tint. |
+| `--gradient-cta` | Brand 600 → Iris 600, 135° | Primary buttons, the nav „+", CTA cards, `.text-gradient`. White text passes at both ends. |
+| `--gradient-brand` | Brand 500 → Iris 400 → Aqua 300, 135° | Decorative only, never behind text |
+| `--gradient-sunset` | Coral 400 → Brand 500, 135° | Decorative only, never behind text |
 
 ### 2.3 Status palette (status is never colour alone)
 
-Every status has an **icon, a label and a colour**. Markers also differ by badge shape. Text tokens pass ≥ 4.5:1 on white and on their tint. Solid fills pass ≥ 3:1 against white glyphs (WCAG 1.4.11).
+Every status has an **icon, a label and a colour**. Markers also differ by badge shape. Text tokens pass ≥ 4.5:1 on white and on their tint. Solid fills are for markers, dots and timeline nodes, never for text; a glyph on a solid must reach ≥ 3:1 (WCAG 1.4.11). IN_PROGRESS and DUPLICATE solids are too light for white glyphs, so their glyphs are Ink 900.
 
-| Status | Label (bs) | Lucide icon | Solid (marker) | Text | Tint | Marker badge |
-|---|---|---|---|---|---|---|
-| SUBMITTED | Zaprimljeno | `inbox` | #6B7A74 | #55635E | #EFF2F0 | none |
-| UNDER_REVIEW | U razmatranju | `scan-search` | #2F6FB0 | #245C95 | #EAF2FA | small ring |
-| VERIFIED | Potvrđeno | `badge-check` | #6E4FA8 | #5B3F92 | #F2EEF9 | check-dot |
-| PLANNED | Planirano | `calendar-clock` | #13798A | #0F6574 | #E6F4F6 | clock tick |
-| IN_PROGRESS | Radovi u toku | `construction` | #C77A12 | #9A5B07 | #FDF3E3 | half-filled ring |
-| RESOLVED | Riješeno | `circle-check` | #1E8A5A | #17714A | #E8F5EE | check badge |
-| REJECTED | Odbijeno | `circle-x` | #C23A2B | #A12F22 | #FBECEA | slash |
-| DUPLICATE | Duplikat | `copy` | #7A8480 | #5E6864 | #F0F2F1 | link glyph |
-| REOPENED | Ponovo otvoreno | `rotate-ccw` | #D0602A | #A84A1D | #FCEFE7 | return arrow |
+| Status | Label (bs) | Lucide icon | Solid (marker) | Text | Tint | Text on tint | Glyph on solid | Marker badge |
+|---|---|---|---|---|---|---|---|---|
+| SUBMITTED | Zaprimljeno | `inbox` | Ink 500 #778190 | Ink 700 #424E60 | Ink 100 #F1F4F8 | 7.64 | white 3.94 | none |
+| UNDER_REVIEW | U razmatranju | `scan-search` | Iris 500 #6881F4 | Iris 700 #3F50B4 | Iris 100 #E7ECFE | 5.91 | white 3.48 | small ring |
+| VERIFIED | Potvrđeno | `badge-check` | Brand 500 #A163F7 | Brand 700 #6F33B7 | Brand 100 #EFE9FE | 6.27 | white 3.72 | check-dot |
+| PLANNED | Planirano | `calendar-clock` | Aqua 500 #0B9DB3 | Aqua 700 #056877 | Aqua 100 #D5F3FA | 5.54 | white 3.24 | clock tick |
+| IN_PROGRESS | Radovi u toku | `construction` | Amber 500 #E39B00 | Amber 700 #8A5300 | Amber 100 #FFF4D6 | 5.78 | Ink 900 6.82 (white only 2.35) | half-filled ring |
+| RESOLVED | Riješeno | `circle-check` | Green 500 #1F9D55 | Green 700 #14663A | Green 100 #E6F6EC | 6.27 | white 3.49 | check badge |
+| REJECTED | Odbijeno | `circle-x` | Coral 500 #DF5868 | Coral 700 #A1293C | Coral 100 #FEE6E7 | 6.10 | white 3.66 | slash |
+| DUPLICATE | Duplikat | `copy` | Ink 400 #A3ABB8 | Ink 600 #596475 | Ink 100 #F1F4F8 | 5.43 | Ink 900 6.91 (white only 2.31) | link glyph |
+| REOPENED | Ponovo otvoreno | `rotate-ccw` | Orange 500 #F26B2A | Orange 700 #A8461A | Orange 50 #FFF0E6 | 5.30 | white 3.04 | return arrow |
 
-These are tuned, slightly earthy hues rather than stock framework colours, so they sit with the forest-green brand. A CI contrast test (Phase 1) computes every pair from the token file.
+Status hues come from the palette plus the functional green, amber and orange, so they sit with the brand. Markers and other HTML rendered outside React read hex copies of these values (`lib/status.ts`), which must mirror the tokens.
 
 ### 2.4 Data visualisation palette
 
-- **Categorical** (up to 8 series): Green 600, River `#2F6FB0`, Plum `#6E4FA8`, Una `#13798A`, Amber `#C77A12`, Brick `#C23A2B`, Olive `#5E7A2E`, Moss 600. Every chart also uses direct labels or patterns, so colour is never the only key.
-- **Sequential** (density grid): Green 50 → Green 900 in 6 steps, with a legend and numeric labels.
-- **Created vs resolved**: Moss 700 (created) vs Green 600 (resolved), with distinct dash styles.
+- **Categorical** (up to 8 series, `--chart-1` … `--chart-8`): Brand 500, Iris 400, Aqua 500, Coral 400, Amber 500, Green 500, Brand 800, Ink 400. Every chart also uses direct labels or patterns, so colour is never the only key. Lines, points and thin strokes use the series that reach ≥ 3:1 on white (chart-1, 2, 3, 6 and 7: 3.18–10.47:1). Chart-4, 5 and 8 (2.31–2.59:1) only fill bars, areas or donut segments that carry a direct label.
+- **Sequential** (density grid): Brand 100 → Brand 900 in 6 steps, with a legend and numeric labels.
+- **Created vs resolved**: a Brand 600 line over a soft Brand gradient area (created) vs a Green 600 dashed line (resolved). Both lines are ≥ 5.2:1 on white.
+- **Category rings** (§12.6): each category's ink (`cat-*`) on its tint track.
 
 ---
 
@@ -150,28 +212,31 @@ These are tuned, slightly earthy hues rather than stock framework colours, so th
 
 | Role | Family | Notes |
 |---|---|---|
-| Display and headings | **Manrope Variable** (700–800) | Distinctive geometric warmth. Full Latin Extended (č ć ž š đ) and Cyrillic. |
-| UI and body | **Inter Variable** (400–600) | Superb small-size legibility, `tnum` for statistics, Latin Extended + Cyrillic |
-| Monospace (refs, codes) | system `ui-monospace` stack | `#10042`, request IDs |
+| Everything: display, headings, UI, body | **SF Pro** (the system font on Apple devices) → **Inter Variable** everywhere else | One family, for the iPhone feel the owner asked for. Apple's licence does not allow serving SF Pro as a web font to other devices, so Inter, whose optical-size axis switches to its Display cut at large sizes, is the closest open match. Both cover Latin Extended (č ć ž š đ) and Cyrillic. |
+| Monospace (refs, codes) | `ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace` | `#10042`, request IDs |
 
-Fonts are self-hosted through Fontsource, split by `unicode-range` (latin, latin-ext, cyrillic load only when used), with `font-display: swap`. Only the Inter latin + latin-ext files are preloaded.
+Stack (`--font-sans`; `--font-display` and `--font-heading` alias it): `-apple-system, BlinkMacSystemFont, "Inter Variable", "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`. Manrope is no longer used. Inter is self-hosted through Fontsource (`@fontsource-variable/inter/standard.css`: weight 100–900 plus optical size), split by `unicode-range` so only the subsets a page needs are downloaded, with `font-display: swap`. `html` sets `font-optical-sizing: auto`.
 
-| Token | Size (mobile → desktop) | Line height | Tracking | Weight / family |
+Weights sit a notch above default (owner's request): body **450** (set on `html`), card titles 650, labels and buttons 700, headings 700–800 with negative tracking. `html` tracking is −0.011em. Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
+
+| Token | Size (mobile → desktop) | Line height | Tracking | Weight |
 |---|---|---|---|---|
-| `display-xl` | 36 → 56 px (`clamp`) | 1.05 | −0.02em | Manrope 800 (hero) |
-| `display` | 30 → 44 px | 1.10 | −0.02em | Manrope 800 |
-| `h1` | 26 → 36 px | 1.15 | −0.015em | Manrope 700 |
-| `h2` | 22 → 28 px | 1.20 | −0.01em | Manrope 700 |
-| `h3` | 18 → 20 px | 1.30 | −0.005em | Manrope 700 |
-| `title` | 17 px | 1.35 | 0 | Inter 600 (card titles) |
-| `body-lg` | 18 px | 1.55 | 0 | Inter 400 |
-| `body` | 16 px | 1.50 | 0 | Inter 400 |
-| `body-sm` | 14 px | 1.45 | 0 | Inter 400 |
-| `caption` | 13 px | 1.40 | 0.005em | Inter 500 |
-| `overline` | 12 px | 1.35 | 0.06em, uppercase | Inter 600 (sparingly) |
-| `kpi` | 32 → 40 px | 1.0 | −0.02em | Manrope 800, `tabular-nums` |
+| `display-xl` | 40 → 76 px (`clamp`) | 1.02 | −0.038em | 800 (onboarding headline) |
+| `display` | 32 → 52 px | 1.05 | −0.032em | 800 |
+| `h1` | 30 → 40 px | 1.10 | −0.028em | 800 |
+| `h2` | 23 → 30 px | 1.16 | −0.022em | 750 |
+| `h3` | 19 → 22 px | 1.25 | −0.017em | 700 |
+| `title` | 17 px | 1.35 | −0.014em | 650 (card titles) |
+| `body-lg` | 18 px | 1.55 | −0.012em | 450 |
+| `body` | 16 px | 1.50 | −0.011em | 450 |
+| `body-sm` | 15 px | 1.45 | −0.009em | 450 |
+| `caption` | 13 px | 1.38 | −0.004em | 450 (500–600 in chips) |
+| `overline` | 12 px | 1.30 | 0.045em, uppercase | 700 (sparingly) |
+| `kpi` | 36 → 52 px | 1.0 | −0.04em | 800, `tabular-nums` |
 
-Rules: inputs are ≥ 16 px (prevents the iOS zoom). Minimum text is 12 px. Reading measure is ≤ 72ch. Numbers in tables and KPIs use `tabular-nums` and are right-aligned in tables.
+Fluid sizes use `clamp()`; the exact expressions live in `index.css`. `.text-gradient` clips `--gradient-cta` to text, for large display text only (both ends ≥ 4.96:1 on white): the onboarding headline accent and the city name in the home headline.
+
+Rules: inputs are ≥ 16 px (prevents the iOS zoom; enforced globally). Minimum text is 12 px. The only exception is the pill-nav labels and count badges at 11 px bold (the iOS tab-bar convention), always attached to an icon. Reading measure is ≤ 72ch. Numbers in tables and KPIs use `tabular-nums` and are right-aligned in tables.
 
 ---
 
@@ -179,29 +244,29 @@ Rules: inputs are ≥ 16 px (prevents the iOS zoom). Minimum text is 12 px. Read
 
 ### 4.1 Visual identity
 
-Each category has a **glyph** (24 px grid, Lucide-compatible stroke) shown in a **tinted tile** using its family colour. Category colour appears only in tiles, chips and pickers. Map markers use **status** colour, so the two meanings never compete.
+Each category has a **glyph** (24 px grid, Lucide-compatible stroke) shown in a **tinted tile** using its family colour: 24 / 32 / 40 / 56 px with corners of about 30% (7 / 10 / 12 / 17 px). Category colour appears only in tiles, chips, pickers, the home category tiles and the analytics category rings. Map markers use **status** colour, so the two meanings never compete. Every family ink passes ≥ 5.3:1 on its tint.
 
 ### 4.2 Families and categories (17)
 
 | Family | Tile tint / ink | Category (spec §9) | Glyph | Default severity | Safety hint |
 |---|---|---|---|---|---|
-| Ceste i saobraćaj | #EAF0F5 / #3F5F7A | Oštećenja cesta | custom `road-crack` | MEDIUM | — |
+| Ceste i saobraćaj | Iris 100 #E7ECFE / Iris 700 #3F50B4 | Oštećenja cesta | custom `road-crack` | MEDIUM | — |
 | | | Udarne rupe | custom `pothole` | MEDIUM | Deep hole on a carriageway: warn drivers, call the responsible service |
 | | | Oštećeni trotoari | custom `sidewalk` | MEDIUM | — |
 | | | Oštećena autobuska stajališta | custom `bus-stop` | LOW | — |
 | | | Problemi sa saobraćajnom signalizacijom | Lucide `traffic-cone` | HIGH | Traffic light out at a junction: call police (122) |
-| Javna rasvjeta | #F7F1E1 / #8A6A12 | Pokvarena javna rasvjeta | custom `streetlight` | MEDIUM | Exposed cables: keep away, call the service |
-| Otpad i čistoća | #EEF3E6 / #5E7A2E | Divlje deponije | custom `dump-pile` | MEDIUM | — |
+| Javna rasvjeta | Amber 100 #FFF4D6 / Amber 700 #8A5300 | Pokvarena javna rasvjeta | custom `streetlight` | MEDIUM | Exposed cables: keep away, call the service |
+| Otpad i čistoća | Olive 50 #F1F5E3 / Olive 700 #5A6B1F | Divlje deponije | custom `dump-pile` | MEDIUM | — |
 | | | Neodvezen otpad | custom `bin-full` | LOW | — |
-| Voda i kanalizacija | #E8F1F8 / #2C6E9E | Problemi s vodovodom | Lucide `droplets` | HIGH | Burst pipe: call the water utility's on-call line |
+| Voda i kanalizacija | Aqua 100 #D5F3FA / Aqua 700 #056877 | Problemi s vodovodom | Lucide `droplets` | HIGH | Burst pipe: call the water utility's on-call line |
 | | | Problemi s kanalizacijom | custom `manhole` | MEDIUM | An open manhole is dangerous: mark it, call on-call service |
-| Javni prostori i zelenilo | #E9F3EC / #3E7D4F | Oštećena dječija igrališta | custom `swing` | MEDIUM | Equipment that can injure children: warn others |
+| Javni prostori i zelenilo | Green 100 #E6F6EC / Green 700 #14663A | Oštećena dječija igrališta | custom `swing` | MEDIUM | Equipment that can injure children: warn others |
 | | | Zapuštene zelene površine | Lucide `trees` | LOW | — |
 | | | Oštećene javne klupe | custom `bench` | LOW | — |
 | | | Oštećenja javnih objekata | Lucide `landmark` | MEDIUM | — |
-| Pristupačnost | #F0ECF7 / #6A4FA0 | Nepristupačnost osobama s invaliditetom | Lucide `accessibility` | MEDIUM | — |
-| Okoliš | #F6EDE6 / #9C5A2E | Buka i zagađenje | custom `noise-wave` | MEDIUM | — |
-| Ostalo | #EEF2F0 / #5B6B65 | Ostali komunalni problemi | Lucide `circle-ellipsis` | LOW | — |
+| Pristupačnost | Brand 100 #EFE9FE / Brand 700 #6F33B7 | Nepristupačnost osobama s invaliditetom | Lucide `accessibility` | MEDIUM | — |
+| Okoliš | Coral 100 #FEE6E7 / Coral 700 #A1293C | Buka i zagađenje | custom `noise-wave` | MEDIUM | — |
+| Ostalo | Ink 100 #F1F4F8 / Ink 700 #424E60 | Ostali komunalni problemi | Lucide `circle-ellipsis` | LOW | — |
 
 The picker groups categories by family, offers a search field, and shows a one-line "kada odabrati" hint per card. It ends with: „Nisi siguran/na? Odaberi najbliže — službe mogu promijeniti kategoriju." Safety hints come from the database (`categories.safety_hint`) and show as an inline notice in step 2 when relevant. Emergency numbers must be verified before launch (ARCHITECTURE G-22).
 
@@ -212,18 +277,18 @@ The picker groups categories by family, offers a search field, and shows a one-l
 | Token | Values |
 |---|---|
 | Spacing scale (4 px base) | 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96 |
-| Page gutters | 16 px (< 768), 24 px (768–1279), 32 px (≥ 1280) |
-| Content max width | 1200 px (app pages), 720 px (text pages / forms), full-bleed (map) |
+| Page gutters | 16 px (< 640), 24 px (640–1279), 32 px (≥ 1280) |
+| Content max width | ≤ 1200 px for app pages (the home uses 1152 px), 720 px for text pages and forms (the auth card 448 px), full-bleed for the map |
 | Grid | 4 columns (mobile), 8 (tablet), 12 (desktop); gap 16 / 24 |
-| App shell | Desktop sidebar 248 px (collapsible rail 72 px). Header 64 px. Mobile top bar 56 px. Bottom nav 64 px + `env(safe-area-inset-bottom)`. |
+| App shell | Phones and tablets: glass top bar 60 px; floating pill nav 64 px tall, 12 px above the safe area (content reserves `--app-bottomnav-h` = 80 px + `env(safe-area-inset-bottom)`). Desktop (≥ 1024): floating glass sidebar in a 272 px column (12 px inset, radius 28 px); top bar 72 px (`--app-header-h`). |
 | Map split view | List panel 400 px (lg) / 440 px (≥ 1536). Map fills the rest. |
 
 | Breakpoint | Min width | Layout behaviour |
 |---|---|---|
-| base | 0 | Single column, bottom navigation, sheets |
-| `sm` | 640 | Two-column card grids where useful |
-| `md` | 768 | Bottom nav stays. Sheets become centred dialogs for forms. |
-| `lg` | 1024 | **Sidebar navigation replaces the bottom nav.** Map split view. Two-column detail pages. |
+| base | 0 | Single column, glass top bar, floating pill nav, bottom sheets |
+| `sm` | 640 | Two-column card grids where useful. Dialogs become centred (bottom sheets below 640). |
+| `md` | 768 | The pill nav stays. |
+| `lg` | 1024 | **The floating sidebar replaces the pill nav.** Map split view. Two-column detail pages. Onboarding and auth switch to two columns with the 3D scene. |
 | `xl` | 1280 | Three-column editorial sections, wider tables |
 | `2xl` | 1536 | Wider map list, KPI rows of 5–6 |
 | `3xl` | 1920 | Content capped and centred. The map gains width. No stretched text. |
@@ -234,79 +299,133 @@ Visual QA always covers **390, 768, 1440 and 1920 px**, plus 320 px for overflow
 
 ## 6. Shape, elevation, layering
 
-| Token | Value | Use |
-|---|---|---|
-| `radius-xs` | 4 px | Inner tags, progress segments |
-| `radius-sm` | 6 px | Inputs, small buttons, chips |
-| `radius-md` | 8 px | Buttons, menus |
-| `radius-lg` | 12 px | Cards, media |
-| `radius-xl` | 16 px | Dialogs, desktop sheets, hero media |
-| `radius-2xl` | 24 px | Bottom-sheet top corners only |
-| `radius-full` | 9999 px | Avatars, the FAB, status pills |
-
-Shadows are tinted with Forest (not neutral black), so they feel warmer:
+Corners are generous and continuous-looking (Apple); every action is a capsule (iOS).
 
 | Token | Value | Use |
 |---|---|---|
-| `shadow-xs` | `0 1px 2px rgb(16 63 53 / .06)` | Inputs |
-| `shadow-sm` | `0 1px 3px rgb(16 63 53 / .08), 0 1px 2px rgb(16 63 53 / .04)` | Sticky bars on scroll |
-| `shadow-md` | `0 6px 16px -4px rgb(16 63 53 / .12), 0 2px 4px -2px rgb(16 63 53 / .06)` | Card hover (pointer devices), map controls |
-| `shadow-lg` | `0 16px 36px -8px rgb(16 63 53 / .18)` | Popovers, dropdowns |
-| `shadow-xl` | `0 28px 64px -16px rgb(16 63 53 / .24)` | Dialogs, bottom sheets |
+| `radius-xs` | 6 px | Tiny inner marks (unused so far) |
+| `radius-sm` | 10 px | Inline links (focus shape), small glyph tiles |
+| `radius-md` | 14 px | Menus, tooltips, thumbnails, square icon buttons, skeletons |
+| `radius-lg` | 18 px | Report cards, KPI tiles, list rows, toasts, popovers |
+| `radius-xl` | 22 px | Centred dialogs, 36–40 px icon tiles |
+| `radius-2xl` | 28 px | `.surface-card`, inputs (a capsule at 52 px), bottom-sheet top corners, the floating sidebar, CTA cards |
+| `radius-3xl` | 36 px | Category and institution tiles, the auth brand panel |
+| `radius-4xl` | 44 px | Spare (unused so far) |
+| `rounded-full` | capsule | Buttons, nav items, badges, status pills, avatars, search fields, switches |
 
-Cards are **flat with a hairline border** by default. Elevation signals interaction or layering, not decoration.
+Shadows are soft, diffuse and tinted with Ink 900 (`…` below = `rgb(24 34 50`), never pure black. The glow is tinted with Brand 600.
 
-Z-index scale: `base 0 · raised 10 · sticky 20 · header 30 · bottom-nav 40 · overlay 50 · sheet 60 · popover 70 · toast 80 · tooltip 90`. The Leaflet container gets `isolation: isolate`, so its internal z-indices (up to ~1000) never leak above app overlays.
+| Token | Value | Use |
+|---|---|---|
+| `shadow-xs` | `0 1px 2px … / .05)` | Small capsules and tiles on glass |
+| `shadow-sm` | `0 1px 2px … / .04), 0 3px 10px -3px … / .07)` | Avatars, the glass search field, floating round buttons |
+| `shadow-md` | `0 2px 4px -1px … / .04), 0 12px 28px -10px … / .12)` | Card hover (pointer devices), map controls |
+| `shadow-lg` | `0 4px 12px -4px … / .06), 0 24px 56px -18px … / .18)` | Floating sidebar, auth panel, popovers, toasts |
+| `shadow-xl` | `0 32px 80px -24px … / .26)` | Dialogs, bottom sheets, onboarding illustration frames |
+| `shadow-card` | `0 1px 1px … / .03), 0 8px 24px -10px … / .10)` | `.surface-card` |
+| `shadow-glow` | `0 14px 36px -12px rgb(136 72 218 / .5)` | Gradient CTA cards, numbered step badges, the workspace entry |
+| `shadow-nav` | 1 px inset white top highlight + `0 18px 40px -14px … / .28), 0 2px 8px -2px … / .08)` | The floating pill nav |
+
+**Surfaces**
+
+- **Canvas and white cards** (Apple's "inset grouped"): grouped content sits on `.surface-card` (white, radius 28 px, `shadow-card`, a 5% Ink hairline drawn as an inset outline) on the canvas, which shows between cards. Feed items and KPI tiles inside lists use radius 18 px with an Ink 200 hairline. Cards never nest inside cards.
+- **Glass** (`.glass`): white at 70% with `backdrop-filter: blur(22px) saturate(1.7)` and a 65% white hairline; 94% white where `backdrop-filter` is unsupported. Glass is for floating chrome only: the mobile top bar, the pill nav, the desktop sidebar, search fields, the auth brand panel, small floating controls and chips inside illustrations. Never for content cards, never glass on glass. Text on glass must keep its ratio over the darkest content that can scroll behind it: 70% white over black ends near `#B3B3B3`, where Ink 600 drops to 2.84:1 and Ink 800 holds 5.79:1.
+- **Hover**: `translateY(-1 to -2 px)` + `shadow-md`, on hover-capable pointers only (Tailwind v4 gates `hover:` behind `@media (hover: hover)`).
+
+Elevation signals layering and interaction, not decoration; the brand glow is reserved for gradient CTAs.
+
+Z-index scale: `effects −10 (inside an isolate root) · base 0 · raised 10 · sticky 20 · header 30 · bottom-nav 40 · offline banner 45 · overlay 50 · sheet 60 · popover 70 · toast 80 · tooltip 90 · skip link 100`. The Leaflet container gets `isolation: isolate`, so its internal z-indices (up to ~1000) never leak above app overlays.
 
 ---
 
 ## 7. Motion
 
-| Token | Value | Use |
+| Timing | Use |
+|---|---|
+| 150 ms | Press feedback (lip, scale), hover, colour changes |
+| 200 ms | Navigation state, toggles, the switch, chips, card lift |
+| 250 ms | Step copy cross-fade (onboarding) |
+| 480 ms | `animate-pop` entrances (spring easing) |
+| ≤ 520 ms | Success animation only |
+| 5.6 s | One onboarding step |
+| 7–64 s | Ambient cycles (§8.2) |
+
+| Easing | Value | Use |
 |---|---|---|
-| `duration-instant` | 80 ms | Press feedback |
-| `duration-fast` | 140 ms | Hover, toggles, fades |
-| `duration-base` | 200 ms | Tabs, dropdowns, chips |
-| `duration-moderate` | 280 ms | Progress, list re-order |
-| `duration-slow` | 360 ms | Dialogs, page-level transitions |
-| `duration-deliberate` | 520 ms | Success animation only |
-| `ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | Entering |
-| `ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Exiting |
-| `ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | Moving |
-| `spring-sheet` | `{ stiffness: 420, damping: 42 }` | Bottom sheet snap |
-| `spring-pop` | `{ stiffness: 600, damping: 30 }` | Vote icon pop |
+| `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | Entering |
+| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Exiting |
+| `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | Moving |
+| `--ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | A small overshoot: switch thumb, `animate-pop` |
+| Motion spring, stage | `{ stiffness: 260, damping: 26 }` | Onboarding illustration in and out (details use livelier springs, stiffness 380–500) |
+| Motion spring, pop | `{ stiffness: 600, damping: 30 }` | Vote icon pop |
+| Motion spring, sheet | `{ stiffness: 420, damping: 42 }` | Bottom sheet snap |
 
 | Interaction | Motion |
 |---|---|
 | Page change | Content fades in (140 ms) with an 8 px rise. **No exit animation**, so navigation never waits. |
-| Buttons | `scale(.98)` on press (80 ms). Spinner only after 300 ms of pending (avoids flashes). |
+| Buttons | Lip press: the button moves down 3 px and its 4 px lip shrinks to 1 px (150 ms). Subtle and tertiary buttons scale to .97. Spinner only after 300 ms of pending (avoids flashes). |
+| Navigation | The active capsule and colours change in 200 ms. Items scale to .95 on press; the „+" presses like a button. |
 | Vote | The icon pops. The count rolls up or down (200 ms). The capsule fill transitions. The count change is announced in an `aria-live` region. |
 | Bottom sheet | Spring snap with velocity-aware snapping (peek / half / full). Buttons do the same without dragging. |
 | Filters | Chips animate layout (200 ms). List items fade in with a 20 ms stagger (max 8). |
 | Wizard | Progress segments fill (280 ms). Steps cross-fade with a 12 px slide. |
-| Success | The bridge arch draws (stroke-dashoffset) and the dot settles (520 ms) |
-| Skeletons | Low-contrast pulse (1.6 s). Static under reduced motion. |
-| Card hover | `translateY(-1px)` + `shadow-md` (140 ms), `@media (hover: hover)` only |
+| Onboarding | Steps auto-advance every 5.6 s while a progress segment fills (`fill-x`, linear). The illustration springs in (fade, 24 px rise, −2.5° tilt, scale .95) and out; its details stagger in. Hover pauses the timer; the pause button stops everything (§12.8). |
+| Entrances | `animate-pop` (fade, scale .92, 8 px rise). Lists stagger by 35 ms, capped at 10 items. |
+| Success | The pin settles and its arch window draws (≤ 520 ms) |
+| Skeletons | `animate-pulse-soft` (1.6 s). Static under reduced motion. |
+| Card hover | `translateY(-1 to -2 px)` + `shadow-md`, hover-capable pointers only |
 | Gallery | Thumbnail → lightbox shared-layout zoom. Swipe on touch, arrows on keyboard. |
+| Ambient | The aurora and 3D shapes turn slowly (7–64 s cycles, §8.2) |
 
-`<MotionConfig reducedMotion="user">` plus a CSS `prefers-reduced-motion` block: transforms are removed, and opacity fades are kept at ≤ 120 ms or removed. Motion is loaded as `LazyMotion` with `domAnimation` features to keep the bundle small.
+Two switches reduce motion: the OS setting (`prefers-reduced-motion: reduce`) and the in-app „Smanji animacije" (Postavke → Pristupačnost, stored per device as `html[data-motion="reduced"]`). Either one cuts every CSS animation and transition to a single 0.01 ms iteration, so the aurora and 3D shapes render as still images, and stops auto-advance. `<MotionConfig reducedMotion>` follows the OS ("user") and is forced to "always" by the in-app switch. An element whose resting style differs from its animated look must still read correctly when its animation is cut (use a fill mode or a sensible resting style). Motion is loaded as `LazyMotion` with `domAnimation` features in strict mode (`m.*` components only) to keep the bundle small.
 
 ---
 
 ## 8. Imagery
 
-- **City covers:** real photographs that are the owner's own or properly licensed (CC0 / CC BY / CC BY-SA). Attribution is stored in `cover_attribution` and shown as a small "Foto: autor · licenca" link on the hero. The only treatment is a bottom gradient for text legibility (functional). No colour filters, no stock look.
+### 8.1 Photos and illustrations
+
+- **City covers:** real photographs that are the owner's own or properly licensed (CC0 / CC BY / CC BY-SA). Attribution is stored in `cover_attribution` and shown as a small "Foto: autor · licenca" link wherever a cover appears. The only treatment is a bottom gradient for text legibility (functional). No colour filters, no stock look.
 - **Report photos:** 4:3 crop in cards, original ratio in the lightbox. LQIP blur-up from the stored 16 px placeholder. Responsive `srcset` (400/800/1600 WebP).
 - **No photo:** the category media placeholder (category tint, large glyph, faint contour lines). Honest, consistent, and never a grey box.
 - **Illustrative photos** in demo data are always labelled „Ilustrativna fotografija".
-- **No generic stock illustrations.** Empty states use glyph compositions built from our icon set.
+- **Onboarding illustrations** are drawn in code (SVG and UI pieces, palette colours only) and show how the app works. Each frame carries an „Ilustracija" tag; the names and numbers in it are examples, never data.
+- **No generic stock illustrations.** Empty states use icon compositions from our icon set.
+
+### 8.2 Background effects (aurora and CSS 3D)
+
+The owner asked for rotating 3D effects and a turning blur gradient. They are decoration, so they follow strict rules.
+
+**Aurora** (`components/effects/Aurora.tsx`): a conic swirl (Brand 400 → Iris 400 → Aqua 300 → Coral 300), blurred 72 px and turning once every 48 s; three radial light pools (purple, aqua, coral) drifting on 18 / 22 / 26 s cycles; a canvas veil that keeps the field light, so dark text over it stays legible; a 7% film grain (inline SVG, no request) against banding.
+
+| Intensity | Where | Settings |
+|---|---|---|
+| `vivid` | Onboarding, the splash screen, auth pages | Swirl 60%, light pools 70–80%, veil 35% |
+| `soft` | Fixed behind every page of the app shell (`PublicShell`) | Swirl 30%, light pools 35–50%, veil 55% |
+
+**CSS 3D** (`components/effects/Scene3D.tsx`): `Pin3D` (the brand pin extruded from 14 stacked layers, turning on its Y axis every 14 s), `Orb` (a glossy sphere in brand, aqua or coral, floating ±10 px every 7 s), `Ring3D` (nine stacked conic discs tumbling every 26 s), `GlassCube` (six frosted faces tumbling every 34 s) and `HeroScene` (the pin with a ring, two orbs and a cube).
+
+| Where | What |
+|---|---|
+| Onboarding | A ring, two orbs, a cube (from 640 px) and the pin around the step illustration |
+| Auth pages, desktop (≥ 1024 px) | `HeroScene` in the glass brand panel. Phones show the form only. |
+| Highlight cards | Small accents only: a ring and an orb on the home KPI card, the pin on the „Prijavi problem" card |
+| Never | Forms, the report wizard, the map, lists, report detail, the workspace, dialogs |
+
+Rules:
+
+- **No WebGL** (no three.js, no canvas). Perspective + `transform-style: preserve-3d` with stacked layers, animated by CSS keyframes, keeps the bundle and battery cost near zero on phones.
+- **Compositor-only animation:** only `transform` and `opacity` animate. The aurora has a single blur (the swirl); the light pools are radial gradients without filters; `will-change` is set only on the swirl.
+- **Decorative only:** every layer is `aria-hidden`, has `pointer-events: none` and sits at `-z-10` inside an `isolate` root. White text never sits on the aurora; small text over it is Ink 600 or darker.
+- **Still under reduced motion** (OS or in-app, §7): shapes and aurora render as static frames.
+- **Pausable (WCAG 2.2.2):** moving content that starts automatically and lasts more than 5 s must be stoppable. Ambient motion stops with either reduced-motion switch. Wherever content auto-advances for more than 5 s, an on-screen pause button is mandatory; on the onboarding it freezes every animation on the page, aurora and 3D included.
 
 ---
 
 ## 9. Iconography
 
-- **Lucide 1.x** for UI icons. Stroke **1.75** (set globally), sizes 16 / 20 / 24. Icon-only buttons always have an accessible name.
-- **Custom category glyphs** (`road-crack`, `pothole`, `sidewalk`, `bus-stop`, `streetlight`, `dump-pile`, `bin-full`, `manhole`, `swing`, `bench`, `noise-wave`) are drawn on Lucide's 24 × 24 grid with 1.75 stroke, round caps and joins, and 2 px padding. They live in `components/brand/glyphs` as React components with the same props as Lucide icons. Designed in Phase 1 and reviewed at 16, 24 and 40 px.
+- **Lucide 1.x** for UI icons. Stroke **2** (Lucide's default, a notch bolder than v1's 1.75, to match the heavier type); 2.25–2.75 for small or emphasised icons (status pills, the active nav item, the „+"); 1.6 for large decorative icons in empty states. Sizes 16–24 px (18 in buttons, 21–22 in navigation). Icon-only buttons always have an accessible name.
+- **Custom category glyphs** (`road-crack`, `pothole`, `sidewalk`, `bus-stop`, `streetlight`, `dump-pile`, `bin-full`, `manhole`, `swing`, `bench`, `noise-wave`) are drawn on Lucide's 24 × 24 grid with a 1.75 stroke (1.85 inside category tiles), round caps and joins, and 2 px padding. They live in `components/brand/glyphs` as React components with the same props as Lucide icons, reviewed at 16, 24 and 40 px.
 - No emoji as icons.
 
 ---
@@ -315,19 +434,36 @@ Z-index scale: `base 0 · raised 10 · sticky 20 · header 30 · bottom-nav 40 �
 
 ### 10.1 Primitives (shadcn source, Radix behaviour, our tokens)
 
-Button · IconButton · Input · Textarea (autosize) · Select · Checkbox · RadioGroup · Switch · Tabs · SegmentedControl (custom) · Dialog · AlertDialog · Sheet (desktop side panel) · DropdownMenu · Popover · Tooltip (desktop enhancement only, never the sole carrier of information) · Toast (sonner) · Avatar · Badge · Chip · Progress · Skeleton · Separator · Accordion · Table · Pagination · Breadcrumbs.
+Button · IconButton · Input · Textarea (autosize) · Select · Checkbox · RadioGroup · Switch · Tabs · SegmentedControl (custom) · Dialog (bottom sheet below 640 px) · AlertDialog · Sheet (desktop side panel) · DropdownMenu · Popover · Tooltip (desktop enhancement only, never the sole carrier of information) · Toast (sonner) · Avatar · Badge · Chip · Progress · Skeleton · Separator · Accordion · Table · Pagination · Breadcrumbs.
 
-**Button spec:**
+**Button spec** (capsules, weight 700, tracking −0.01em):
 
 | Variant | Use | Style |
 |---|---|---|
-| `primary` | One per view region (submit, "Prijavi problem") | Green 600 fill, white text, hover Green 700 |
-| `secondary` | Alternative actions | White, Moss 300 border, Text colour |
-| `tertiary` | Low-emphasis actions | Text-only with hover tint |
-| `danger` | Destructive actions (always behind a confirm) | Red 600 fill |
-| `inverse` | On Forest surfaces | White fill, Forest text |
+| `primary` | One per view region (submit, „Prijavi problem") | `--gradient-cta` fill, white text, Brand 800 lip; hover brightens |
+| `secondary` | Alternative actions | White, 1 px Ink 200 ring with an Ink 200 lip, Ink 900 text |
+| `ink` | A strong neutral action | Ink 900 fill, white text, Ink 950 lip |
+| `subtle` | Low-emphasis brand actions and toggles („Prati") | Brand 50 fill, Brand 700 text, no lip; `aria-pressed` → Brand 100 |
+| `tertiary` | Low-emphasis actions | Text only (Ink 800) with a 5% ink hover tint |
+| `danger` | Destructive actions (always behind a confirm) | Coral 600 fill, white text (5.19:1), Coral 800 lip |
+| `inverse` | On dark or gradient surfaces | White fill, Ink 900 text, translucent white lip |
+| `link` | Inline navigation | Brand 700, semibold, underline on hover |
 
-Sizes: `sm` 36 px (dense desktop tables only), `md` **44 px** (default), `lg` 52 px (mobile sticky actions). Icon buttons are 44 × 44. Loading: an inline spinner, the label kept for width stability, `aria-busy`.
+Sizes: `sm` 36 px (dense desktop only), `md` **48 px** (default), `lg` 56 px (mobile sticky actions, onboarding); icon buttons 48 × 48 (`icon`) and 40 × 40 (`icon-sm`). Loading: a spinner revealed after 300 ms, the label kept invisible for width stability, `aria-busy`. Disabled: 45% opacity, no lip, no press movement.
+
+**The lip** (from Duolingo): a solid 4 px bottom shadow one step darker than the fill (`0 4px 0 0`). On press the button moves down 3 px and the lip shrinks to 1 px, so every tap feels physical. It is used on primary, secondary, ink, danger and inverse buttons, the nav „+" (3 px) and celebratory pills (e.g. „Riješeno!" in the onboarding). Subtle, tertiary and link buttons have no lip and scale to .97 instead.
+
+| Control | Spec |
+|---|---|
+| Input / Textarea | 52 px tall, radius 28 px (a capsule for single-line inputs), white fill, 1 px `--input` border (3.31:1). Hover: Ink 600 border. Focus: Brand 600 border + 4 px Brand 500/20 halo. Invalid: Coral 600 border via `aria-invalid`. Disabled: Ink 100 fill. Text 16 px; placeholder Ink 500, never the only label. |
+| Form field | Label above (body-sm 700, Ink 900), optional marker „Nije obavezno", hint (caption, Ink 600), error (body-sm 600, danger text, with an icon), all linked by `aria-describedby`. Passwords have a show/hide toggle. |
+| Checkbox | 22 px, radius 7 px, 1.5 px `--input` border. Checked: Brand 600 fill + white check. The hit area grows to ≥ 44 px with the label. |
+| Switch | iOS geometry 51 × 31 px with a 27 px thumb on a spring. Off: Ink 500 (3.94:1). On: Brand 600. Enlarged hit area. |
+| Badge | 28 px capsule, caption 600: neutral (Ink 100 / Ink 700), brand (Brand 100 / Brand 700), outline, warm (Cream 200 / Amber 700), inverse (Ink 900 / white), danger · warning · info · success (tint / `-fg`). |
+| Dialog / Sheet | Bottom sheet below 640 px (28 px top corners, grab handle), centred dialog above (22 px), `shadow-xl`, `--overlay` scrim |
+| Toast | White, radius 18 px, Ink 200 hairline, `shadow-lg`, a primary action button |
+| Tooltip / Popover | Tooltip: Ink 950 with white caption text, radius 14 px. Popover: white, radius 18 px, `shadow-lg`. |
+| Skeleton | Ink 200 at 80%, radius 14 px, `animate-pulse-soft` |
 
 **Every interactive component specifies** its states: default · hover · focus-visible · active · disabled (with an explanation where possible) · loading · error · selected.
 
@@ -335,22 +471,25 @@ Sizes: `sm` 36 px (dense desktop tables only), `md` **44 px** (default), `lg` 52
 
 | Component | Anatomy and behaviour |
 |---|---|
-| **AppHeader** | Mobile: mark, city pill (opens CitySwitcher), search icon, bell with unread badge. Desktop: search field (current city), "Prijavi problem" button, bell, avatar menu. |
-| **BottomNav** | Početna · Mapa · **Prijavi** (centre FAB in the arch notch, raised, labelled) · Aktivnosti (badge) · Profil. Hidden on `/prijavi` and in the workspace. Labels always visible. |
-| **Sidebar** | City switcher on top, primary nav (Početna, Mapa, Prijave, Riješeno, Analitika, Vijesti, Institucije, Inicijative P2), secondary nav (Aktivnosti, Profil, Postavke), staff entry „Radni prostor", user card at the bottom |
-| **CitySwitcher** | Popover/sheet listing cities with a thumbnail and the active count, keyboard navigable. Choice persists to the profile (signed in) or local storage (guest). |
-| **StatusPill** | Icon + label, tint or solid, sm/md. Never colour-only. |
+| **AppHeader** | Phones: a sticky glass bar (60 px) with the app-icon mark, a city capsule (pin, city name, chevron; opens the city picker), search, and the bell with an unread badge (Coral 600, white, 11 px bold). Desktop (72 px, transparent on the canvas): a glass capsule search field (current city, submit-based), the primary „Prijavi problem" button, the bell and the avatar for signed-in users, „Prijavi se" (secondary) for guests. |
+| **BottomNav** (pill nav) | A floating glass capsule centred above the safe area: 64 px tall, never full width, `shadow-nav`. Početna · Mapa · **„+"** · Analitika · Profil. Items are 60 × 52 px capsules with an icon and an 11 px label; the active item is an Ink 900 capsule with a white icon and label and a heavier stroke. The „+" is a 52 px `--gradient-cta` circle with a 3 px lip, icon-only, named „Prijavi problem". Notifications live behind the header bell (ADR 019). Phones and tablets only (< 1024 px). Hidden on `/prijavi` and in the workspace. |
+| **Sidebar** | Desktop (≥ 1024 px): a floating glass panel (272 px column, 12 px inset, radius 28 px, `shadow-lg`), the large-screen sibling of the pill nav. Logo · city card (gradient tile with a pin, „Odaberi grad", city name; opens the city picker) · primary nav (Početna, Mapa, Prijave, Riješeno, Grad u brojkama, Vijesti, Institucije; Inicijative when the module is enabled) · a „Nalog" group for signed-in users (Aktivnosti with an unread badge, Profil, Postavke) · staff entry „Radni prostor" (gradient capsule) · user card. Guests get „Prijavi se" and „Registruj se". The active link is an Ink 900 capsule, as in the pill nav. |
+| **CitySwitcher** | The city picker page (`/gradovi`), opened from the header city capsule and the sidebar city card: a search field (diacritic-insensitive) and white cards with the city's code tile, name, kind (Grad / Distrikt) and active count. The current city has a Brand 500 ring and a check. The choice is remembered on the device; a signed-in user's primary city comes from the profile. |
+| **AuthLayout** | Desktop: a glass brand panel (radius 36 px) with the logo, `HeroScene`, the slogan („Bolji grad počinje od nas.") and three benefit points; the form sits on a white `.surface-card` (max 448 px) over the vivid aurora. Phones: the logo and the form card only. |
+| **Onboarding stepper** | Illustration stage + step copy + segmented progress: four segment buttons (32 px hit area) that fill while a step plays, a glass pause/play button, swipe on the stage. Carousel semantics, §12.8. |
+| **Aurora / Scene3D** | Background effects, §8.2 |
+| **StatusPill** | Icon + label on the status tint, sm 24 px / md 28 px capsule. The overlay variant adds a ring and a shadow on photos. Never colour-only. |
 | **CategoryGlyph** | Tinted tile + glyph, 24/32/40/56 px, with an accessible label when standalone |
-| **ReportCard: Feed** | 4:3 photo (or placeholder) with the StatusPill overlay top-left · title (2 lines) · meta: category · address (MZ) · relative time · footer: SupportCapsule, comment count, follow and save icon buttons. The whole card is a link. Inner buttons stop propagation and have their own names. |
-| **ReportCard: Row** | 72 px thumb · title · meta · status. A selected state shows a left accent bar (map list, desktop lists). |
+| **ReportCard: Feed** | White card, radius 18 px, Ink 200 hairline · 4:3 photo (or placeholder) with the StatusPill overlay top-left · category glyph, name and relative time · title (2 lines) · address (MZ) · footer: SupportCapsule, comment count, follow and save icon buttons. The whole card is a link. Inner buttons sit above it and have their own names. |
+| **ReportCard: Row** | 72 px thumb · title · meta · status. The selected state shows a Brand 50 background and a left accent bar (map list, desktop lists). |
 | **ReportCard: MapPreview** | Shown in the bottom sheet or the desktop map panel: photo, title, category, address, status, support, date, „Detalji" button |
-| **ReportCard: Resolved** | Before/after thumbnails, "Riješeno za 12 dana", institution chip, on a warm surface. Used in „Uspješno riješeni problemi". |
-| **SupportCapsule / VoteControl** | `▲ Podržavam` (count) `▼`. Two toggle buttons with `aria-pressed`. The net count sits in a live region. An explainer popover says "Glas izražava prioritet, ne potvrđuje tačnost". Disabled with a reason for authors, guests (opens the sign-in prompt) and closed reports. |
-| **Timeline** | A vertical "journey". Nodes use status icons. The connector fills up to the current status. Entries: status change (institution chip, reason, evidence thumbnails), official response (highlighted card with the institution seal), citizen feedback, reopen. Future steps are faint ("Sljedeće: Planirano"). |
-| **OfficialResponse** | Sand-tinted card, institution logo and name, a "Službeni odgovor" label with a verified or **Simulacija** badge, optional officer name and title |
+| **ReportCard: Resolved** | Before/after thumbnails, "Riješeno za 12 dana", institution chip, on the cream surface. Used in „Uspješno riješeni problemi". |
+| **SupportCapsule / VoteControl** | `▲ Podržavam` (count) `▼`. Two toggle buttons with `aria-pressed` (an active „Podržavam" turns Brand 50 with Brand 800 text). The net count sits in a live region. An explainer says "Glas izražava prioritet, ne potvrđuje tačnost". Disabled with a reason for authors, guests (opens the sign-in prompt) and closed reports. |
+| **Timeline** | A vertical "journey". Nodes are status-solid circles with the status icon (glyph colours per §2.3). The connector fills up to the current status. Entries: status change (institution chip, reason, evidence thumbnails), official response (highlighted card with the institution seal), citizen feedback, reopen. Future steps are faint ("Sljedeće: Planirano"). |
+| **OfficialResponse** | Cream card (warm surface, Cream 200 hairline), institution logo and name, a "Službeni odgovor" label with a verified or **Simulacija** badge, optional officer name and title |
 | **InstitutionHeader** | Logo, name, type, badge, jurisdiction chips, call/e-mail actions, KPI tiles (with N) |
-| **KpiTile** | Label · large tabular number · delta with an arrow and text (never colour alone) · ⓘ methodology popover · optional 7-day sparkline |
-| **ChartCard** | Title, one-sentence takeaway, chart, „Prikaži kao tabelu" toggle, empty and insufficient-data states |
+| **KpiTile** | Label · one large number in the `kpi` style (800, tabular) · delta with an arrow and words (Green 700 / Coral 700 text, never colour alone) · ⓘ methodology popover · optional 7-day sparkline |
+| **ChartCard** | White `.surface-card`: title, one-sentence takeaway, chart, „Prikaži kao tabelu" toggle, empty and insufficient-data states |
 | **MapMarker / ClusterMarker** | Pin with the category glyph, status fill and badge shape. Cluster: rounded square with the count and a status-proportion ring (P1). Focusable with labels. |
 | **MapControls / MapLegend** | Locate, reset view, layers. The legend lists statuses with icon, label and count. |
 | **BottomSheet** | Non-modal (map) or modal (actions). Snap points, grab handle **plus** expand/collapse buttons (WCAG 2.5.7), focus management, Esc to collapse, `inert` background for the modal variant |
@@ -361,9 +500,9 @@ Sizes: `sm` 36 px (dense desktop tables only), `md` **44 px** (default), `lg` 52
 | **LocationPicker** | The map moves under a **fixed centre pin** (precise on touch). „Koristi moju lokaciju" (asks permission only on tap), submit-based address search, reverse-geocoded address preview, out-of-coverage warning |
 | **WizardShell** | Close (with a "sačuvati nacrt?" prompt), step title, segment progress („Korak 2 od 6"), sticky bottom actions above the keyboard and safe area |
 | **SimilarReports** | „Možda je već prijavljeno": compact cards with distance and status, „Podrži ovu prijavu" / „Ovo je drugi problem" |
-| **EmptyState / ErrorState** | Glyph composition, title, guidance, one primary action. ErrorState adds retry and a collapsible request ID. |
-| **DemoBanner / SimulationBadge** | A slim, persistent, dismissible-per-session banner in demo mode. A badge on simulated institutions and official content. |
-| **OfflineBanner** | „Nema veze — neke radnje nisu dostupne". Drafts show „Nije poslano". |
+| **EmptyState / ErrorState** | An icon in a 64 px circle with a dashed halo (Ink 100, or Brand 50 for good news), an h3 title, one line of guidance, one primary action. ErrorState uses the danger tint and adds retry and a collapsible request ID. |
+| **DemoBanner / SimulationBadge** | A slim cream banner (Amber 700 text, 6.24:1) in demo mode, dismissible per session. A cream „Simulacija" badge (Amber 700 on Cream 200, 5.82:1) on simulated institutions and official content. |
+| **OfflineBanner** | A sticky Ink 950 bar: „Nema internet veze. Neke radnje trenutno nisu dostupne." Drafts show „Nije poslano". |
 | **ConfirmDialog** | States the consequence („Prijava će biti označena kao riješena i svi pratioci će dobiti obavijest"). Destructive confirmations use the danger variant. Account deletion requires typing „OBRIŠI". |
 | **DataTable** (workspace) | Sticky header, sortable columns (server-side), right-aligned numbers, row hover and selection, density toggle, empty and loading rows, keyboard row navigation |
 
@@ -373,13 +512,14 @@ Sizes: `sm` 36 px (dense desktop tables only), `md` **44 px** (default), `lg` 52
 
 | Pattern | Rule |
 |---|---|
+| First run | Guests land on the onboarding (`/`). „Započni" opens their city home (the last city on this device, otherwise the city picker); „Prijavi se" opens sign-in. Signed-in users skip it. The walkthrough stays reachable at `/o-platformi`. |
 | Loading | Skeletons shaped like the final content for lists, cards and detail pages. Inline spinners only for button-level actions. Never a full-page spinner after the first paint. |
 | Empty | Explain why, what it means, and offer one useful action (e.g. „Promijeni filtere" / „Prijavi problem") |
 | Error | Plain-language message, retry, keep the user's input. Field errors inline plus an error summary on submit. |
 | Confirmation | Required for destructive actions, status changes that notify people, role and membership changes, and moderation actions |
 | Success | Toast for small actions (saved, followed). A dedicated success screen for report submission, with the reference number and „Prati status". |
 | Forms | Visible labels, helper text, inline validation on blur, no placeholder-only fields, autofill attributes, correct `inputmode`/`type` |
-| Navigation | One primary action per screen. Back behaviour preserves scroll and filters (React Router scroll restoration + URL state). |
+| Navigation | One primary action per screen. „Prijavi problem" is always one tap away (the pill-nav „+" on phones, the header button on desktop). Back behaviour preserves scroll and filters (React Router scroll restoration + URL state). |
 | Permissions | Ask for location or camera **in context**, after a short explainer, never on page load. Handle denial gracefully (manual map selection). |
 | Truncation | Two-line titles with the full text available (detail page / `title` attribute where appropriate) |
 | Tables vs cards | Workspace: tables. Citizen app: lists and cards. Analytics: chart plus table. |
@@ -392,9 +532,11 @@ Sizes: `sm` 36 px (dense desktop tables only), `md` **44 px** (default), `lg` 52
 
 | Mobile (390) | Desktop (1440) |
 |---|---|
-| 1. Header · 2. Hero photo (16:10, ≤ 300 px), „Zajedno za ljepše Sarajevo.", subtitle, primary + secondary CTA, photo credit · 3. City pulse 2 × 2 (Aktivni, U rješavanju, Riješeni ovaj mjesec, Inicijative*) · 4. „U tvojoj blizini" (with permission) or „Najnovije u Sarajevu", 3 rows + „Pogledaj sve" · 5. „Prioriteti zajednice" (top 3 by support) · 6. Map preview (lazy, 16:9) · 7. „Pozitivne promjene" (warm surface, resolved cards) · 8. Vijesti (3) · 9. Inicijative* · 10. Footer (about, contact, privacy, terms, sources, map attribution) | Sidebar + content. Hero as a split layout (headline left, photo right, 420 px tall). Pulse as 4 tiles in one row. Nearby and priorities in two columns. Wide map preview with a legend. Resolved as a 3-column grid. News and initiatives side by side. |
+| 1. Glass header · 2. **Greeting**: „Dobro jutro" / „Dobar dan" / „Dobro veče" (+ the first name when signed in), then the h1 „Šta se dešava u Sarajevu" with the city in `.text-gradient` · 3. **KPI card** (white): overline „Aktivne prijave", one big bold number (`kpi`, counting up), one line of context; the pulse figures (U rješavanju · Riješeno ovaj mjesec · Inicijative\*) as small numbers underneath once report data exists; a small 3D ring and orb as accents · 4. **Quick report card** (`--gradient-cta`, white text): „Vidiš problem? Prijavi ga za par dodira." + a white capsule „Prijavi problem", with the 3D pin as an accent · 5. **Category tiles** „Šta možeš prijaviti": 2 columns of white tiles (glyph + name) that open the wizard with that category; 8 shown, „Sve kategorije" expands · 6. **Feed**: „U tvojoj blizini" (with permission) or „Najnovije u Sarajevu", 3 row cards + „Pogledaj sve", then „Prioriteti zajednice" (top 3 by support) · 7. Map preview (lazy, 16:9) · 8. „Pozitivne promjene" (cream surface, resolved cards) · 9. „Ko rješava probleme u Sarajevu" (institutions, with Simulacija badges) · 10. „Kako funkcioniše" (3 numbered steps + „Pogledaj kratki vodič") · 11. Vijesti (3) and Inicijative\* · 12. Footer (about, contact, privacy, terms, sources, map attribution) | Floating sidebar + content (max 1152 px). Greeting left-aligned. KPI card and quick report card side by side (1.2 : 1). Category tiles in 4 columns. Feed and priorities in two columns. Wide map preview with a legend. Resolved as a 3-column grid. Institutions in 2 columns. News and initiatives side by side. |
 
 \* only when the initiatives module is enabled. Never shown as 0 or a placeholder.
+
+In the SubPilot spirit: one dominant number per card, generous white space, the canvas visible between cards. Deviation from spec §23: the greeting and the two highlight cards take the place of the photo hero („Zajedno za ljepši …" with the „Istraži mapu" secondary CTA); the map stays one tap away in the pill nav (ADR 019).
 
 ### 12.2 Map (`/:city/mapa`)
 
@@ -408,7 +550,7 @@ Sizes: `sm` 36 px (dense desktop tables only), `md` **44 px** (default), `lg` 52
 
 ### 12.4 Create report (`/prijavi`)
 
-Six steps (spec §9). Each step is one screen with one decision. The progress indicator is always visible. The draft is saved continuously (IndexedDB). A safety notice appears where relevant. The review step shows everything with „Uredi" links per section. The success screen shows the arch animation, `SA-10042`, „Prati status", „Podijeli" and „Nazad na mapu".
+Six steps (spec §9) in a focused full-screen flow without app chrome. Each step is one screen with one decision. The progress indicator is always visible. The draft is saved continuously (IndexedDB). A safety notice appears where relevant. The review step shows everything with „Uredi" links per section. The success screen shows the success animation (§1.1), `SA-10042`, „Prati status", „Podijeli" and „Nazad na mapu".
 
 ### 12.5 Workspace queue (`/radni-prostor/prijave`)
 
@@ -416,11 +558,44 @@ Context bar (institution, city, **Simulacija** badge, link back to the public ap
 
 ### 12.6 Analytics (`/:city/analitika`)
 
-Range SegmentedControl (7 d / 30 d / 90 d / godina / prilagođeno) · KPI grid with deltas and N · line chart (created vs resolved) · bar chart (top categories) · donut (status mix, direct labels) · areas ranking · density grid map · methodology accordion. Every chart has a table toggle and a sufficiency message.
+Charts sit in white cards on the canvas, each led by one big bold number or a one-sentence takeaway.
+
+- Range SegmentedControl (7 d / 30 d / 90 d / godina / prilagođeno).
+- KPI cards: one big number each, delta with an arrow and words, N, methodology popover.
+- **Line chart**, created vs resolved (§2.4): a Brand 600 line over a soft Brand gradient area and a Green 600 dashed line. Hover or tap shows a tooltip with the date and both values, with a vertical guide. The tooltip is an enhancement; the table toggle holds the same numbers.
+- **Category breakdown**: one row per category with a circular percentage ring (its share of reports in the range: the category ink on its tint track, the percentage in the centre), next to the category name and count, so the ring is never the only carrier.
+- **Donut**: status mix with direct labels and the total in the centre.
+- Areas ranking (horizontal bars) · density grid map · methodology accordion.
+
+Every chart has a table toggle and a sufficiency message.
 
 ### 12.7 Institution profile (`/institucije/:slug`)
 
 Warm InstitutionHeader · tabs: Prijave (assigned) · Službeni odgovori · Obavijesti · O instituciji (departments, hours, contacts, jurisdiction map) · KPI tiles hidden below the data-sufficiency threshold, with an explanation.
+
+### 12.8 Onboarding (`/` for guests, `/o-platformi` for everyone)
+
+The first screen for guests (owner's brief): how the app works in four illustrated steps, then „Započni" or „Prijavi se". It sits outside the app shell, on the vivid aurora.
+
+| Mobile (390) | Desktop (1440) |
+|---|---|
+| Logo · stage: the step illustration (7:8 frame, radius 32 px, `shadow-xl`) with the 3D ring, orbs and pin around it, swipeable · eyebrow „Kako funkcioniše" · the current step's title (h1 style) and text · progress segments + pause button · „Započni" (primary, lg) and „Prijavi se" (secondary, lg), stacked · „Nemaš račun? Registruj se" | Two columns. Copy on the left: eyebrow, the `display-xl` headline „Bolji grad počinje **od tebe.**" (accent in `.text-gradient`), lead, all four steps as a list (the active one is a `.surface-card` with its text and a numbered gradient badge), progress, buttons side by side. The stage on the right, larger, with a glass cube added. |
+
+Steps (illustrations drawn in code, tagged „Ilustracija"):
+
+1. „Uslikaj problem": a camera viewfinder framing a pothole; the shutter pulses and the flash fires.
+2. „Označi tačnu lokaciju": a stylised map; the pin drops on the spot and an address chip slides up.
+3. „Pošalji i prati status": the report's timeline lights up (Zaprimljeno → Proslijeđeno službi → U radu → Riješeno).
+4. „Zajedno do rješenja": neighbours' avatars pop in, the support count rolls up, and a „Riješeno!" pill lands with confetti.
+
+Behaviour:
+
+- Steps auto-advance every 5.6 s while the active segment fills; hovering the carousel pauses the timer. A glass pause/play button (`aria-pressed`, „Pauziraj prikaz" / „Nastavi prikaz") stops it and freezes every animation on the page (WCAG 2.2.2).
+- Segments are buttons („Prikaži korak n", `aria-current="step"`). Swiping more than 40 px on the stage is an extra, never the only way.
+- Carousel semantics: `aria-roledescription="carousel"`; the visible step is a group labelled „Korak n od 4"; step changes are announced politely only while the carousel is not auto-playing.
+- Reduced motion (OS or in-app): no autoplay and no pause button; steps change only on request; the visuals are static.
+- „Započni" → the city home (the last city on this device) or the city picker. „Prijavi se" → `/prijavi-se`. Signed-in users never see this page at `/`: they are redirected to their city home, with a splash (vivid aurora, pulsing mark) while the session loads.
+- Phones show only the current step's copy. The visible `h1` appears from 1024 px; on phones a visually hidden `h1` keeps the heading structure.
 
 ---
 
@@ -428,21 +603,22 @@ Warm InstitutionHeader · tabs: Prijave (assigned) · Službeni odgovori · Obav
 
 | Criterion | Our rule |
 |---|---|
-| 1.4.3 / 1.4.11 Contrast | Text ≥ 4.5:1 (≥ 3:1 for large text); UI parts and graphics ≥ 3:1. Tokens are checked in CI. |
+| 1.4.3 / 1.4.11 Contrast | Text ≥ 4.5:1 (≥ 3:1 for large text); UI parts, focus indicators and graphics ≥ 3:1. The bright palette originals and the decorative gradients never carry text (§2.1). Verified pairs in §2.1; an automated check over the token file is still to be added. |
 | 1.4.1 Use of colour | Status uses icon + label + shape. Charts use direct labels or patterns. Errors use an icon + text. |
 | 1.4.10 Reflow | No horizontal page scroll at 320 px. Bounded scrollable regions (tables, chip rows) are deliberate and labelled. |
-| 2.1.1 Keyboard | Everything is operable by keyboard, including map markers, the sheet, the gallery and the before/after slider |
-| 2.4.7 / 2.4.11 Focus visible, not obscured | 2 px ring + offset. `scroll-padding` equals the sticky header and bottom-nav heights, so focused items are never hidden. |
-| 2.5.7 Dragging | Sheet, slider and map all have button alternatives |
-| 2.5.8 Target size | Key controls 44 × 44. Absolute minimum 24 × 24 with spacing. |
+| 2.1.1 Keyboard | Everything is operable by keyboard, including map markers, the sheet, the gallery, the before/after slider and the onboarding steps |
+| 2.2.2 Pause, stop, hide | Auto-advancing content (the onboarding) has a pause button. Ambient motion (aurora, 3D) stops with the OS setting or the in-app „Smanji animacije" switch; the onboarding's pause button freezes it too (§8.2). |
+| 2.4.7 / 2.4.11 Focus visible, not obscured | A 2 px `--ring` outline (Brand 500: 3.72:1 on white, 3.39:1 on canvas) with a 2 px offset. Custom focus rings must also reach ≥ 3:1 against adjacent colours. `scroll-padding` follows `--app-header-h` and `--app-bottomnav-h`, so focused items are never hidden under the header or the pill nav. |
+| 2.5.7 Dragging | The sheet, the slider, the map and the onboarding swipe all have button alternatives |
+| 2.5.8 Target size | Key controls ≥ 44 × 44 (buttons 48 px, nav items 60 × 52, header icon buttons 44). Secondary icon buttons may be 36–40 px. Absolute minimum 24 × 24 with spacing. |
 | 3.2.6 Consistent help | „Pomoć i kontakt" in the same place (footer + account menu) |
 | 3.3.1 / 3.3.3 Errors | Inline and summary, with a suggestion |
 | 3.3.7 Redundant entry | The wizard and edit flows carry data forward. City and location are prefilled from context. |
 | 3.3.8 Accessible authentication | No cognitive tests or CAPTCHA puzzles. Paste and password managers allowed. Show/hide password. |
-| 4.1.3 Status messages | `aria-live` for toasts, vote counts, upload progress and filter result counts |
+| 4.1.3 Status messages | `aria-live` for toasts, vote counts, upload progress, filter result counts and onboarding step changes (when not auto-playing) |
 | Language | `<html lang="bs">`. Content from Cyrillic sources is marked `lang="sr-Cyrl"`. |
 | Landmarks | Skip link, `header`, `nav` (labelled), `main`, `aside`, `footer`, one `h1` per page, ordered headings |
-| Maps and charts | The list view is the map alternative. Data tables back the charts. Descriptive summaries. |
+| Maps and charts | The list view is the map alternative. Data tables back the charts; chart tooltips are never the only way to read a value. Descriptive summaries. |
 | Media | Alt text from the user, or generated as „Fotografija prijave: {kategorija}, {adresa}" |
 
 ---
@@ -450,38 +626,57 @@ Warm InstitutionHeader · tabs: Prijave (assigned) · Službeni odgovori · Obav
 ## 14. Token implementation (Tailwind v4)
 
 ```css
-/* apps/web/src/styles/tokens.css (excerpt) */
+/* apps/web/src/styles/index.css (excerpt) */
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter/standard.css";
+
+@theme static {
+  --color-*: initial; /* stock palette reset: only our ramps exist */
+  --color-brand-500: #a163f7;  --color-brand-600: #8848da;  --color-brand-700: #6f33b7;  /* … 50–950 */
+  --color-iris-400: #6f88fc;   --color-aqua-300: #45e3ff;   --color-coral-400: #ff7582;
+  --color-cream-100: #fffef2;  --color-ink-600: #596475;    --color-ink-900: #182232;  --color-canvas: #f3f4f9;
+
+  --color-status-resolved: var(--color-green-500);
+  --color-status-resolved-fg: var(--color-green-700);
+  --color-status-resolved-tint: var(--color-green-100);
+  /* … all nine statuses, feedback, eight category families … */
+}
 
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Manrope Variable", "Inter Variable", ui-sans-serif, sans-serif;
-
-  --color-green-50: #eef7f3;  --color-green-600: #176b53;  --color-green-900: #103f35;
-  --color-moss-50: #f6f8f7;   --color-moss-600: #6e7d77;   --color-moss-700: #5b6b65;  --color-moss-900: #172521;
-  --color-sand-100: #f3ede1;
-
-  --color-bg: var(--color-moss-50);
-  --color-surface: #ffffff;
-  --color-text: var(--color-moss-900);
-  --color-text-muted: var(--color-moss-700);
-  --color-primary: var(--color-green-600);
-
-  --color-status-resolved-solid: #1e8a5a;
-  --color-status-resolved-text: #17714a;
-  --color-status-resolved-tint: #e8f5ee;
-  /* … all nine statuses … */
-
-  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px; --radius-2xl: 24px;
-  --shadow-md: 0 6px 16px -4px rgb(16 63 53 / .12), 0 2px 4px -2px rgb(16 63 53 / .06);
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --text-kpi: clamp(2.25rem, 1.85rem + 1.4vw, 3.25rem);
+  --text-kpi--font-weight: 800;
+  --radius-lg: 18px;  --radius-2xl: 28px;
+  --shadow-card: 0 1px 1px rgb(24 34 50 / 0.03), 0 8px 24px -10px rgb(24 34 50 / 0.1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-aurora: aurora-spin 48s linear infinite;
   --breakpoint-3xl: 120rem;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-muted-foreground: var(--muted-foreground);
+  /* … shadcn-compatible semantic names … */
+}
+
+:root {
+  --background: var(--color-canvas);
+  --primary: var(--color-brand-600);
+  --muted-foreground: var(--color-ink-600);
+  --input: #858e9d;
+  --ring: var(--color-brand-500);
+  --gradient-cta: linear-gradient(135deg, var(--color-brand-600) 0%, var(--color-iris-600) 100%);
 }
 ```
 
-- shadcn's variables (`--background`, `--foreground`, `--primary`, `--ring`, `--radius`, …) are **mapped to our semantic tokens**, so generated components inherit the identity automatically.
-- Components consume **semantic** tokens only (`bg-surface`, `text-muted`), never raw hex values. An ESLint/stylelint rule flags hex literals in TSX.
-- Dark mode is **P2**. Semantic tokens make it a token-file addition, but maps and charts need their own dark variants and QA.
+- Layers: `@theme static` holds the primitives (always emitted, so `var(--color-…)` also works in inline styles and SVG); `@theme` holds the type ramp, radii, shadows, easings and animations; `@theme inline` + `:root` hold the semantic tokens under shadcn's names (`--background`, `--foreground`, `--primary`, `--ring`, `--radius`, …), so generated components inherit the identity.
+- Components use semantic tokens where one exists (`bg-background`, `bg-surface`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `status-*`, `cat-*`) and palette steps otherwise (`text-ink-700`, `bg-brand-50`). The reset palette makes off-palette utilities impossible. No raw hex in TSX (not yet enforced by a lint rule).
+- Component classes `.glass` and `.surface-card` (§6); utilities `.text-gradient`, `.tabular`, `.pb-safe` / `.pt-safe`, `.reveal-delayed` (spinner after 300 ms), `.preserve-3d`, `.backface-hidden`.
+- Layout metrics `--app-header-h` (60 → 72 px) and `--app-bottomnav-h` (80 px + safe area on phones, 0 on desktop) drive `scroll-padding` and the space reserved for the pill nav.
+- One CSS block handles reduced motion for both `prefers-reduced-motion` and `html[data-motion="reduced"]` (§7).
+- Dark mode is **P2**. `@custom-variant dark` is declared and semantic tokens make it a `:root` override, but maps, charts, glass and the aurora need their own dark variants and QA.
 
 ---
 
@@ -489,19 +684,19 @@ Warm InstitutionHeader · tabs: Prijave (assigned) · Službeni odgovori · Obav
 
 Used at every visual QA gate (`TESTING.md` §8). Any "yes" is a defect to fix.
 
-1. Does any screen still show shadcn defaults (zinc greys, uniform 0.5 rem radius, default focus ring, unstyled toasts)?
-2. Are there grids of identical cards where a list, table or editorial layout would read better (spec §21)?
-3. Any decorative gradients, blobs, glassmorphism, or stock illustrations?
-4. Any emoji used as icons, mixed icon stroke widths, or unlabeled icon buttons?
-5. Any Lorem ipsum, English strings in the Bosnian UI, Title Case, or inconsistent terminology (glossary §1.3)?
-6. Any fabricated numbers, placeholder charts, or a dead button / fake interaction (spec §37)?
-7. Weak hierarchy: more than one primary button per region, headings that don't scan, or everything centred?
-8. Text below 4.5:1, below 12 px, or lines longer than about 80 characters?
-9. Rainbow overload: badges or pills everywhere, category and status colours competing?
-10. Desktop emptiness or stretching at 1440 and 1920 (thin columns lost in space, stretched paragraphs)?
-11. Layout shift on load, spinners instead of skeletons, or missing empty and error states?
-12. Default Leaflet blue markers or popups, or a map without attribution?
-13. Horizontal overflow at 320 or 390 px, touch targets under 44 px for key actions?
-14. Sticky elements covering focused content or form fields above the keyboard?
-15. Animations that delay interaction, ignore reduced motion, or exist without purpose?
-16. Does the screen communicate its purpose within ~5 seconds to a first-time visitor (spec §21)?
+1. Does any screen still show shadcn defaults (neutral greys, `text-sm` controls, 32 px tabs, a uniform radius, the default focus ring, unstyled toasts), or lack the v2 signatures (capsule buttons with a lip, white cards on the canvas, bold type)?
+2. Are there grids of identical cards where a list, table or editorial layout would read better (spec §21), or cards nested inside cards?
+3. Any gradient that is not a palette token (`--gradient-cta`, `--gradient-brand`, `--gradient-sunset`), any hue-rotated or off-palette colour, text on a bright original or a decorative gradient, or a stock illustration?
+4. Glass outside floating chrome: glass content cards, glass on glass, or text on glass that fails over dark content behind it?
+5. 3D or aurora where it does not add delight: on task screens (forms, wizard, map, lists, detail, workspace), more than one scene per screen, or shapes competing with the primary action?
+6. Any emoji used as icons, mixed icon stroke weights within one component, or unlabeled icon buttons?
+7. Any Lorem ipsum, English strings in the Bosnian UI, Title Case, or inconsistent terminology (glossary §1.3)?
+8. Any fabricated numbers, placeholder charts, a dead button or fake interaction (spec §37), or an illustration without its „Ilustracija" tag?
+9. Weak hierarchy: more than one primary button per region, KPI cards without one dominant number, headings that don't scan, everything centred, or a screen whose purpose isn't clear to a first-time visitor within ~5 seconds (spec §21)?
+10. Text below 4.5:1, focus rings or control borders below 3:1, text under 12 px outside the nav-label exception (§3), or lines longer than about 80 characters?
+11. Rainbow overload: badges or pills everywhere, category and status colours competing, bright accents used for text?
+12. Desktop emptiness or stretching at 1440 and 1920 (thin columns lost in space, stretched paragraphs)?
+13. Layout shift on load, spinners instead of skeletons, or missing empty and error states?
+14. Default Leaflet blue markers or popups, or a map without attribution?
+15. Horizontal overflow at 320 or 390 px, key touch targets under 44 px, or the pill nav, header or sticky bars covering focused content, the last list item or form fields above the keyboard?
+16. Motion that delays interaction, ignores reduced motion (OS or in-app), auto-advances without a pause control, or exists without purpose?

@@ -28,6 +28,7 @@ let csrfToken: string | null = null;
 export const setCsrfToken = (token: string | null) => {
   csrfToken = token;
 };
+export const getCsrfToken = (): string | null => csrfToken;
 
 type QueryValue = string | number | boolean | null | undefined | readonly (string | number)[];
 

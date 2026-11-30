@@ -18,7 +18,7 @@ export function EmptyState({ icon: Icon, title, description, action, className, 
       <span
         className={cn(
           "relative mb-4 flex size-16 items-center justify-center rounded-full",
-          tone === "positive" ? "bg-green-50 text-green-700" : "bg-moss-100 text-moss-700",
+          tone === "positive" ? "bg-brand-50 text-brand-700" : "bg-ink-100 text-ink-700",
         )}
       >
         <span className="absolute inset-[-6px] rounded-full border border-dashed border-current opacity-25" />

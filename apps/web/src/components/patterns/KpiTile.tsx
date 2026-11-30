@@ -29,7 +29,7 @@ export function KpiTile({ label, value, sublabel, delta, methodology, icon, clas
     <div
       className={cn(
         "flex flex-col rounded-lg border p-4 lg:p-5",
-        tone === "warm" ? "border-sand-200 bg-surface-warm" : "border-moss-200 bg-surface",
+        tone === "warm" ? "border-cream-200 bg-surface-warm" : "border-ink-200 bg-surface",
         className,
       )}
     >
@@ -41,7 +41,7 @@ export function KpiTile({ label, value, sublabel, delta, methodology, icon, clas
         {methodology && (
           <Popover>
             <PopoverTrigger
-              className="-m-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-moss-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="-m-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-ink-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`Kako se računa: ${label}`}
             >
               <Info className="size-4" aria-hidden="true" />

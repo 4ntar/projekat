@@ -3,10 +3,10 @@ import { cn } from "@/lib/utils";
 import { CategoryIcon, GROUP_STYLES } from "@/lib/categories";
 
 const SIZES = {
-  xs: { box: "size-6 rounded-[5px]", icon: 14 },
-  sm: { box: "size-8 rounded-md", icon: 18 },
-  md: { box: "size-10 rounded-lg", icon: 22 },
-  lg: { box: "size-14 rounded-xl", icon: 30 },
+  xs: { box: "size-6 rounded-[7px]", icon: 14 },
+  sm: { box: "size-8 rounded-[10px]", icon: 18 },
+  md: { box: "size-10 rounded-[12px]", icon: 22 },
+  lg: { box: "size-14 rounded-[17px]", icon: 30 },
 } as const;
 
 interface CategoryGlyphProps {
