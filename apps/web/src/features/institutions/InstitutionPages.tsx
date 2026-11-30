@@ -165,7 +165,7 @@ export function ProfileComponent() {
         />
       </div>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="surface-card p-6">
           <h2 className="text-h3 text-ink-900">{t("institutions.categories")}</h2>
           <ul className="mt-4 flex flex-wrap gap-2">

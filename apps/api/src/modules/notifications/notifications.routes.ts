@@ -51,7 +51,15 @@ export function notificationsRoutes(deps: AppDeps) {
           },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: query.limit + 1,
-          select: { id: true, type: true, createdAt: true, readAt: true, data: true, report: { select: { id: true, number: true, title: true } } },
+          select: {
+            id: true,
+            type: true,
+            createdAt: true,
+            readAt: true,
+            data: true,
+            report: { select: { id: true, number: true, title: true } },
+            actorInstitution: { select: { name: true } },
+          },
         });
         const page = rows.slice(0, query.limit);
         const last = page.at(-1);
@@ -63,7 +71,7 @@ export function notificationsRoutes(deps: AppDeps) {
               createdAt: n.createdAt.toISOString(),
               readAt: n.readAt?.toISOString() ?? null,
               report: n.report,
-              data: toData(n.data),
+              data: { ...toData(n.data), ...(n.actorInstitution ? { institutionName: n.actorInstitution.name } : {}) },
               href: hrefFor(n.type, n.report?.number ?? null),
             })),
             meta: { nextCursor: rows.length > query.limit && last ? encodeCursor(last.createdAt, last.id) : null, hasMore: rows.length > query.limit },

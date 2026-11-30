@@ -78,7 +78,7 @@ export function DesktopTopBar({ unread = 0 }: { unread?: number }) {
   const city = useCurrentCitySlug();
   const { user } = useSession();
   return (
-    <header className="sticky top-0 z-30 hidden h-[var(--app-header-h)] items-center gap-4 px-6 lg:flex xl:px-8">
+    <header className="glass sticky top-0 z-30 hidden h-[var(--app-header-h)] items-center gap-4 border-x-0 border-t-0 border-b-ink-900/[0.06] px-6 lg:flex xl:px-8">
       <form
         role="search"
         className="relative w-full max-w-md"

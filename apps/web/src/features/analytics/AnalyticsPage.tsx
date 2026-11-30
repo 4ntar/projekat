@@ -198,7 +198,7 @@ export function Component() {
       {summary.data && !summary.data.sufficiency.cohortSize ? (
         <EmptyState className="mt-10" icon={BarChart3} title={t("analytics.empty")} />
       ) : (
-        <div className="mt-6 grid gap-4 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card
             className="lg:col-span-3"
             title={t("analytics.trendTitle")}

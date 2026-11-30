@@ -62,7 +62,7 @@ export function Component() {
         )}
       </header>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section aria-labelledby="kpi-active" className="surface-card relative overflow-hidden p-6 sm:p-7">
           <Ring3D className="pointer-events-none absolute -top-10 -right-10 size-36 opacity-70" />
           <Orb className="pointer-events-none absolute top-20 right-5 size-6" tone="coral" />

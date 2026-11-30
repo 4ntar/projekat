@@ -56,7 +56,7 @@ function Gallery({ report }: { report: ReportDetail }) {
   const [open, setOpen] = useState<number | null>(null);
   const images = report.images.filter((i) => i.kind === "EVIDENCE");
   if (images.length === 0) {
-    return <MediaPlaceholder iconKey={report.category.iconKey} group={report.category.group} className="aspect-[4/3] rounded-[28px] sm:aspect-[16/9]" />;
+    return <MediaPlaceholder iconKey={report.category.iconKey} group={report.category.group} className="aspect-[4/3] h-auto w-full rounded-[28px] sm:aspect-[16/9]" />;
   }
   const [first, ...rest] = images;
   const current = open !== null ? images[open] : null;
@@ -189,8 +189,8 @@ export function Component() {
         <p className="mb-4 rounded-2xl bg-warning-tint px-4 py-3 text-body-sm font-semibold text-warning-fg">{t("report.hidden", { reason: r.hiddenReason ?? "" })}</p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <div className="min-w-0 space-y-6">
           <Gallery report={r} />
           <header>
             <div className="flex flex-wrap items-center gap-2">
@@ -228,7 +228,7 @@ export function Component() {
           <Comments report={{ id: r.id, number: r.number, commentCount: r.commentCount }} canComment={r.permissions.canComment} />
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)]">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)]">
           <section className="surface-card p-5">
             <p className="text-overline text-ink-600 uppercase">{t("report.support")}</p>
             <div className="mt-3 flex items-center justify-between gap-3">

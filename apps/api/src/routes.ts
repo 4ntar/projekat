@@ -1,13 +1,19 @@
 import type { AppDeps } from "./app.ts";
 import { resolveAppDeps } from "./app-deps.ts";
 import type { AnyRoute } from "./core/http/define-route.ts";
+import { analyticsRoutes } from "./modules/analytics/analytics.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
 import { citiesRoutes } from "./modules/cities/cities.routes.ts";
+import { engagementRoutes } from "./modules/engagement/engagement.routes.ts";
 import { geocodingRoutes } from "./modules/geocoding/geocoding.routes.ts";
+import { institutionsRoutes } from "./modules/institutions/institutions.routes.ts";
+import { lifecycleRoutes } from "./modules/lifecycle/lifecycle.routes.ts";
 import { mediaRoutes } from "./modules/media/media.routes.ts";
 import { metaRoutes } from "./modules/meta/meta.routes.ts";
+import { notificationsRoutes } from "./modules/notifications/notifications.routes.ts";
 import { reportsRoutes } from "./modules/reports/reports.routes.ts";
 import { usersRoutes } from "./modules/users/users.routes.ts";
+import { workspaceRoutes } from "./modules/workspace/workspace.routes.ts";
 
 /** Every /api/v1 route, in one list (drives Express, OpenAPI and the authz-matrix completeness test). */
 export function buildRoutes(input: AppDeps): AnyRoute[] {
@@ -18,7 +24,13 @@ export function buildRoutes(input: AppDeps): AnyRoute[] {
     ...usersRoutes(deps),
     ...citiesRoutes(deps),
     ...reportsRoutes(deps),
+    ...engagementRoutes(deps),
+    ...lifecycleRoutes(deps),
+    ...workspaceRoutes(deps),
     ...mediaRoutes(deps),
     ...geocodingRoutes(deps),
+    ...institutionsRoutes(deps),
+    ...analyticsRoutes(deps),
+    ...notificationsRoutes(deps),
   ];
 }

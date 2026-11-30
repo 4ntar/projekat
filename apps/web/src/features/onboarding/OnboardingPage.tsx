@@ -74,7 +74,7 @@ function Onboarding() {
           aria-label={t("onboarding.carousel")}
           onPointerEnter={() => setHovering(true)}
           onPointerLeave={() => setHovering(false)}
-          className="grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-14"
+          className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-14"
         >
           {/* Stage: the step illustration, with the 3D scene orbiting around it */}
           <div

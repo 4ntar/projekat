@@ -1,0 +1,251 @@
+// Staff workspace. Every city-scoped query checks that the actor is staff of that city; the
+// queue sorts by the shared priority score (ARCHITECTURE §10.2) computed server-side.
+import {
+  ACTIVE_STATUSES,
+  pageMetaSchema,
+  priorityScore,
+  reopenRequestSchema,
+  workspaceContextSchema,
+  workspaceOverviewSchema,
+  workspaceReportRowSchema,
+  workspaceReportsQuerySchema,
+  type AssessedSeverity,
+} from "@mojgrad/shared";
+import { z } from "zod";
+import type { AppDeps } from "../../app.ts";
+import type { Actor } from "../../core/auth/actor.ts";
+import { forbidden, notFound } from "../../core/errors/app-error.ts";
+import { defineRoute } from "../../core/http/define-route.ts";
+import { envelope, problems } from "../../core/http/responses.ts";
+import { DAY_MS } from "../../core/time/clock.ts";
+import { localDate, zonedMidnight } from "../analytics/period.ts";
+
+const cityQuery = z.strictObject({ city: z.string().min(1).max(60) });
+
+export function workspaceRoutes(deps: AppDeps) {
+  const { db, clock } = deps;
+
+  async function staffCity(actor: Actor, slug: string) {
+    const city = await db.city.findFirst({ where: { slug, isActive: true }, select: { id: true, timezone: true } });
+    if (!city) throw notFound("Grad nije pronađen.");
+    if (!actor.staffCityIds.includes(city.id)) throw forbidden("Nisi član nijedne institucije u ovom gradu.");
+    return city;
+  }
+  const visible = { contentState: "VISIBLE" as const, deletedAt: null };
+  const author = (u: { id: string; displayName: string; status: string }, anonymous = false) =>
+    anonymous ? ({ kind: "anonymous" } as const) : u.status === "DELETED" ? ({ kind: "former_user" } as const) : ({ kind: "user", id: u.id, displayName: u.displayName, avatarUrl: null } as const);
+
+  return [
+    defineRoute({
+      method: "get",
+      path: "/workspace/context",
+      summary: "Memberships and assignable institutions of the signed-in staff member",
+      tags: ["Workspace"],
+      auth: "staff",
+      responses: { 200: { description: "Context", schema: envelope(workspaceContextSchema) }, ...problems(401, 403) },
+      handler: async ({ actor }) => {
+        const ms = await db.institutionMembership.findMany({
+          where: { userId: actor!.userId, revokedAt: null, institution: { isActive: true } },
+          select: {
+            id: true,
+            role: true,
+            title: true,
+            department: { select: { id: true, name: true } },
+            institution: { select: { id: true, slug: true, name: true, verification: true, city: { select: { slug: true, name: true } } } },
+          },
+        });
+        const assignable = await db.institution.findMany({
+          where: { cityId: { in: actor!.staffCityIds }, isActive: true },
+          orderBy: [{ isCoordinator: "desc" }, { name: "asc" }],
+          select: { id: true, slug: true, name: true, city: { select: { slug: true } }, departments: { where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } } },
+        });
+        return {
+          body: {
+            data: {
+              memberships: ms.map((m) => ({
+                membershipId: m.id,
+                role: m.role,
+                title: m.title,
+                department: m.department,
+                institution: { id: m.institution.id, slug: m.institution.slug, name: m.institution.name, verification: m.institution.verification },
+                city: m.institution.city,
+              })),
+              assignable: assignable.map((i) => ({ id: i.id, slug: i.slug, name: i.name, citySlug: i.city.slug, departments: i.departments })),
+            },
+          },
+        };
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/workspace/overview",
+      summary: "What needs attention today in a city",
+      tags: ["Workspace"],
+      auth: "staff",
+      request: { query: cityQuery },
+      responses: { 200: { description: "Overview", schema: envelope(workspaceOverviewSchema) }, ...problems(401, 403, 404) },
+      handler: async ({ query, actor }) => {
+        const city = await staffCity(actor!, query.city);
+        const now = clock.now();
+        const todayStart = zonedMidnight(localDate(now, city.timezone), city.timezone);
+        const base = { cityId: city.id, ...visible };
+        const active = { in: [...ACTIVE_STATUSES] };
+        const [incomingToday, incomingWeek, unassigned, overdue, awaitingFirstResponse, pendingReopenRequests, possibleDuplicates] = await Promise.all([
+          db.report.count({ where: { ...base, createdAt: { gte: todayStart } } }),
+          db.report.count({ where: { ...base, createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) } } }),
+          db.report.count({ where: { ...base, status: active, assignments: { none: { endedAt: null } } } }),
+          db.report.count({ where: { ...base, status: active, estimatedResolutionAt: { lt: now } } }),
+          db.report.count({ where: { ...base, status: "SUBMITTED", firstResponseAt: null, createdAt: { lt: new Date(now.getTime() - 3 * DAY_MS) } } }),
+          db.resolutionFeedback.count({ where: { type: "NOT_RESOLVED", review: "PENDING", report: base } }),
+          db.contentFlag.count({ where: { status: "OPEN", reason: "POSSIBLE_DUPLICATE", report: base } }),
+        ]);
+        return { body: { data: { incomingToday, incomingWeek, unassigned, overdue, awaitingFirstResponse, pendingReopenRequests, possibleDuplicates } } };
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/workspace/reports",
+      summary: "Triage queue with priority scores",
+      tags: ["Workspace"],
+      auth: "staff",
+      request: { query: workspaceReportsQuerySchema },
+      responses: { 200: { description: "Rows", schema: z.strictObject({ data: z.array(workspaceReportRowSchema), meta: pageMetaSchema }) }, ...problems(400, 401, 403, 404) },
+      handler: async ({ query, actor }) => {
+        const city = await staffCity(actor!, query.city);
+        const now = clock.now();
+        const myInstitutions = actor!.memberships.filter((m) => m.cityId === city.id).map((m) => m.institutionId);
+        const categoryIds = query.category?.length
+          ? (await db.category.findMany({ where: { OR: [{ slug: { in: query.category } }, { id: { in: query.category.filter((c) => /^[0-9a-f-]{36}$/i.test(c)) } }] }, select: { id: true } })).map((c) => c.id)
+          : null;
+        const assignedFilter =
+          query.assigned === "unassigned"
+            ? { assignments: { none: { endedAt: null } } }
+            : query.assigned === "my_institution"
+              ? { assignments: { some: { endedAt: null, institutionId: { in: myInstitutions } } } }
+              : query.assigned === "me"
+                ? { assignments: { some: { endedAt: null, assignedById: actor!.userId } } }
+                : {};
+        const rows = await db.report.findMany({
+          where: {
+            cityId: city.id,
+            ...visible,
+            status: { in: query.status?.length ? query.status : [...ACTIVE_STATUSES] },
+            ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
+            ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
+            ...(query.minAgeDays ? { createdAt: { lt: new Date(now.getTime() - query.minAgeDays * DAY_MS) } } : {}),
+            ...(query.q ? { OR: [{ title: { contains: query.q, mode: "insensitive" as const } }, { addressText: { contains: query.q, mode: "insensitive" as const } }, ...(/^\d+$/.test(query.q) ? [{ number: Number(query.q) }] : [])] } : {}),
+            ...(query.institution ? { assignments: { some: { endedAt: null, institution: { slug: query.institution } } } } : assignedFilter),
+            ...(query.department ? { assignments: { some: { endedAt: null, departmentId: query.department } } } : {}),
+          },
+          select: {
+            id: true,
+            number: true,
+            title: true,
+            status: true,
+            statusChangedAt: true,
+            severity: true,
+            addressText: true,
+            createdAt: true,
+            estimatedResolutionAt: true,
+            upvoteCount: true,
+            downvoteCount: true,
+            commentCount: true,
+            isDemo: true,
+            isAnonymousPublic: true,
+            author: { select: { id: true, displayName: true, status: true } },
+            adminUnit: { select: { id: true, name: true } },
+            category: { select: { id: true, slug: true, name: true, iconKey: true, group: true, defaultSeverity: true } },
+            assignments: {
+              where: { endedAt: null },
+              take: 1,
+              select: { dueAt: true, department: { select: { id: true, name: true } }, institution: { select: { slug: true, name: true, logoKey: true, verification: true } } },
+            },
+          },
+          take: 2000,
+        });
+        const scored = rows.map((r) => ({
+          r,
+          p: priorityScore({ severity: r.severity, categoryDefaultSeverity: r.category.defaultSeverity as AssessedSeverity, createdAt: r.createdAt, now, upvotes: r.upvoteCount, downvotes: r.downvoteCount }),
+        }));
+        const byDue = (x: (typeof scored)[number]) => x.r.estimatedResolutionAt?.getTime() ?? Number.POSITIVE_INFINITY;
+        scored.sort((a, b) =>
+          query.sort === "oldest"
+            ? a.r.createdAt.getTime() - b.r.createdAt.getTime()
+            : query.sort === "newest"
+              ? b.r.createdAt.getTime() - a.r.createdAt.getTime()
+              : query.sort === "due"
+                ? byDue(a) - byDue(b)
+                : b.p.score - a.p.score || a.r.createdAt.getTime() - b.r.createdAt.getTime(),
+        );
+        const total = scored.length;
+        const page = scored.slice((query.page - 1) * query.pageSize, query.page * query.pageSize);
+        return {
+          body: {
+            data: page.map(({ r, p }) => {
+              const a = r.assignments[0];
+              return {
+                id: r.id,
+                number: r.number,
+                title: r.title,
+                category: { id: r.category.id, slug: r.category.slug, name: r.category.name, iconKey: r.category.iconKey, group: r.category.group },
+                status: r.status,
+                statusChangedAt: r.statusChangedAt.toISOString(),
+                severity: r.severity,
+                location: { addressText: r.addressText, adminUnit: r.adminUnit },
+                // Staff see the author's name for follow-up questions; anonymity is a public-display setting.
+                author: author(r.author),
+                createdAt: r.createdAt.toISOString(),
+                ageDays: Math.max(0, Math.floor((now.getTime() - r.createdAt.getTime()) / DAY_MS)),
+                estimatedResolutionAt: r.estimatedResolutionAt?.toISOString() ?? null,
+                assignment: a
+                  ? { institution: { slug: a.institution.slug, name: a.institution.name, logoUrl: null, verification: a.institution.verification }, department: a.department, dueAt: a.dueAt?.toISOString() ?? null }
+                  : null,
+                support: { up: r.upvoteCount, down: r.downvoteCount, net: r.upvoteCount - r.downvoteCount },
+                commentCount: r.commentCount,
+                priority: { score: p.score, band: p.band, severityEffective: p.severityEffective, severityFromCategory: p.severityFromCategory, agePoints: p.agePoints, supportPoints: p.supportPoints },
+                isDemo: r.isDemo,
+              };
+            }),
+            meta: { page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) },
+          },
+        };
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/workspace/reopen-requests",
+      summary: "Pending 'not resolved' feedback in a city",
+      tags: ["Workspace"],
+      auth: "staff",
+      request: { query: cityQuery },
+      responses: { 200: { description: "Requests", schema: z.strictObject({ data: z.array(reopenRequestSchema), meta: pageMetaSchema }) }, ...problems(401, 403, 404) },
+      handler: async ({ query, actor }) => {
+        const city = await staffCity(actor!, query.city);
+        const rows = await db.resolutionFeedback.findMany({
+          where: { type: "NOT_RESOLVED", review: "PENDING", report: { cityId: city.id, ...visible } },
+          orderBy: { createdAt: "asc" },
+          take: 100,
+          select: {
+            id: true,
+            comment: true,
+            createdAt: true,
+            user: { select: { id: true, displayName: true, status: true } },
+            report: { select: { id: true, number: true, title: true, resolvedAt: true } },
+          },
+        });
+        return {
+          body: {
+            data: rows.map((f) => ({
+              feedbackId: f.id,
+              report: { id: f.report.id, number: f.report.number, title: f.report.title, resolvedAt: f.report.resolvedAt?.toISOString() ?? null },
+              author: author(f.user),
+              comment: f.comment,
+              createdAt: f.createdAt.toISOString(),
+            })),
+            meta: { page: 1, pageSize: 100, total: rows.length, totalPages: rows.length ? 1 : 0 },
+          },
+        };
+      },
+    }),
+  ];
+}

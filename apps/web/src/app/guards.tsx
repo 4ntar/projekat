@@ -1,12 +1,14 @@
-import { Navigate, Outlet, useLocation } from "react-router";
+import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
+import { safeNext } from "@/features/auth/auth-api";
 import { homePathFor } from "@/features/cities/city-preference";
 import { useSession } from "@/features/session/session";
 
-/** Sign-in pages are for guests; signed-in people go home (or to `?next=`). */
+/** Sign-in pages are for guests; signed-in people go to `?next=` (same-site only) or home. */
 export function GuestOnly() {
   const { user, isPending } = useSession();
+  const [params] = useSearchParams();
   if (isPending) return null;
-  if (user) return <Navigate to={homePathFor(user)} replace />;
+  if (user) return <Navigate to={safeNext(params.get("next")) ?? homePathFor(user)} replace />;
   return <Outlet />;
 }
 

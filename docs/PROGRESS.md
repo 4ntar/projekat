@@ -43,3 +43,28 @@ Running log of what is built and verified, phase by phase (`IMPLEMENTATION_PLAN.
   - **Class-merge bug found and fixed:** `cn` treated custom `text-body` as a colour and dropped `text-green-900`. Regression test added.
 - Tests: web 22 ✓ (StatusPill × 9 statuses, SupportCapsule toggle/disable/live region, KpiTile wording, format, cn).
 - **Deviation:** `concurrently` hung the API in this environment. `npm run dev` now uses a dependency-free runner (`scripts/dev.mjs`).
+
+## Phase 2: Schema, seed, authentication and accounts (done 2026-11-30)
+
+- Sessions (SHA-256 token, raw per-session CSRF token, see SECURITY.md §4), Origin/CSRF guards, Postgres rate limits with login escalation, register (mail on/off, no enumeration), verify, login/logout, forgot/reset, password policy.
+- Accounts: profile, password change, sessions list/revoke, delete with anonymisation, public profile with stats.
+- Seed v1 (11 cities, 70 units, 17 categories, 29 simulated institutions, demo users and memberships) and `admin:create` CLI with a hidden prompt.
+- Web: login, register (verification flow), forgot, reset, verify, city picker, profile, settings (profile, password, devices, reduce motion, delete account), public profile, terms and privacy.
+- **Deviation:** CSRF token stored raw instead of hashed (reloads in several tabs); documented in SECURITY.md and DATABASE_DESIGN.md.
+
+## Visual direction v2 "Fairy" (owner's request, 2026-11-30)
+
+- Owner asked for an Apple/Duolingo-style restyle, the "Fairy" palette, bolder iPhone-like type, rotating blur/3D backgrounds, a pill bottom nav, an onboarding with steps and a "Prijavi se" button, and analytics. Implemented as tokens + restyled primitives + CSS-only 3D (no WebGL). ADR 019, DESIGN_SYSTEM.md v2.
+
+## Phases 3–7: reports, map, engagement, lifecycle, workspace, analytics, notifications (in progress)
+
+Done and covered by integration tests (166 passing on 2026-11-30):
+
+- Phase 3: uploads (sharp pipeline, EXIF/GPS stripped, WebP 400/800/1600, PENDING expiry and purge job), report create (idempotent), detail, edit/delete rules, feed with filters, sorts and keyset cursors, trigram search, similar reports, map points, own reports, geocoding adapters (Nominatim behind a 1 req/s queue and cache; never called from tests). Seed v2: 360 demo reports with replayed lifecycles, votes, comments, follows, feedback and notifications.
+- Web: report wizard (6 steps, IndexedDB drafts, client compression, upload progress, "move the map" picker, similar reports, review, success), report detail (gallery, mini map, timeline), feed with URL filters, city home sections, my reports.
+- Phase 4: map page with clustering, status filters and selection preview.
+- Phase 5: votes (row lock), follow, save, threaded comments, official responses (staff of the city only), notifications for replies and official responses.
+- Phase 6: status changes (expectedStatus, allowed transitions, reasons, duplicate targets, evidence images), triage, assignment, resolution feedback and reopen review; workspace overview, priority queue, reopen requests; institution directory and profiles with real stats (medians hidden below n = 5).
+- Phase 7: public analytics (summary, time series, categories, areas, status mix) per ARCHITECTURE §10.3 in city time; notifications page with unread counter.
+
+Not done yet: moderation and admin (Phase 8), news and announcements (Phase 9), PWA/performance hardening (Phase 10), the full visual audit with Playwright captures (Phase 11), E2E suites, deployment configs (Phase 13). Map tiles in automated tests and the 2,000-marker performance spike are still to do.

@@ -1,7 +1,7 @@
 // Phase 5 contracts: votes, follow/save, comments (docs/API_DESIGN.md §5.7–5.8, §6.4).
 import { z } from "zod";
 import { LIMITS } from "../constants";
-import { CONTENT_STATES } from "../enums";
+import { CONTENT_STATES, FEEDBACK_TYPES } from "../enums";
 import { authorRefSchema, institutionRefSchema, isoDateTime } from "./common";
 
 export const voteBodySchema = z.strictObject({ value: z.union([z.literal(1), z.literal(-1)]) });
@@ -59,3 +59,10 @@ export type CreateCommentBody = z.infer<typeof createCommentBodySchema>;
 
 export const updateCommentBodySchema = z.strictObject({ body: z.string().trim().min(LIMITS.comment.min).max(LIMITS.comment.max) });
 export type UpdateCommentBody = z.infer<typeof updateCommentBodySchema>;
+
+/** Citizen feedback on a resolution (RESOLVED only, once per cycle, within the window). */
+export const resolutionFeedbackBodySchema = z.strictObject({
+  type: z.enum(FEEDBACK_TYPES),
+  comment: z.string().trim().max(1000).optional(),
+});
+export type ResolutionFeedbackBody = z.infer<typeof resolutionFeedbackBodySchema>;
