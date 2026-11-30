@@ -18,3 +18,20 @@ export function SimulationBadge({ className }: { className?: string }) {
     </span>
   );
 }
+
+/** Marks fictional demo content (news, announcements) that is not tied to a simulated institution. */
+export function DemoBadge({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center gap-1 rounded-full bg-cream-200 px-2 text-caption font-semibold text-amber-700",
+        className,
+      )}
+      title="Izmišljen sadržaj za potrebe demonstracije."
+    >
+      <FlaskConical className="size-3.5" aria-hidden="true" />
+      {t("demo.demoBadge")}
+    </span>
+  );
+}

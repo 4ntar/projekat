@@ -12,6 +12,7 @@ import { lifecycleRoutes } from "./modules/lifecycle/lifecycle.routes.ts";
 import { mediaRoutes } from "./modules/media/media.routes.ts";
 import { metaRoutes } from "./modules/meta/meta.routes.ts";
 import { moderationRoutes } from "./modules/moderation/moderation.routes.ts";
+import { newsRoutes } from "./modules/news/news.routes.ts";
 import { notificationsRoutes } from "./modules/notifications/notifications.routes.ts";
 import { reportsRoutes } from "./modules/reports/reports.routes.ts";
 import { usersRoutes } from "./modules/users/users.routes.ts";
@@ -35,6 +36,7 @@ export function buildRoutes(input: AppDeps): AnyRoute[] {
     ...analyticsRoutes(deps),
     ...notificationsRoutes(deps),
     ...moderationRoutes(deps),
+    ...newsRoutes(deps),
     ...adminRoutes(deps),
   ];
 }

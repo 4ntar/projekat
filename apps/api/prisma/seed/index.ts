@@ -21,6 +21,7 @@ import { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { SEED_CITIES } from "./data/cities.ts";
 import { SEED_INSTITUTIONS } from "./data/institutions.ts";
 import { DEMO_PASSWORD, SEED_ADMINS, SEED_CITIZENS, SEED_STAFF } from "./data/people.ts";
+import { seedNews } from "./news.ts";
 import { seedReports } from "./reports.ts";
 
 const FRESH_ALLOWED_SUFFIXES = ["_dev", "_test", "_e2e"] as const;
@@ -250,6 +251,8 @@ async function main(): Promise<void> {
       );
       console.log(`Statuses: ${Object.entries(reports.statuses).map(([s, n]) => `${s} ${n}`).join(", ")}.`);
     }
+    const news = await seedNews(db, now);
+    console.log(`Seeded news: ${news.articles} demo articles (upserted), ${news.announcements} new announcements.`);
   } finally {
     await db.$disconnect();
     await pool.end();

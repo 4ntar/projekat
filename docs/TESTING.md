@@ -111,6 +111,14 @@ Parallelism uses `Promise.all` over independent Supertest agents with separate s
 | T-NEWS-05 | All sources down | `/cities/:slug/news` returns 200 with cached items and `stale: true`. Home page renders. |
 | T-NEWS-06 | Duplicate items across fetches and sources | Deduplicated by URL hash |
 | T-NEWS-07 | `304 Not Modified` with ETag | No writes, `last_success_at` updated |
+| T-NEWS-08 | Feed for a city | Announcements and articles merged newest first; `type=official\|news` filters; unknown city 404 |
+| T-NEWS-09 | Display rules | Excerpt only with display mode + recorded permission (also a DB CHECK); demo `url` is null; reuse-prohibited without grant, inactive, hidden, future and other-city items never appear |
+| T-NEWS-10 | Paging through equal timestamps | Keyset cursor `(publishedAt, id)` returns every item exactly once in order; a forged cursor gives 400 |
+| T-ANN-01 | Announcement visibility | Drafts, hidden items, inactive institutions and items ended over 14 days ago are not public (feed and institution profile) |
+| T-ANN-02 | Who may write | Anonymous 401; citizen, staff of another institution and a Super Admin without membership 403; another institution's item via my path 404; unknown keys 400 |
+| T-ANN-03 | Draft → publish → take down | Draft only in the workspace list of its institution; publish sets `publishedAt` and writes one audit row; take-down hides it; inverted window 400 |
+
+T-NEWS-01..07 and T-SSRF-* belong to external feed ingestion, which is deferred by owner decision Q4 (no external feeds). T-NEWS-08..10 and T-ANN-01..03 are in `apps/api/test/news.int.test.ts`.
 | T-SSRF-01..04 | Feed URL resolving to `127.0.0.1`, `169.254.169.254`, `10.0.0.5`, or redirecting to a private IP | Blocked before connect. (The mock server's localhost address is allow-listed **only** under `NODE_ENV=test` via an explicit setting. A separate test proves that localhost is blocked without it.) |
 | T-GEO-01..03 | Geocoder 500, slow, or over the 1 rps budget | `503 GEOCODER_UNAVAILABLE` / `GEOCODER_BUSY`. The cache hit path needs no outbound call. |
 | T-MAIL-01 | SMTP failure on registration | User created. The job retries. Response unchanged (no enumeration leak). |

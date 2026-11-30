@@ -59,6 +59,16 @@ export function formatDateTime(d: Date | string): string {
   const p = parts(d);
   return `${p.day}. ${BS_MONTHS[p.month - 1]} ${p.year}. u ${p.time}`;
 }
+/** "09:00" in the city time zone. */
+export const formatTime = (d: Date | string): string => parts(d).time;
+
+/** A validity window in the city time zone: "1. decembar 2026. 09:00–14:00" within one local day, else start – end. */
+export function formatDateTimeRange(from: Date | string, until: Date | string): string {
+  const a = parts(from);
+  const b = parts(until);
+  if (a.year === b.year && a.month === b.month && a.day === b.day) return `${formatDate(from)} ${a.time}–${b.time}`;
+  return `${formatDateTime(from)} – ${formatDateTime(until)}`;
+}
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * 24 * 3600],
@@ -75,9 +85,21 @@ export function formatRelative(d: Date | string, now: Date = new Date()): string
   const abs = Math.abs(seconds);
   if (abs < 45) return "upravo sada";
   for (const [unit, size] of UNITS) {
-    if (abs >= size || unit === "minute") return relativeFmt.format(Math.round(seconds / size), unit);
+    if (abs >= size || unit === "minute") {
+      const n = Math.round(seconds / size);
+      // The Croatian fallback says "tjedan"; Bosnian says "sedmica" (CLDR bs patterns).
+      return !BS_OK && unit === "week" ? bosnianWeeks(n) : relativeFmt.format(n, unit);
+    }
   }
   return relativeFmt.format(seconds, "second");
+}
+
+function bosnianWeeks(n: number): string {
+  if (n === -1) return "prošle sedmice";
+  if (n === 1) return "sljedeće sedmice";
+  const abs = Math.abs(n);
+  const word = { one: "sedmicu", few: "sedmice", other: "sedmica" }[pluralCategory(abs)];
+  return n < 0 ? `prije ${abs} ${word}` : `za ${abs} ${word}`;
 }
 
 /** Bosnian plural category for counts: one / few / other (1 prijava, 2 prijave, 5 prijava). */

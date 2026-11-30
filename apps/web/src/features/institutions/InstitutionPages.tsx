@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/patterns/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCityDetail } from "@/features/cities/cities";
 import { api, isApiError } from "@/lib/api/client";
+import { InstitutionAnnouncements } from "@/features/news/news-ui";
 import { formatDurationHours, formatNumber, formatPercent } from "@/lib/format";
 
 function Monogram({ name, className }: { name: string; className?: string }) {
@@ -219,6 +220,8 @@ export function ProfileComponent() {
           )}
         </section>
       </div>
+
+      <InstitutionAnnouncements slug={slug} />
     </div>
   );
 }

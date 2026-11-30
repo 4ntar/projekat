@@ -2,7 +2,7 @@
 
 Civic-tech platform for Bosnia and Herzegovina. Citizens report urban problems (photo + map location), support existing reports, and follow a transparent lifecycle. Responsible institutions triage and resolve reports in a dedicated workspace. Spec: `PROJECT_SPEC.md` (Bosnian, plus Addendum A: institution profiles). Architecture and plans: `docs/`.
 
-**Current status (2026-11-30):** the owner approved the whole plan ("uradi sav projekat"). Phases 0–2 are implemented and committed (auth, sessions, accounts, seed v1, visual direction v2 "Fairy"). Phase 3+ is in progress: reports, uploads, feed, map, engagement, analytics, notifications and institution profiles. Progress log: `docs/PROGRESS.md`. Local commits after each phase are allowed; pushing needs the owner's explicit OK.
+**Current status (2026-11-30):** the owner approved the whole plan ("uradi sav projekat"). Phases 0–9 are implemented and committed locally (auth and accounts, visual direction v2 "Fairy", reports, uploads, feed, map, engagement, lifecycle, workspace, analytics, notifications, institution profiles, moderation and Super Admin, demo news and official announcements). Next: Phase 10 (PWA, performance, accessibility), Phase 11 (full visual audit), E2E, Phase 13 (deployment). External news feeds stay off (owner decision Q4). Progress log: `docs/PROGRESS.md`. Local commits after each phase are allowed; pushing needs the owner's explicit OK.
 
 ## Docs map (read the relevant one before changing an area)
 

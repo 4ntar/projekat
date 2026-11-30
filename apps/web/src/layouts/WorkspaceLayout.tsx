@@ -1,4 +1,4 @@
-import { ArrowUpRight, LayoutDashboard, ListChecks, RefreshCcw } from "lucide-react";
+import { ArrowUpRight, LayoutDashboard, ListChecks, Megaphone, RefreshCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useSearchParams } from "react-router";
 import { Logo } from "@/components/brand/Logo";
@@ -20,6 +20,7 @@ export function WorkspaceLayout() {
     { to: `/radni-prostor${q}`, end: true, icon: LayoutDashboard, label: t("workspace.nav.overview") },
     { to: `/radni-prostor/prijave${q}`, icon: ListChecks, label: t("workspace.nav.queue") },
     { to: `/radni-prostor/ponovno-otvaranje${q}`, icon: RefreshCcw, label: t("workspace.nav.reopen") },
+    { to: `/radni-prostor/obavjestenja${q}`, icon: Megaphone, label: t("workspace.nav.announcements") },
   ];
   return (
     <div className="relative isolate min-h-dvh">

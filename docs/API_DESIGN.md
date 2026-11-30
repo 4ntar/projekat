@@ -189,7 +189,7 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 | GET | `/cities/:citySlug/pulse` | — | `{ active, inProgress, resolved, resolvedThisMonth, activeInitiatives? }` (cached, invalidated on lifecycle) | P0 |
 | GET | `/cities/:citySlug/reports` | — | Alias of `GET /reports?city=…` (spec §27) | P0 |
 | GET | `/cities/:citySlug/analytics` | — | Alias of the analytics summary (spec §27) | P1 |
-| GET | `/cities/:citySlug/news` | — | Merged news feed (§5.12) | P1 |
+| GET | `/cities/:citySlug/news` | — | Not provided: the merged feed is `GET /news?city=` (§5.12) | — |
 | GET | `/cities/:citySlug/institutions` | — | Institutions in the city | P0 |
 | GET | `/administrative-units?city=sarajevo&type=&parentId=` | — | Unit tree (replaces the spec's `/municipalities`, ARCHITECTURE G-05) | P0 |
 | GET | `/administrative-units/:unitId` | — | Unit detail plus children | P0 |
@@ -214,8 +214,8 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 | GET | `/institutions/:slug/members` | Inst. admin, SA | Members list | P0 (SA) / P1 |
 | POST | `/institutions/:slug/members` | SA (P0), Inst. admin (P1) | `{ userEmail, role, departmentId?, title? }`. The user must exist. Audited. Target sessions revoked. | P0 |
 | PATCH / DELETE | `/institutions/:slug/members/:membershipId` | SA, Inst. admin (P1) | Change role/department or revoke | P0 |
-| GET | `/institutions/:slug/announcements` | — | Published announcements | P1 |
-| POST / PATCH | `/institutions/:slug/announcements[/:id]` | Staff of the institution | Create, edit, publish or unpublish an announcement | P1 |
+| GET | `/institutions/:slug/announcements` | — | Published announcements (same visibility rules as the feed, max 20) | P1 |
+| POST / PATCH | `/institutions/:slug/announcements[/:id]` | Staff of the institution (membership; a Super Admin without one gets 403) | Create (`publish` defaults to false = draft), edit, publish (`published: true`, audited `announcement.published`) or take down (`published: false`). Validity window checked on both sides. | P1 |
 
 ### 5.7 Reports (`/api/v1/reports`)
 
@@ -288,8 +288,11 @@ Public endpoints are city-scoped under `/api/v1/analytics/cities/:citySlug`. Ran
 
 | Method | Path | Auth | Description | Pri |
 |---|---|---|---|---|
-| GET | `/news?city=&type=external\|official\|all&cursor=` | — | Merged feed: `{ kind: "external"\|"official"\|"demo", title, excerpt?, source: { name, homepageUrl }, url?, publishedAt, city, institution? }` | P1 |
-| GET | `/news/sources` | — | Active sources with attribution and `lastSuccessAt` (for `/izvori-podataka`) | P1 |
+| GET | `/news?city=&type=all\|official\|news&cursor=&limit=` | — | Merged feed, newest first. Items: `{ kind: "official", publishedAt, announcement: Announcement }` or `{ kind: "news", publishedAt, article: { id, title, excerpt \| null, url \| null, isDemo, source: { name, homepageUrl } } }`. Rules enforced here: `excerpt` only when the source's display mode is `HEADLINE_EXCERPT` **and** permission is `GRANTED`/`NOT_REQUIRED`; `url` is null for demo items (they link nowhere); reuse-prohibited sources stay out until permission is `GRANTED`; announcements must be published, visible, from an active institution, and ended at most 14 days ago. Keyset cursor over `(publishedAt, id)` (opaque base64url). `Cache-Control: public, max-age=60, stale-while-revalidate=60`. | P1 |
+| GET | `/news/sources` | — | All sources (active first) with type, display mode, permission status, `isDemo` and `lastSuccessAt` (for `/izvori-podataka`) | P1 |
+| GET | `/workspace/announcements` | Staff | Announcements of the actor's institutions, drafts included (newest edit first, max 100) | P1 |
+
+Owner decision Q4 (2026-11-29): external feeds (RSS/Atom, World News API) stay off. Only the labelled demo source and official announcements are served; ingestion and `/admin/news-sources` are deferred.
 
 ### 5.13 Moderation (`/api/v1/moderation`)
 

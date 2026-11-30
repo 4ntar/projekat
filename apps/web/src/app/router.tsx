@@ -34,6 +34,7 @@ export const routes: RouteObject[] = [
           { path: "korisnici/:userId", lazy: () => import("@/features/account/PublicProfilePage") },
           { path: "uslovi-koristenja", lazy: async () => ({ Component: (await import("@/features/legal/LegalPages")).TermsComponent }) },
           { path: "privatnost", lazy: async () => ({ Component: (await import("@/features/legal/LegalPages")).PrivacyComponent }) },
+          { path: "izvori-podataka", lazy: async () => ({ Component: (await import("@/features/news/NewsPage")).DataSourcesComponent }) },
           {
             element: <RequireAuth />,
             children: [
@@ -52,6 +53,7 @@ export const routes: RouteObject[] = [
           { path: ":citySlug/institucije", lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).DirectoryComponent }) },
           { path: "institucije/:slug", lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).ProfileComponent }) },
           { path: ":citySlug/rijeseno", lazy: async () => ({ Component: (await import("@/features/reports/FeedPage")).ResolvedComponent }) },
+          { path: ":citySlug/vijesti", lazy: () => import("@/features/news/NewsPage") },
           ...devRoutes,
           { path: "*", element: <NotFoundPage /> },
         ],
@@ -66,6 +68,7 @@ export const routes: RouteObject[] = [
               { index: true, lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).OverviewComponent }) },
               { path: "prijave", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).QueueComponent }) },
               { path: "ponovno-otvaranje", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).ReopenComponent }) },
+              { path: "obavjestenja", lazy: () => import("@/features/workspace/AnnouncementsPage") },
             ],
           },
         ],

@@ -12,6 +12,7 @@ import { storeCity } from "@/features/cities/city-preference";
 import { useCategories, useCityDetail } from "@/features/cities/cities";
 import { useSession } from "@/features/session/session";
 import { NotFoundPage } from "@/features/system/SystemPages";
+import { HomeAnnouncementsStrip } from "@/features/news/news-ui";
 import { HomeReportSections } from "./HomeReportSections";
 import { isApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
@@ -99,6 +100,8 @@ export function Component() {
           <Pin3D className="pointer-events-none absolute right-5 bottom-4 h-28 w-[5.5rem] drop-shadow-[0_16px_20px_rgb(14_20_66/0.45)]" />
         </Link>
       </div>
+
+      {c && <HomeAnnouncementsStrip citySlug={c.slug} />}
 
       {c && <HomeReportSections citySlug={c.slug} />}
 
