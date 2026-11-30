@@ -37,6 +37,24 @@ export const SEED_STAFF: SeedStaff[] = [
   { email: `dragana.stojic@${DEMO_DOMAIN}`, name: "Dragana Stojić", city: "prijedor", institution: "gradska-uprava-prijedor", department: "Odjel za komunalne poslove", role: "OFFICER", title: "Referentica" },
   { email: `ognjen.lazic@${DEMO_DOMAIN}`, name: "Ognjen Lazić", city: "doboj", institution: "gradska-uprava-doboj", department: "Odjel za komunalne poslove", role: "OFFICER", title: "Referent" },
   { email: `bojana.kovacevic@${DEMO_DOMAIN}`, name: "Bojana Kovačević", city: "trebinje", institution: "gradska-uprava-trebinje", department: "Odjel za komunalne poslove", role: "OFFICER", title: "Referentica" },
+  // Every institution that receives demo reports has at least one officer, so each staff entry in
+  // the seeded report histories comes from the assigned institution itself (seed v2).
+  { email: `kemal.smajlovic@${DEMO_DOMAIN}`, name: "Kemal Smajlović", city: "sarajevo", institution: "sluzba-za-vodu-i-kanalizaciju-sarajevo", department: "Održavanje vodovodne i kanalizacione mreže", role: "OFFICER", title: "Dispečer dežurne službe" },
+  { email: `samra.beslija@${DEMO_DOMAIN}`, name: "Samra Bešlija", city: "sarajevo", institution: "sluzba-za-ceste-i-saobracaj-sarajevo", department: "Održavanje cesta", role: "OFFICER", title: "Inženjerka za održavanje cesta", showNamePublicly: true },
+  { email: `alen.fazlic@${DEMO_DOMAIN}`, name: "Alen Fazlić", city: "sarajevo", institution: "opcinske-sluzbe-centar", department: "Služba za komunalne poslove i infrastrukturu", role: "OFFICER", title: "Referent za komunalnu infrastrukturu" },
+  { email: `belma.dedic@${DEMO_DOMAIN}`, name: "Belma Dedić", city: "sarajevo", institution: "opcinske-sluzbe-stari-grad", department: "Služba za komunalne poslove i infrastrukturu", role: "OFFICER", title: "Referentica za komunalnu infrastrukturu" },
+  { email: `zijad.music@${DEMO_DOMAIN}`, name: "Zijad Mušić", city: "sarajevo", institution: "opcinske-sluzbe-novo-sarajevo", department: "Služba za komunalne poslove i infrastrukturu", role: "OFFICER", title: "Referent za komunalnu infrastrukturu" },
+  { email: `medina.hrnjic@${DEMO_DOMAIN}`, name: "Medina Hrnjić", city: "sarajevo", institution: "opcinske-sluzbe-novi-grad", department: "Služba za komunalne poslove i infrastrukturu", role: "OFFICER", title: "Referentica za komunalnu infrastrukturu" },
+  { email: `elvir.mustafic@${DEMO_DOMAIN}`, name: "Elvir Mustafić", city: "tuzla", institution: "komunalna-sluzba-tuzla", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Dispečer", showNamePublicly: true },
+  { email: `nenad.todorovic@${DEMO_DOMAIN}`, name: "Nenad Todorović", city: "banja-luka", institution: "komunalna-sluzba-banja-luka", department: "Vodovod i kanalizacija", role: "OFFICER", title: "Referent" },
+  { email: `marija.barbaric@${DEMO_DOMAIN}`, name: "Marija Barbarić", city: "mostar", institution: "komunalna-sluzba-mostar", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Referentica" },
+  { email: `adisa.kahrimanovic@${DEMO_DOMAIN}`, name: "Adisa Kahrimanović", city: "zenica", institution: "komunalna-sluzba-zenica", department: "Zelene površine", role: "OFFICER", title: "Referentica" },
+  { email: `samir.bajric@${DEMO_DOMAIN}`, name: "Samir Bajrić", city: "bihac", institution: "komunalna-sluzba-bihac", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Dispečer" },
+  { email: `milena.djokic@${DEMO_DOMAIN}`, name: "Milena Đokić", city: "bijeljina", institution: "komunalna-sluzba-bijeljina", department: "Vodovod i kanalizacija", role: "OFFICER", title: "Referentica" },
+  { email: `zoran.mitric@${DEMO_DOMAIN}`, name: "Zoran Mitrić", city: "brcko", institution: "komunalna-sluzba-brcko", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Referent" },
+  { email: `dejan.radulovic@${DEMO_DOMAIN}`, name: "Dejan Radulović", city: "prijedor", institution: "komunalna-sluzba-prijedor", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Referent" },
+  { email: `snezana.petkovic@${DEMO_DOMAIN}`, name: "Snežana Petković", city: "doboj", institution: "komunalna-sluzba-doboj", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Referentica" },
+  { email: `mladen.bogdanovic@${DEMO_DOMAIN}`, name: "Mladen Bogdanović", city: "trebinje", institution: "komunalna-sluzba-trebinje", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Referent" },
 ];
 
 const CITIZENS_BY_CITY: Record<string, string[]> = {

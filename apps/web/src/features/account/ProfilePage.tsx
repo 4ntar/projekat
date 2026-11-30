@@ -1,4 +1,4 @@
-import { BadgeCheck, ChevronRight, CircleHelp, Globe, KeyRound, Lock, LogOut, MailWarning, Sparkles, UserPen } from "lucide-react";
+import { BadgeCheck, ChevronRight, CircleHelp, FileText, Globe, KeyRound, Lock, LogOut, MailWarning, Sparkles, UserPen } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -74,6 +74,7 @@ export function Component() {
 
       <nav aria-label={t("account.profileTitle")} className="surface-card mt-4 overflow-hidden">
         <ul className="divide-y divide-ink-100">
+          <MenuRow to="/moje-prijave" icon={<FileText className="size-5" aria-hidden="true" />} label={t("account.menu.myReports")} tone="bg-coral-100 text-coral-700" />
           <MenuRow to="/postavke#profil" icon={<UserPen className="size-5" aria-hidden="true" />} label={t("account.menu.settings")} tone="bg-brand-100 text-brand-700" />
           <MenuRow to="/postavke#sigurnost" icon={<KeyRound className="size-5" aria-hidden="true" />} label={t("account.menu.security")} tone="bg-iris-100 text-iris-700" />
           <MenuRow to="/postavke#pristupacnost" icon={<Sparkles className="size-5" aria-hidden="true" />} label={t("account.menu.accessibility")} tone="bg-aqua-100 text-aqua-700" />

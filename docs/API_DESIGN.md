@@ -312,12 +312,12 @@ Public endpoints are city-scoped under `/api/v1/analytics/cities/:citySlug`. Ran
 | GET | `/workspace/reopen-requests?city=&page=` | Staff (city) | Pending NOT_RESOLVED feedback | P0 |
 | GET | `/workspace/activity?city=&cursor=` | Staff (city) | City-scoped activity (status changes, assignments, official responses) | P1 |
 
-### 5.15 Geocoding (`/api/v1/geo`)
+### 5.15 Geocoding (`/api/v1/geocode`)
 
 | Method | Path | Auth | Description | Pri |
 |---|---|---|---|---|
-| GET | `/geo/search?q=&city=` | — (rate-limited) | Forward search **on submit only**, restricted to the city bbox → `{ results: [{ label, lat, lng }], attribution }` | P0 |
-| GET | `/geo/reverse?lat=&lng=` | — (rate-limited) | → `{ addressText, adminUnitSuggestion?, attribution }` | P0 |
+| GET | `/geocode/search?q=&city=` | — (rate-limited) | Forward search **on submit only**, restricted to the city bbox → `GeocodeResult[]` (`{ label, lat, lng, attribution }`, max 5). `503 GEOCODER_UNAVAILABLE` without a provider. | P0 |
+| GET | `/geocode/reverse?lat=&lng=&city=` | — (rate-limited) | Point inside the city bbox (else `422`) → `{ addressText, adminUnit, attribution }`. The unit suggestion is local, so it is returned even when the provider is `none` (`addressText: null`). | P0 |
 
 ### 5.16 Admin (`/api/v1/admin`, Super Admin only, all audited)
 

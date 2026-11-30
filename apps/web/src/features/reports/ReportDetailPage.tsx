@@ -1,7 +1,7 @@
 import type { ReportDetail, StatusHistoryEntry } from "@mojgrad/shared";
 import { nextExpectedStatus } from "@mojgrad/shared";
 import type { TFunction } from "i18next";
-import { Building2, CalendarClock, ChevronLeft, ChevronRight, Copy, FlaskConical, MapPin, Share2, Trash2, Users } from "lucide-react";
+import { Bell, BellRing, Bookmark, BookmarkCheck, Building2, CalendarClock, ChevronLeft, ChevronRight, Copy, FlaskConical, MapPin, Share2, Trash2, Users } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
@@ -22,6 +22,9 @@ import { usePlatformMeta } from "@/features/meta/meta";
 import { isApiError } from "@/lib/api/client";
 import { formatDate, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useSession } from "@/features/session/session";
+import { Comments } from "./Comments";
+import { useToggleFollow, useToggleSave, useVote } from "./engagement-api";
 import { useDeleteReport, useReport } from "./reports-api";
 
 const MiniMap = lazy(() => import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap })));
@@ -125,6 +128,11 @@ export function Component() {
   const report = useReport(Number.isInteger(n) && n > 0 ? n : undefined);
   const del = useDeleteReport(report.data?.id ?? "");
   const { demoMode } = usePlatformMeta();
+  const { user } = useSession();
+  const ref = { id: report.data?.id ?? "", number: n };
+  const vote = useVote(ref);
+  const follow = useToggleFollow(ref);
+  const save = useToggleSave(ref);
 
   if (!Number.isInteger(n) || n <= 0 || (report.isError && isApiError(report.error) && report.error.status === 404)) {
     return <EmptyState className="mt-16" icon={MapPin} title={t("report.notFound")} description={t("report.notFoundText")} />;
@@ -154,6 +162,16 @@ export function Component() {
     }
   };
   const next = nextExpectedStatus(r.status);
+  const isAuthor = r.author.kind === "user" && r.author.id === user?.id;
+  const voteDisabledReason = r.permissions.canVote
+    ? undefined
+    : !user
+      ? t("engagement.signInToVote")
+      : !user.emailVerified
+        ? t("engagement.verifyToVote")
+        : isAuthor
+          ? t("engagement.ownReport")
+          : t("engagement.closedVote");
   const address = [r.location.addressText, r.location.adminUnit?.name].filter(Boolean).join(" · ");
 
   return (
@@ -201,24 +219,49 @@ export function Component() {
               </Link>
             )}
           </section>
-          <section aria-labelledby="timeline-title" className="surface-card p-6">
+          <section aria-labelledby="timeline-title" className="surface-card p-6" id="tok">
             <h2 id="timeline-title" className="text-h3 text-ink-900">
               {t("report.timeline")}
             </h2>
             <Timeline className="mt-5" entries={toTimeline(r.history, t)} next={next} />
           </section>
+          <Comments report={{ id: r.id, number: r.number, commentCount: r.commentCount }} canComment={r.permissions.canComment} />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)]">
           <section className="surface-card p-5">
             <p className="text-overline text-ink-600 uppercase">{t("report.support")}</p>
             <div className="mt-3 flex items-center justify-between gap-3">
-              <SupportCapsule up={r.support.up} down={r.support.down} myVote={r.myVote} />
+              <SupportCapsule
+                up={r.support.up}
+                down={r.support.down}
+                myVote={r.myVote}
+                onVote={(v) => vote.mutate(v, { onError: () => toast.error(t("engagement.voteFailed")) })}
+                {...(voteDisabledReason ? { disabledReason: voteDisabledReason } : {})}
+              />
               <span className="inline-flex items-center gap-1.5 text-body-sm font-semibold text-ink-600">
                 <Users className="size-4" aria-hidden="true" /> {r.followerCount}
               </span>
             </div>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
+              {user && r.isFollowing !== null && (
+                <Button
+                  variant={r.isFollowing ? "subtle" : "secondary"}
+                  size="sm"
+                  aria-pressed={r.isFollowing}
+                  title={t("engagement.followHint")}
+                  onClick={() => follow.mutate(!r.isFollowing)}
+                >
+                  {r.isFollowing ? <BellRing aria-hidden="true" /> : <Bell aria-hidden="true" />}
+                  {r.isFollowing ? t("engagement.following") : t("engagement.follow")}
+                </Button>
+              )}
+              {user && r.isSaved !== null && (
+                <Button variant={r.isSaved ? "subtle" : "secondary"} size="sm" aria-pressed={r.isSaved} onClick={() => save.mutate(!r.isSaved)}>
+                  {r.isSaved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}
+                  {r.isSaved ? t("engagement.saved") : t("engagement.save")}
+                </Button>
+              )}
               <Button variant="secondary" size="sm" onClick={() => void share()}>
                 {"share" in navigator ? <Share2 aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 {t("report.share")}

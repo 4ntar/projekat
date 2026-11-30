@@ -18,3 +18,13 @@ export function RequireAuth() {
   if (!user) return <Navigate to={`/prijavi-se?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   return <Outlet />;
 }
+
+/** Workspace pages: staff only (memberships granted by a Super Admin). Others see a clear 403 page. */
+export function RequireStaff() {
+  const { user, isStaff, isPending } = useSession();
+  const location = useLocation();
+  if (isPending) return null;
+  if (!user) return <Navigate to={`/prijavi-se?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  if (!isStaff) return <Navigate to="/zabranjen-pristup" replace />;
+  return <Outlet />;
+}

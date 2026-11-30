@@ -1,10 +1,14 @@
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config/env.ts";
 import { createDatabase } from "./core/db/database.ts";
+import { createJobRunner, type JobRunner } from "./core/jobs/jobs.ts";
 import { createLogger } from "./core/logging/logger.ts";
 import { createMailer } from "./core/mail/mailer.ts";
 import { createRateLimits } from "./core/security/rate-limit.ts";
+import { createStorage } from "./core/storage/storage.ts";
 import { systemClock } from "./core/time/clock.ts";
+import { createGeocoder } from "./modules/geocoding/geocoder.ts";
+import { mediaJobs } from "./modules/media/media.jobs.ts";
 
 const config = loadConfig();
 const logger = createLogger(config);
@@ -12,11 +16,22 @@ const database = createDatabase(config, logger);
 
 const mailer = createMailer(config, logger);
 const rateLimits = createRateLimits({ store: config.RATE_LIMIT_STORE, pool: database.pool, globalPerMinute: config.RATE_LIMIT_GLOBAL_PER_MINUTE });
+const storage = createStorage(config);
+const clock = systemClock;
+const db = database.prisma;
+// One geocoder per process: its queue enforces the provider's 1 request/second for the whole app.
+const geocoder = createGeocoder(config, { db, clock, logger });
 
-const app = createApp({ config, logger, db: database.prisma, clock: systemClock, mailer, rateLimits });
+const app = createApp({ config, logger, db, clock, mailer, rateLimits, storage, geocoder });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT, env: config.NODE_ENV }, "MojGrad.ba API listening");
 });
+
+let jobs: JobRunner | null = null;
+if (config.JOBS_ENABLED) {
+  jobs = createJobRunner({ connectionString: config.DATABASE_URL, logger, jobs: [...mediaJobs({ db, storage, logger, clock })] });
+  jobs.start().catch((err: unknown) => logger.error({ err }, "background jobs failed to start"));
+}
 
 let shuttingDown = false;
 async function shutdown(signal: string) {
@@ -26,6 +41,7 @@ async function shutdown(signal: string) {
   const force = setTimeout(() => process.exit(1), 10_000);
   force.unref();
   server.close(async () => {
+    await jobs?.stop().catch((err: unknown) => logger.error({ err }, "stopping background jobs failed"));
     await database.close();
     logger.info("bye");
     process.exit(0);

@@ -1,0 +1,16 @@
+// Fills in the optional infrastructure dependencies from config, so callers (server, tests, the
+// OpenAPI script) only pass what they want to replace, e.g. a fake geocoder in tests.
+import type { AppDeps } from "./app.ts";
+import { createStorage, type MediaStorage } from "./core/storage/storage.ts";
+import { createGeocoder, type Geocoder } from "./modules/geocoding/geocoder.ts";
+
+export type ResolvedAppDeps = AppDeps & { storage: MediaStorage; geocoder: Geocoder };
+
+export function resolveAppDeps(deps: AppDeps): ResolvedAppDeps {
+  if (deps.storage && deps.geocoder) return deps as ResolvedAppDeps;
+  return {
+    ...deps,
+    storage: deps.storage ?? createStorage(deps.config),
+    geocoder: deps.geocoder ?? createGeocoder(deps.config, { db: deps.db, clock: deps.clock, logger: deps.logger }),
+  };
+}

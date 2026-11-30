@@ -1,12 +1,15 @@
 // Seed v1: cities, administrative units, categories, simulated institutions (with departments,
-// categories and jurisdictions), demo users and staff memberships. Later phases add reports and
-// engagement on top of this.
+// categories and jurisdictions), demo users and staff memberships.
+// Seed v2 (reports.ts): about 360 demo reports with replayed lifecycles, votes, comments, follows,
+// saves, resolution feedback and notifications.
 //
-// Idempotent: every row is upserted by its natural key, so running it again restores the demo
-// state without duplicating anything.
+// v1 is idempotent: every row is upserted by its natural key, so running it again restores the
+// demo state without duplicating anything. v2 runs only while the database has no demo reports
+// (report history is append-only, so reports cannot be replaced); use --fresh to rebuild them.
 //
 //   npm run db:seed                          upsert the demo data (MIGRATOR_DATABASE_URL)
 //   npm run db:seed -- --fresh               empty all tables first (*_dev, *_test, *_e2e only)
+//   npm run db:seed -- --now=2026-11-30T12:00:00Z   fixed reference time for report dates (E2E, screenshots)
 //   npm run db:seed -- --allow-production-seed   required when NODE_ENV=production (demo hosting)
 import { fileURLToPath } from "node:url";
 import { CATEGORY_CATALOG, TERMS_VERSION } from "@mojgrad/shared";
@@ -18,6 +21,7 @@ import { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { SEED_CITIES } from "./data/cities.ts";
 import { SEED_INSTITUTIONS } from "./data/institutions.ts";
 import { DEMO_PASSWORD, SEED_ADMINS, SEED_CITIZENS, SEED_STAFF } from "./data/people.ts";
+import { seedReports } from "./reports.ts";
 
 const FRESH_ALLOWED_SUFFIXES = ["_dev", "_test", "_e2e"] as const;
 
@@ -208,6 +212,10 @@ async function main(): Promise<void> {
   const url = process.env.MIGRATOR_DATABASE_URL;
   if (!url) throw new Error("MIGRATOR_DATABASE_URL is not set.");
   const database = new URL(url).pathname.slice(1);
+  // Report dates are relative to this reference time; pass --now for byte-identical runs.
+  const nowArg = process.argv.slice(2).find((a) => a.startsWith("--now="));
+  const now = nowArg ? new Date(nowArg.slice("--now=".length)) : new Date();
+  if (Number.isNaN(now.getTime())) throw new Error(`Invalid ${nowArg}: use an ISO date such as --now=2026-11-30T12:00:00Z.`);
 
   if (args.has("--fresh")) {
     await truncateAllTables(url, FRESH_ALLOWED_SUFFIXES);
@@ -228,6 +236,20 @@ async function main(): Promise<void> {
         `${categories.size} categories, ${institutions.size} institutions, ${users.admins} admins/moderators, ` +
         `${users.staff} staff, ${users.citizens} citizens.`,
     );
+
+    const reportsStarted = performance.now();
+    const reports = await seedReports(db, { cities, categories, institutions }, now);
+    if (reports.skipped) {
+      console.log(`${database} already has ${reports.existing} demo reports; run with --fresh to rebuild. Skipped report seeding.`);
+    } else {
+      const c = reports.counts;
+      console.log(
+        `Seeded reports in ${Math.round(performance.now() - reportsStarted)} ms: ${c.reports} reports, ${c.history} history entries, ` +
+          `${c.assignments} assignments, ${c.votes} votes, ${c.comments} comments, ${c.followers} follows, ${c.saved} saves, ` +
+          `${c.feedback} feedback, ${c.notifications} notifications.`,
+      );
+      console.log(`Statuses: ${Object.entries(reports.statuses).map(([s, n]) => `${s} ${n}`).join(", ")}.`);
+    }
   } finally {
     await db.$disconnect();
     await pool.end();

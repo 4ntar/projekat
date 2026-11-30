@@ -150,10 +150,22 @@ export const reportDetailSchema = reportCardSchema
     contentState: z.enum(CONTENT_STATES),
     hiddenReason: z.string().nullable(),
     editedAt: isoDateTime.nullable(),
+    /** The author sees their own name on an anonymous report; this flag drives the "Objavljeno anonimno" hint and the edit form. */
+    isAnonymousPublic: z.boolean(),
     permissions: reportPermissionsSchema,
   })
   .meta({ id: "ReportDetail" });
 export type ReportDetail = z.infer<typeof reportDetailSchema>;
+
+/** `GET /users/me/reports`: own reports, newest first, including HIDDEN ones with the moderation reason. */
+export const myReportsQuerySchema = z.strictObject({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(LIMITS.feedPageSize.max).default(LIMITS.feedPageSize.default),
+});
+export const myReportCardSchema = reportCardSchema
+  .extend({ contentState: z.enum(CONTENT_STATES), hiddenReason: z.string().nullable(), isAnonymousPublic: z.boolean() })
+  .meta({ id: "MyReportCard" });
+export type MyReportCard = z.infer<typeof myReportCardSchema>;
 
 /** `GET /reports/similar` (duplicate prevention in the wizard). */
 export const similarReportsQuerySchema = z.strictObject({

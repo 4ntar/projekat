@@ -3,6 +3,7 @@ import {
   Bell,
   Building2,
   CircleCheckBig,
+  FileText,
   HandHeart,
   Home,
   ListChecks,
@@ -35,6 +36,7 @@ export const PRIMARY_NAV: NavItem[] = [
 ];
 
 export const ACCOUNT_NAV: NavItem[] = [
+  { key: "myReports", icon: FileText, to: () => "/moje-prijave" },
   { key: "activity", icon: Bell, to: () => "/aktivnosti" },
   { key: "profile", icon: User, to: () => "/profil" },
   { key: "settings", icon: Settings, to: () => "/postavke" },

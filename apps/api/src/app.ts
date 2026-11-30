@@ -16,7 +16,10 @@ import { buildOpenApiDocument } from "./core/openapi/document.ts";
 import type { Mailer } from "./core/mail/mailer.ts";
 import type { RateLimits } from "./core/security/rate-limit.ts";
 import { csrfGuard, originGuard } from "./core/security/request-guards.ts";
+import type { MediaStorage } from "./core/storage/storage.ts";
 import type { Clock } from "./core/time/clock.ts";
+import { resolveAppDeps } from "./app-deps.ts";
+import type { Geocoder } from "./modules/geocoding/geocoder.ts";
 import { healthRouter } from "./modules/health/health.router.ts";
 import { buildRoutes } from "./routes.ts";
 
@@ -27,6 +30,10 @@ export interface AppDeps {
   clock: Clock;
   mailer: Mailer;
   rateLimits: RateLimits;
+  /** Media storage. Defaults to the driver selected by STORAGE_DRIVER. */
+  storage?: MediaStorage;
+  /** Geocoding provider. Defaults to GEOCODER_PROVIDER; tests inject a fake (never the real Nominatim). */
+  geocoder?: Geocoder;
 }
 
 // Validation messages in Bosnian for every zod schema (API Problem field errors).
@@ -34,8 +41,11 @@ z.config({ customError: bosnianErrorMap });
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 
-export function createApp(deps: AppDeps, routes: AnyRoute[] = buildRoutes(deps)) {
+export function createApp(input: AppDeps, routesOverride?: AnyRoute[]) {
+  const deps = resolveAppDeps(input);
+  const routes = routesOverride ?? buildRoutes(deps);
   const { config, logger } = deps;
+  const mediaPath = config.MEDIA_PUBLIC_PATH.replace(/\/+$/, "");
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", config.TRUST_PROXY);
@@ -60,7 +70,7 @@ export function createApp(deps: AppDeps, routes: AnyRoute[] = buildRoutes(deps))
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
       },
       customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info"),
-      autoLogging: { ignore: (req) => (req.url ?? "").startsWith("/api/health") },
+      autoLogging: { ignore: (req) => (req.url ?? "").startsWith("/api/health") || (req.url ?? "").startsWith(`${mediaPath}/`) },
     }),
   );
 
@@ -71,6 +81,11 @@ export function createApp(deps: AppDeps, routes: AnyRoute[] = buildRoutes(deps))
       referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     }),
   );
+
+  // Uploaded media (local driver): immutable variant files, outside /api (docs/API_DESIGN.md §5.9).
+  const media = deps.storage.staticHandler();
+  if (media) app.use(mediaPath, media);
+
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/api", healthRouter(deps.db));

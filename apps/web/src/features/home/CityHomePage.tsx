@@ -148,7 +148,11 @@ export function Component() {
           <p className="mt-1.5 max-w-2xl text-body text-ink-700">{t("home.institutionsText")}</p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {c.institutions.map((inst) => (
-              <li key={inst.slug} className="surface-card flex items-center gap-3.5 rounded-3xl p-4">
+              <li key={inst.slug}>
+                <Link
+                  to={`/institucije/${inst.slug}`}
+                  className="surface-card flex items-center gap-3.5 rounded-3xl p-4 transition-[transform,box-shadow] duration-200 outline-none hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-brand-300"
+                >
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-ink-100 text-ink-700">
                   <Building2 className="size-5" aria-hidden="true" />
                 </span>
@@ -157,6 +161,7 @@ export function Component() {
                   <span className="mt-0.5 block text-caption text-ink-600">{t(`home.institutionTypes.${inst.type}`)}</span>
                 </span>
                 {inst.verification === "SIMULATED" && <SimulationBadge />}
+                </Link>
               </li>
             ))}
           </ul>

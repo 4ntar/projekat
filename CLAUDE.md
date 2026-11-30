@@ -2,7 +2,7 @@
 
 Civic-tech platform for Bosnia and Herzegovina. Citizens report urban problems (photo + map location), support existing reports, and follow a transparent lifecycle. Responsible institutions triage and resolve reports in a dedicated workspace. Spec: `PROJECT_SPEC.md` (Bosnian, plus Addendum A: institution profiles). Architecture and plans: `docs/`.
 
-**Current status:** the design phase is complete (docs proposed 2026-11-29). **No application code yet.** Work proceeds phase by phase per `docs/IMPLEMENTATION_PLAN.md`, with an owner checkpoint after each phase. Do not start a phase without approval.
+**Current status (2026-11-30):** the owner approved the whole plan ("uradi sav projekat"). Phases 0–2 are implemented and committed (auth, sessions, accounts, seed v1, visual direction v2 "Fairy"). Phase 3+ is in progress: reports, uploads, feed, map, engagement, analytics, notifications and institution profiles. Progress log: `docs/PROGRESS.md`. Local commits after each phase are allowed; pushing needs the owner's explicit OK.
 
 ## Docs map (read the relevant one before changing an area)
 
@@ -38,7 +38,7 @@ Civic-tech platform for Bosnia and Herzegovina. Citizens report urban problems (
 - Express 5, zod 4, argon2 (Argon2id), multer 2, sharp 0.35, pino 10, pg-boss 12, `@asteasolutions/zod-to-openapi` 9 + swagger-ui-express.
 - **Do not add:** `vaul` (unmaintained; use our `BottomSheet`), `react-router-dom`, `rss-parser`, `dotenv` (use Node `--env-file`), date libraries (use `Intl`), axios, Redux/Zustand. Any new dependency needs a written justification plus a peer/version check.
 
-## Layout (planned; update when Phase 0 lands)
+## Layout
 
 ```
 apps/api      Express API: src/{config,core,modules/<module>/{routes,controller,service,repository,schemas}}, prisma/
@@ -86,4 +86,5 @@ UI + API + DB wired · validation + backend authorization · loading/empty/error
 ## Environment notes
 
 - Windows dev machine (PowerShell + Git Bash). Docker Desktop is available.
-- The repo currently sits in OneDrive with spaces in the path. Moving it (e.g. `C:\dev\mojgrad`) is recommended before `npm install` (risk R-01). Do not move it without the owner's OK.
+- The repo lives at `C:\dev\mojgrad` (moved out of OneDrive with the owner's OK). Docker: `mojgrad-postgres-1` on host port **5433** (5432 belongs to the owner's other container) and `mojgrad-mailpit-1` (8025). Never touch the containers `postgresdb` or `atlas-redis`.
+- Prisma refuses `migrate reset` when an AI agent runs it without the owner's consent: ask first. Tests use `migrate deploy` plus guarded truncation of `*_test` / `*_e2e` databases.

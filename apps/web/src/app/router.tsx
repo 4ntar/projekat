@@ -1,8 +1,9 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { PublicShell } from "@/layouts/PublicShell";
+import { WorkspaceLayout } from "@/layouts/WorkspaceLayout";
 import { AccessDeniedPage, NotFoundPage, RouteErrorBoundary } from "@/features/system/SystemPages";
-import { GuestOnly, RequireAuth } from "./guards";
+import { GuestOnly, RequireAuth, RequireStaff } from "./guards";
 import { RootLayout } from "./RootLayout";
 
 // Route modules export `Component` and are code-split per page (spec §29 route-based splitting).
@@ -37,15 +38,34 @@ export const routes: RouteObject[] = [
             element: <RequireAuth />,
             children: [
               { path: "profil", lazy: () => import("@/features/account/ProfilePage") },
+              { path: "moje-prijave", lazy: () => import("@/features/account/MyReportsPage") },
+              { path: "aktivnosti", lazy: () => import("@/features/notifications/NotificationsPage") },
               { path: "postavke", lazy: () => import("@/features/account/SettingsPage") },
             ],
           },
           { path: "prijave/:number", lazy: () => import("@/features/reports/ReportDetailPage") },
           { path: ":citySlug", lazy: () => import("@/features/home/CityHomePage") },
           { path: ":citySlug/prijave", lazy: () => import("@/features/reports/FeedPage") },
+          { path: ":citySlug/analitika", lazy: () => import("@/features/analytics/AnalyticsPage") },
+          { path: ":citySlug/institucije", lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).DirectoryComponent }) },
+          { path: "institucije/:slug", lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).ProfileComponent }) },
           { path: ":citySlug/rijeseno", lazy: async () => ({ Component: (await import("@/features/reports/FeedPage")).ResolvedComponent }) },
           ...devRoutes,
           { path: "*", element: <NotFoundPage /> },
+        ],
+      },
+      {
+        element: <RequireStaff />,
+        children: [
+          {
+            path: "radni-prostor",
+            element: <WorkspaceLayout />,
+            children: [
+              { index: true, lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).OverviewComponent }) },
+              { path: "prijave", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).QueueComponent }) },
+              { path: "ponovno-otvaranje", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).ReopenComponent }) },
+            ],
+          },
         ],
       },
       // Focused, full-screen flow (no app chrome), like a lesson in Duolingo.
