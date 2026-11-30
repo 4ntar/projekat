@@ -67,4 +67,12 @@ Done and covered by integration tests (166 passing on 2026-11-30):
 - Phase 6: status changes (expectedStatus, allowed transitions, reasons, duplicate targets, evidence images), triage, assignment, resolution feedback and reopen review; workspace overview, priority queue, reopen requests; institution directory and profiles with real stats (medians hidden below n = 5).
 - Phase 7: public analytics (summary, time series, categories, areas, status mix) per ARCHITECTURE §10.3 in city time; notifications page with unread counter.
 
-Not done yet: moderation and admin (Phase 8), news and announcements (Phase 9), PWA/performance hardening (Phase 10), the full visual audit with Playwright captures (Phase 11), E2E suites, deployment configs (Phase 13). Map tiles in automated tests and the 2,000-marker performance spike are still to do.
+Not done yet: news and announcements (Phase 9), PWA/performance hardening (Phase 10), the full visual audit with Playwright captures (Phase 11), E2E suites, deployment configs (Phase 13). Map tiles in automated tests and the 2,000-marker performance spike are still to do.
+
+## Phase 8: Moderation and Super Admin (done 2026-11-30)
+
+- Flags for reports, comments, photos and users (one open flag per target per user, no flagging own content, "possible duplicate" with a candidate report), moderation queue with privacy complaints first, hide/restore for reports, comments and photos (reason required, author notified, open flags closed, audited), summary by reason.
+- Super Admin: platform stats, user search, role changes (no self-change; sessions of the target revoked), suspend/unsuspend (sessions revoked, sign-in blocked), institution verification with password step-up, membership grant/revoke (sessions revoked), read-only audit viewer and CSV export (UTF-8 BOM, formula-injection safe).
+- Web: flag dialog on reports and comments, `/moderacija`, `/admin` (overview, users, institutions and members, audit log), navigation entries for moderators and admins.
+- Tests: 175 integration and 33 API unit tests passing (incl. T-MOD-01..03, T-AUTHZ-ADMIN-01..05, CSV injection).
+- **Notes:** the last-Super-Admin guard (409 LAST_SUPER_ADMIN) is defence in depth; through the API an acting admin is always another active Super Admin. Not built yet from the Phase 8 list: city/unit/category CRUD screens (seeded data), GeoJSON boundary upload, failed-jobs viewer, institution self-management of profile and departments.

@@ -6,7 +6,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { useCurrentCitySlug } from "@/features/cities/city-preference";
 import { useSession } from "@/features/session/session";
-import { ACCOUNT_NAV, PRIMARY_NAV, type NavItem } from "./nav-items";
+import { ACCOUNT_NAV, ADMIN_NAV, MODERATION_NAV, PRIMARY_NAV, type NavItem } from "./nav-items";
 import { Avatar } from "./TopBars";
 
 function SideLink({ item, citySlug, badge }: { item: NavItem; citySlug: string | null; badge?: number }) {
@@ -43,7 +43,7 @@ function SideLink({ item, citySlug, badge }: { item: NavItem; citySlug: string |
 export function Sidebar({ cityName, unread = 0 }: { cityName: string | null; unread?: number }) {
   const { t } = useTranslation();
   const citySlug = useCurrentCitySlug();
-  const { user, isStaff } = useSession();
+  const { user, isStaff, isModerator, isSuperAdmin } = useSession();
   return (
     <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 p-3 lg:block">
       <div className="glass flex h-full flex-col rounded-[28px] shadow-lg">
@@ -77,6 +77,8 @@ export function Sidebar({ cityName, unread = 0 }: { cityName: string | null; unr
               {ACCOUNT_NAV.map((item) => (
                 <SideLink key={item.key} item={item} citySlug={citySlug} {...(item.key === "activity" ? { badge: unread } : {})} />
               ))}
+              {isModerator && <SideLink item={MODERATION_NAV} citySlug={citySlug} />}
+              {isSuperAdmin && <SideLink item={ADMIN_NAV} citySlug={citySlug} />}
             </div>
           )}
         </nav>

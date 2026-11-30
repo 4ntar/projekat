@@ -1,6 +1,7 @@
 import type { AppDeps } from "./app.ts";
 import { resolveAppDeps } from "./app-deps.ts";
 import type { AnyRoute } from "./core/http/define-route.ts";
+import { adminRoutes } from "./modules/admin/admin.routes.ts";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
 import { citiesRoutes } from "./modules/cities/cities.routes.ts";
@@ -10,6 +11,7 @@ import { institutionsRoutes } from "./modules/institutions/institutions.routes.t
 import { lifecycleRoutes } from "./modules/lifecycle/lifecycle.routes.ts";
 import { mediaRoutes } from "./modules/media/media.routes.ts";
 import { metaRoutes } from "./modules/meta/meta.routes.ts";
+import { moderationRoutes } from "./modules/moderation/moderation.routes.ts";
 import { notificationsRoutes } from "./modules/notifications/notifications.routes.ts";
 import { reportsRoutes } from "./modules/reports/reports.routes.ts";
 import { usersRoutes } from "./modules/users/users.routes.ts";
@@ -32,5 +34,7 @@ export function buildRoutes(input: AppDeps): AnyRoute[] {
     ...institutionsRoutes(deps),
     ...analyticsRoutes(deps),
     ...notificationsRoutes(deps),
+    ...moderationRoutes(deps),
+    ...adminRoutes(deps),
   ];
 }

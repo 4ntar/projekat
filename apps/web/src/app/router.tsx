@@ -3,7 +3,7 @@ import { AuthLayout } from "@/layouts/AuthLayout";
 import { PublicShell } from "@/layouts/PublicShell";
 import { WorkspaceLayout } from "@/layouts/WorkspaceLayout";
 import { AccessDeniedPage, NotFoundPage, RouteErrorBoundary } from "@/features/system/SystemPages";
-import { GuestOnly, RequireAuth, RequireStaff } from "./guards";
+import { GuestOnly, RequireAuth, RequireModerator, RequireStaff, RequireSuperAdmin } from "./guards";
 import { RootLayout } from "./RootLayout";
 
 // Route modules export `Component` and are code-split per page (spec §29 route-based splitting).
@@ -44,6 +44,8 @@ export const routes: RouteObject[] = [
             ],
           },
           { path: "prijave/:number", lazy: () => import("@/features/reports/ReportDetailPage") },
+          { element: <RequireModerator />, children: [{ path: "moderacija", lazy: () => import("@/features/moderation/ModerationPage") }] },
+          { element: <RequireSuperAdmin />, children: [{ path: "admin", lazy: () => import("@/features/admin/AdminPage") }] },
           { path: ":citySlug", lazy: () => import("@/features/home/CityHomePage") },
           { path: ":citySlug/prijave", lazy: () => import("@/features/reports/FeedPage") },
           { path: ":citySlug/analitika", lazy: () => import("@/features/analytics/AnalyticsPage") },

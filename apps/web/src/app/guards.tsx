@@ -30,3 +30,23 @@ export function RequireStaff() {
   if (!isStaff) return <Navigate to="/zabranjen-pristup" replace />;
   return <Outlet />;
 }
+
+/** Moderation pages: moderators and Super Admins. */
+export function RequireModerator() {
+  const { user, isModerator, isPending } = useSession();
+  const location = useLocation();
+  if (isPending) return null;
+  if (!user) return <Navigate to={`/prijavi-se?next=${encodeURIComponent(location.pathname)}`} replace />;
+  if (!isModerator) return <Navigate to="/zabranjen-pristup" replace />;
+  return <Outlet />;
+}
+
+/** Super Admin area. */
+export function RequireSuperAdmin() {
+  const { user, isSuperAdmin, isPending } = useSession();
+  const location = useLocation();
+  if (isPending) return null;
+  if (!user) return <Navigate to={`/prijavi-se?next=${encodeURIComponent(location.pathname)}`} replace />;
+  if (!isSuperAdmin) return <Navigate to="/zabranjen-pristup" replace />;
+  return <Outlet />;
+}

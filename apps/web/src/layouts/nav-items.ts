@@ -10,6 +10,8 @@ import {
   Map,
   Newspaper,
   Settings,
+  Settings2,
+  ShieldCheck,
   User,
   type LucideIcon,
 } from "lucide-react";
@@ -41,5 +43,8 @@ export const ACCOUNT_NAV: NavItem[] = [
   { key: "profile", icon: User, to: () => "/profil" },
   { key: "settings", icon: Settings, to: () => "/postavke" },
 ];
+
+export const MODERATION_NAV: NavItem = { key: "moderation", icon: ShieldCheck, to: () => "/moderacija" };
+export const ADMIN_NAV: NavItem = { key: "admin", icon: Settings2, to: () => "/admin" };
 
 export const INITIATIVES_NAV: NavItem = { key: "initiatives", icon: HandHeart, to: (c) => cityPath(c, "/inicijative") };

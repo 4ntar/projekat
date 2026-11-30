@@ -23,6 +23,7 @@ import { isApiError } from "@/lib/api/client";
 import { formatDate, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/features/session/session";
+import { FlagDialog } from "@/features/moderation/FlagDialog";
 import { Comments } from "./Comments";
 import { useToggleFollow, useToggleSave, useVote } from "./engagement-api";
 import { useDeleteReport, useReport } from "./reports-api";
@@ -266,6 +267,7 @@ export function Component() {
                 {"share" in navigator ? <Share2 aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 {t("report.share")}
               </Button>
+              {r.permissions.canFlag && <FlagDialog targetType="report" targetId={r.id} />}
               {r.permissions.canDelete && (
                 <ConfirmDialog
                   trigger={

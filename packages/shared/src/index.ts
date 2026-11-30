@@ -12,6 +12,7 @@ export * from "./schemas/analytics-contracts";
 export * from "./schemas/notification-contracts";
 export * from "./schemas/institution-contracts";
 export * from "./schemas/workspace-contracts";
+export * from "./schemas/moderation-contracts";
 export * from "./catalog/categories";
 export * from "./schemas/auth";
 export * from "./schemas/places";

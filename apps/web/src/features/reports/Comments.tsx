@@ -1,6 +1,6 @@
 import type { Comment } from "@mojgrad/shared";
 import { LIMITS } from "@mojgrad/shared";
-import { BadgeCheck, CornerDownRight, MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { BadgeCheck, CornerDownRight, Flag, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
@@ -12,6 +12,7 @@ import { ErrorState } from "@/components/patterns/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { FlagDialog } from "@/features/moderation/FlagDialog";
 import { useSession } from "@/features/session/session";
 import { Avatar } from "@/layouts/TopBars";
 import { formatRelative } from "@/lib/format";
@@ -156,6 +157,18 @@ function CommentItem({ comment, report, isReply = false }: { comment: Comment | 
               <Pencil aria-hidden="true" />
               {t("comments.edit")}
             </Button>
+          )}
+          {comment.permissions.canFlag && (
+            <FlagDialog
+              targetType="comment"
+              targetId={comment.id}
+              trigger={
+                <Button variant="tertiary" size="sm">
+                  <Flag aria-hidden="true" />
+                  {t("flag.short")}
+                </Button>
+              }
+            />
           )}
           {comment.permissions.canDelete && (
             <ConfirmDialog
