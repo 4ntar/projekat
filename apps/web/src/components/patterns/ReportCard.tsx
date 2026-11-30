@@ -11,7 +11,8 @@ import { SupportCapsule, type VoteValue } from "./SupportCapsule";
 
 export const reportHref = (r: Pick<ReportCardData, "number">) => `/prijave/${r.number}`;
 
-function ReportImage({ report, sizes, className }: { report: ReportCardData; sizes: string; className?: string }) {
+/** `priority` for the one image likely to be the page's LCP element: loads eagerly at high priority. */
+function ReportImage({ report, sizes, className, priority = false }: { report: ReportCardData; sizes: string; className?: string; priority?: boolean }) {
   const img = report.coverImage;
   if (!img) return <MediaPlaceholder iconKey={report.category.iconKey} group={report.category.group} className={className} />;
   const srcSet = (["400", "800", "1600"] as const)
@@ -26,7 +27,8 @@ function ReportImage({ report, sizes, className }: { report: ReportCardData; siz
       alt={img.alt}
       width={img.width}
       height={img.height}
-      loading="lazy"
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : "auto"}
       decoding="async"
       style={{ backgroundImage: `url(${img.placeholder})`, backgroundSize: "cover" }}
       className={cn("size-full object-cover", className)}
@@ -52,10 +54,12 @@ interface FeedCardProps {
   voteDisabledReason?: string;
   now?: Date;
   className?: string;
+  /** First card above the fold: its photo is fetched eagerly at high priority. */
+  priority?: boolean;
 }
 
 /** Photo-forward card for feeds and grids. The whole card is one link; inner controls sit above it. */
-export function ReportFeedCard({ report, onVote, onToggleSave, voteDisabledReason, now, className }: FeedCardProps) {
+export function ReportFeedCard({ report, onVote, onToggleSave, voteDisabledReason, now, className, priority = false }: FeedCardProps) {
   const { t } = useTranslation();
   return (
     <article
@@ -68,6 +72,7 @@ export function ReportFeedCard({ report, onVote, onToggleSave, voteDisabledReaso
       <div className="relative aspect-[4/3] overflow-hidden rounded-[22px] bg-ink-100">
         <ReportImage
           report={report}
+          priority={priority}
           sizes="(min-width: 1280px) 400px, (min-width: 640px) 50vw, 100vw"
           className="transition-transform duration-500 ease-out group-hover:scale-[1.02]"
         />

@@ -1,4 +1,7 @@
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, type LoaderFunction, type RouteObject } from "react-router";
+import { cityDetailQuery } from "@/features/cities/cities";
+import { reportQuery } from "@/features/reports/reports-api";
+import { queryClient } from "./query-client";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { PublicShell } from "@/layouts/PublicShell";
 import { WorkspaceLayout } from "@/layouts/WorkspaceLayout";
@@ -7,6 +10,18 @@ import { GuestOnly, RequireAuth, RequireModerator, RequireStaff, RequireSuperAdm
 import { RootLayout } from "./RootLayout";
 
 // Route modules export `Component` and are code-split per page (spec §29 route-based splitting).
+// These loaders only *start* the page's main request, in parallel with downloading its code, and
+// return at once; the page reads the same TanStack Query cache entry. Saves one round trip on LCP.
+const startCity: LoaderFunction = ({ params }) => {
+  if (params.citySlug) void queryClient.prefetchQuery(cityDetailQuery(params.citySlug));
+  return null;
+};
+const startReport: LoaderFunction = ({ params }) => {
+  const n = Number(params.number);
+  if (Number.isInteger(n) && n > 0) void queryClient.prefetchQuery(reportQuery(n));
+  return null;
+};
+
 const devRoutes: RouteObject[] = import.meta.env.DEV
   ? [{ path: "dev/ui", lazy: () => import("@/features/dev/UiGalleryPage") }]
   : [];
@@ -24,7 +39,7 @@ export const routes: RouteObject[] = [
       },
       {
         element: <PublicShell fullBleed />,
-        children: [{ path: ":citySlug/mapa", lazy: () => import("@/features/map/MapPage") }],
+        children: [{ path: ":citySlug/mapa", loader: startCity, lazy: () => import("@/features/map/MapPage") }],
       },
       {
         element: <PublicShell />,
@@ -44,16 +59,16 @@ export const routes: RouteObject[] = [
               { path: "postavke", lazy: () => import("@/features/account/SettingsPage") },
             ],
           },
-          { path: "prijave/:number", lazy: () => import("@/features/reports/ReportDetailPage") },
+          { path: "prijave/:number", loader: startReport, lazy: () => import("@/features/reports/ReportDetailPage") },
           { element: <RequireModerator />, children: [{ path: "moderacija", lazy: () => import("@/features/moderation/ModerationPage") }] },
           { element: <RequireSuperAdmin />, children: [{ path: "admin", lazy: () => import("@/features/admin/AdminPage") }] },
-          { path: ":citySlug", lazy: () => import("@/features/home/CityHomePage") },
-          { path: ":citySlug/prijave", lazy: () => import("@/features/reports/FeedPage") },
-          { path: ":citySlug/analitika", lazy: () => import("@/features/analytics/AnalyticsPage") },
-          { path: ":citySlug/institucije", lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).DirectoryComponent }) },
+          { path: ":citySlug", loader: startCity, lazy: () => import("@/features/home/CityHomePage") },
+          { path: ":citySlug/prijave", loader: startCity, lazy: () => import("@/features/reports/FeedPage") },
+          { path: ":citySlug/analitika", loader: startCity, lazy: () => import("@/features/analytics/AnalyticsPage") },
+          { path: ":citySlug/institucije", loader: startCity, lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).DirectoryComponent }) },
           { path: "institucije/:slug", lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).ProfileComponent }) },
-          { path: ":citySlug/rijeseno", lazy: async () => ({ Component: (await import("@/features/reports/FeedPage")).ResolvedComponent }) },
-          { path: ":citySlug/vijesti", lazy: () => import("@/features/news/NewsPage") },
+          { path: ":citySlug/rijeseno", loader: startCity, lazy: async () => ({ Component: (await import("@/features/reports/FeedPage")).ResolvedComponent }) },
+          { path: ":citySlug/vijesti", loader: startCity, lazy: () => import("@/features/news/NewsPage") },
           ...devRoutes,
           { path: "*", element: <NotFoundPage /> },
         ],

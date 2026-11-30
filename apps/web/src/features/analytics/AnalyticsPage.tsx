@@ -7,6 +7,7 @@ import { Area, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, Responsi
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
+import { Segmented } from "@/components/patterns/Segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCityDetail } from "@/features/cities/cities";
 import { formatDurationHours, formatNumber, formatPercent } from "@/lib/format";
@@ -38,8 +39,9 @@ function Card({ title, takeaway, children, className, action }: { title: string;
   const id = useId();
   return (
     <section aria-labelledby={id} className={cn("surface-card p-5 sm:p-6", className)}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      {/* Wraps at 320 px: the title and the table toggle together are wider than a phone at 400 % zoom. */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 id={id} className="text-h3 text-ink-900">
             {title}
           </h2>
@@ -117,7 +119,8 @@ export function Component() {
   const areas = useAnalyticsAreas(citySlug, range);
   const [tables, setTables] = useState<Record<string, boolean>>({});
   const toggle = (k: string) => setTables((s) => ({ ...s, [k]: !s[k] }));
-  const loc = city.data?.localizedNames.bs.gen ?? "";
+  // "za" takes the accusative: "za Sarajevo", "za Tuzlu" (the stored form, never concatenated).
+  const acc = city.data?.localizedNames.bs.acc ?? "";
 
   if (summary.isError) return <ErrorState className="mt-16" error={summary.error} onRetry={() => void summary.refetch()} />;
   const k = summary.data?.kpis;
@@ -133,25 +136,15 @@ export function Component() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-h1 text-ink-900">{t("analytics.title")}</h1>
-          <p className="mt-2 max-w-2xl text-body-lg text-ink-700">{t("analytics.lead", { city: loc })}</p>
+          {/* Lines reserved while the city loads: the sentence gains its name and must not push the KPIs down. */}
+          <p className="mt-2 min-h-[3lh] max-w-2xl text-body-lg text-ink-700 sm:min-h-[2lh]">{city.data ? t("analytics.lead", { city: acc }) : null}</p>
         </div>
-        <div role="radiogroup" aria-label={t("analytics.rangeLabel")} className="glass flex rounded-full p-1 shadow-xs">
-          {RANGES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              role="radio"
-              aria-checked={range === r}
-              onClick={() => setParams(r === "30d" ? {} : { period: r }, { replace: true })}
-              className={cn(
-                "h-10 rounded-full px-3.5 text-body-sm font-bold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300 sm:px-4",
-                range === r ? "bg-ink-900 text-white shadow-sm" : "text-ink-700 hover:text-ink-900",
-              )}
-            >
-              {t(`analytics.ranges.${r}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t("analytics.rangeLabel")}
+          value={range}
+          options={RANGES.map((r) => ({ value: r, label: t(`analytics.ranges.${r}`) }))}
+          onChange={(r) => setParams(r === "30d" ? {} : { period: r }, { replace: true })}
+        />
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy={summary.isFetching}>
@@ -277,7 +270,10 @@ export function Component() {
             {!categories.data ? (
               <Skeleton className="h-64 rounded-2xl" />
             ) : (
-              <ul className={cn("grid gap-3", tables.cats ? "grid-cols-1" : "sm:grid-cols-2")}>
+              <ul
+                // grid-cols-1 = minmax(0, 1fr): an implicit column grows to the longest (truncated) name and overflows phones.
+                className={cn("grid grid-cols-1 gap-3", !tables.cats && "sm:grid-cols-2")}
+              >
                 {topCats.map((x) => {
                   const v = GROUP_VAR[x.category.group];
                   return (
@@ -351,7 +347,7 @@ export function Component() {
                 {areas.data.items.slice(0, 8).map((a, i) => (
                   <li key={a.unit?.id ?? "none"} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 sm:grid-cols-[minmax(0,14rem)_1fr_auto]">
                     <span className="truncate text-body-sm font-semibold text-ink-800">
-                      <span className="mr-1.5 text-ink-500 tabular">{i + 1}.</span>
+                      <span className="mr-1.5 text-ink-600 tabular">{i + 1}.</span>
                       {a.unit?.name ?? t("analytics.unassignedArea")}
                     </span>
                     <span className="h-3 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">

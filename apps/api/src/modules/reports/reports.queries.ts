@@ -71,7 +71,13 @@ export async function queryFeed(db: DbClient, input: FeedInput): Promise<FeedRow
   const where = filterConditions(input);
   if (input.search) {
     const all = and(input.search.terms.map((t) => Prisma.sql`r.search_text ILIKE ${`%${t}%`}`));
-    where.push(Prisma.sql`((${all}) OR word_similarity(${input.search.normalized}, r.search_text) >= ${WORD_SIMILARITY_MIN})`);
+    // `<%` is the indexable form of word_similarity (GIN trigram index, BitmapOr with the ILIKE branch);
+    // the explicit >= check keeps our threshold exact whatever pg_trgm.word_similarity_threshold says.
+    // At 100k reports this took a city-wide search from ~600 ms to ~65 ms (docs/PERFORMANCE.md).
+    const normalized = input.search.normalized;
+    where.push(
+      Prisma.sql`((${all}) OR (${normalized} <% r.search_text AND word_similarity(${normalized}, r.search_text) >= ${WORD_SIMILARITY_MIN}))`,
+    );
   }
   const dist = input.near ? distanceSql(col.lat, col.lng, input.near) : Prisma.sql`NULL::float8`;
   if (input.near) where.push(...withinRadius(input.near, input.radiusMeters));

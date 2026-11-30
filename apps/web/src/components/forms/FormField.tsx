@@ -1,3 +1,6 @@
+// Every zod-validated form renders FormField, so the Bosnian error map loads with the first form
+// instead of in the app entry (keeps zod out of the initial bundle, ARCHITECTURE §8.8).
+import "@/lib/zod-setup";
 import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";

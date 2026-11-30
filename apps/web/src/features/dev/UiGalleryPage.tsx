@@ -182,7 +182,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-forms">
         <SectionHeader id="g-forms" title="Forme" />
-        <div className="grid gap-6 rounded-lg border border-ink-200 bg-surface p-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 rounded-lg border border-ink-200 bg-surface p-6 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="g-title">Naslov prijave</Label>
             <Input id="g-title" placeholder="Npr. Ne radi ulična rasvjeta kod škole" />
@@ -249,7 +249,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-cards">
         <SectionHeader id="g-cards" title="Kartice prijava" />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <ReportFeedCard report={reports[0]!} now={NOW} onVote={setVote} onToggleSave={() => setSaved((s) => !s)} />
           <ReportFeedCard report={reports[1]!} now={NOW} voteDisabledReason="Prijavi se da bi glasao/la." />
           <ReportResolvedCard report={reports[2]!} daysToResolve={4} />
@@ -271,7 +271,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-kpi">
         <SectionHeader id="g-kpi" title="KPI" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiTile label="Aktivni problemi" value="214" delta={{ ratio: -0.08, better: "down", comparedTo: "u odnosu na prošli mjesec" }} methodology="Prijave u statusima Zaprimljeno, U razmatranju, Potvrđeno, Planirano, Radovi u toku i Ponovo otvoreno." />
           <KpiTile label="Riješeno ovaj mjesec" value="63" delta={{ ratio: 0.21, better: "up", comparedTo: "u odnosu na prošli mjesec" }} />
           <KpiTile label="Medijalno vrijeme rješavanja" value="4,5 dana" sublabel="N = 63 riješene prijave" delta={{ ratio: null, better: "down", comparedTo: "" }} />
@@ -295,7 +295,7 @@ export function UiGalleryPage() {
 
       <section aria-labelledby="g-states">
         <SectionHeader id="g-states" title="Stanja" />
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="rounded-lg border border-ink-200 bg-surface">
             <EmptyState icon={Inbox} title="Nema prijava u ovoj kategoriji" description="To je dobra vijest. Promijeni filtere ili prijavi novi problem." action={<Button variant="secondary">Promijeni filtere</Button>} />
           </div>

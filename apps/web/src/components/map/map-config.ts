@@ -5,6 +5,9 @@ import L from "leaflet";
 export const TILE_URL = import.meta.env.VITE_MAP_TILE_URL ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 export const TILE_ATTRIBUTION = import.meta.env.VITE_MAP_TILE_ATTRIBUTION ?? "&copy; OpenStreetMap contributors";
 export const MAX_ZOOM = Number(import.meta.env.VITE_MAP_MAX_ZOOM ?? 19);
+/** Plain-text attribution for maps that draw their own credit line (no HTML rendering anywhere). */
+export const TILE_ATTRIBUTION_TEXT = TILE_ATTRIBUTION.replace(/<[^>]*>/g, "").replaceAll("&copy;", "©").trim();
+export const TILE_ATTRIBUTION_URL = import.meta.env.VITE_MAP_TILE_ATTRIBUTION_URL ?? "https://www.openstreetmap.org/copyright";
 
 const PIN_SVG = (fill: string, ring = "#fff") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80" width="40" height="50" aria-hidden="true">

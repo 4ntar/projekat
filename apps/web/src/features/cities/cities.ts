@@ -44,14 +44,17 @@ export function useCurrentCity(): CitySummary | null {
 
 export const useCurrentCityName = (): string | null => useCurrentCity()?.name ?? null;
 
-export function useCityDetail(slug: string | undefined) {
-  return useQuery({
+/** Shared by useCityDetail and the route loaders that start the request while the page's code loads. */
+export const cityDetailQuery = (slug: string) =>
+  queryOptions({
     queryKey: ["cities", slug],
-    queryFn: () => api<{ data: CityDetail }>(`/cities/${encodeURIComponent(slug ?? "")}`).then((r) => r.data),
-    enabled: !!slug,
+    queryFn: () => api<{ data: CityDetail }>(`/cities/${encodeURIComponent(slug)}`).then((r) => r.data),
     staleTime: 10 * 60_000,
     retry: (count, err) => !(isApiError(err) && err.status === 404) && count < 2,
   });
+
+export function useCityDetail(slug: string | undefined) {
+  return useQuery({ ...cityDetailQuery(slug ?? ""), enabled: !!slug });
 }
 
 export const categoriesQuery = queryOptions({

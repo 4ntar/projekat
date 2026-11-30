@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { uploadImage, useGeocodeSearch, useReverseGeocode, useSimilarReports } from "@/features/reports/reports-api";
+import { useOnlineStatus } from "@/hooks/use-online-status";
 import type { ReportDraft } from "./draft";
 import { compressImage } from "./image-compress";
 
@@ -142,6 +143,7 @@ export function usePhotoUploads(draft: ReportDraft, update: StepProps["update"])
 export function PhotosStep({ draft, update, uploads }: StepProps & { uploads: ReturnType<typeof usePhotoUploads> }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const online = useOnlineStatus();
   const total = draft.photos.length + uploads.items.length;
   const full = total >= LIMITS.citizenImagesPerReport;
   return (
@@ -195,7 +197,9 @@ export function PhotosStep({ draft, update, uploads }: StepProps & { uploads: Re
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="group flex aspect-square flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-brand-300 bg-brand-50/70 text-brand-700 transition-colors outline-none hover:bg-brand-100 focus-visible:ring-[3px] focus-visible:ring-brand-300"
+            disabled={!online}
+            aria-describedby={online ? undefined : "photos-offline"}
+            className="group flex aspect-square flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-brand-300 bg-brand-50/70 text-brand-700 transition-colors outline-none hover:bg-brand-100 focus-visible:ring-[3px] focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span className="flex size-12 items-center justify-center rounded-2xl bg-[image:var(--gradient-cta)] text-white shadow-glow transition-transform group-active:scale-95">
               {total === 0 ? <Camera className="size-6" aria-hidden="true" /> : <ImagePlus className="size-6" aria-hidden="true" />}
@@ -217,6 +221,11 @@ export function PhotosStep({ draft, update, uploads }: StepProps & { uploads: Re
           e.target.value = "";
         }}
       />
+      {!online && (
+        <p id="photos-offline" role="status" className="mt-4 text-body-sm font-semibold text-ink-700">
+          {t("wizard.offline.photos")}
+        </p>
+      )}
       <p className="mt-5 flex items-start gap-2 rounded-2xl bg-cream-100 p-3.5 text-body-sm font-medium text-ink-700 ring-1 ring-cream-300">
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
         {t("wizard.photos.privacy")}

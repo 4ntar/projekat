@@ -48,13 +48,13 @@ export function DirectoryComponent() {
         {list.isError ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         ) : !list.data ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {Array.from({ length: 4 }, (_, i) => (
               <Skeleton key={i} className="h-28 rounded-[28px]" />
             ))}
           </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {list.data.map((i) => (
               <li key={i.slug}>
                 <Link

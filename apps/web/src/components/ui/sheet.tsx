@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import type * as React from "react";
 import { overlayClasses } from "./dialog";
+import { useReturnFocus } from "./return-focus";
 
 // Modal side/bottom panels (filters on mobile, quick triage in the workspace).
 // The non-modal map sheet is a separate component (patterns/BottomSheet).
@@ -28,8 +29,11 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & { side?: keyof typeof sideClasses; showCloseButton?: boolean }) {
+  const focus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay data-slot="sheet-overlay" className={overlayClasses} />
@@ -43,6 +47,7 @@ function SheetContent({
           className,
         )}
         {...props}
+        {...focus}
       >
         {side === "bottom" && <div aria-hidden="true" className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-ink-300" />}
         {children}

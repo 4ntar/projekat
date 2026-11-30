@@ -16,7 +16,7 @@
     "build": "npm run build -w @mojgrad/api && npm run build -w @mojgrad/web",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p e2e/tsconfig.json",
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration -w @mojgrad/api",
     "test:e2e": "playwright test",
@@ -25,11 +25,14 @@
     "db:deploy": "npm run db:deploy -w @mojgrad/api",
     "db:seed": "npm run db:seed -w @mojgrad/api",
     "db:reset": "npm run db:reset -w @mojgrad/api",
-    "openapi": "npm run openapi -w @mojgrad/api"
+    "openapi": "npm run openapi -w @mojgrad/api",
+    "e2e:stack": "node scripts/e2e-stack.mjs",
+    "perf:bundle": "node apps/web/scripts/bundle-report.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@lhci/cli": "0.16.1",
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.4",
     "eslint": "^9.39.5",

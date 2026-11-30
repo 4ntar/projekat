@@ -50,11 +50,14 @@ export async function loadDraft(): Promise<ReportDraft | null> {
   }
 }
 
-export async function saveDraft(draft: ReportDraft): Promise<void> {
+/** Resolves to false when the device refused to store it (private mode, quota): then say nothing about saving. */
+export async function saveDraft(draft: ReportDraft): Promise<boolean> {
   try {
     await set(KEY, { ...draft, updatedAt: Date.now() });
+    return true;
   } catch {
-    // storage unavailable (private mode): the wizard still works, only without recovery
+    // storage unavailable: the wizard still works, only without recovery
+    return false;
   }
 }
 

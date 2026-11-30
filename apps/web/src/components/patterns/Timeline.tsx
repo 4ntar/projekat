@@ -61,11 +61,12 @@ export function Timeline({ entries, next, className }: { entries: TimelineEntry[
         );
       })}
       {next && (
-        <li className="relative flex gap-4 opacity-70">
-          <span className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-ink-300 bg-surface" aria-hidden="true" />
+        <li className="relative flex gap-4">
+          {/* Only the marker is faded: dimming the text would drop it below 4.5:1. */}
+          <span className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-ink-300 bg-surface opacity-70" aria-hidden="true" />
           <div className="pt-1.5">
             <p className="text-body-sm text-muted-foreground">
-              Sljedeći korak: <span className="font-semibold text-foreground">{t(`status.${next}`)}</span>
+              {t("report.nextStep")} <span className="font-semibold text-foreground">{t(`status.${next}`)}</span>
             </p>
           </div>
         </li>

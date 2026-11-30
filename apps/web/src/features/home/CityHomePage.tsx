@@ -1,12 +1,13 @@
 import { Building2, ChevronDown, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
 import { Orb, Pin3D, Ring3D } from "@/components/effects/Scene3D";
 import { AnimatedCount } from "@/components/patterns/AnimatedCount";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { ErrorState } from "@/components/patterns/ErrorState";
+import { WithSlot } from "@/components/patterns/WithSlot";
 import { Skeleton } from "@/components/ui/skeleton";
 import { storeCity } from "@/features/cities/city-preference";
 import { useCategories, useCityDetail } from "@/features/cities/cities";
@@ -15,6 +16,8 @@ import { NotFoundPage } from "@/features/system/SystemPages";
 import { HomeAnnouncementsStrip } from "@/features/news/news-ui";
 import { HomeReportSections } from "./HomeReportSections";
 import { isApiError } from "@/lib/api/client";
+import { SLOT } from "@/lib/slot";
+import { InstallCard } from "@/pwa/InstallUi";
 import { cn } from "@/lib/utils";
 
 const PREVIEW_CATEGORIES = 8;
@@ -54,13 +57,17 @@ export function Component() {
           {t(greetingKey(new Date().getHours()))}
           {firstName ? `, ${firstName}` : ""}
         </p>
-        {c ? (
-          <h1 className="mt-1 text-h1 text-ink-900">
-            <Trans i18nKey="home.title" values={{ city: loc }} components={{ city: <span className="text-gradient" /> }} />
-          </h1>
-        ) : (
-          <Skeleton className="mt-2 h-10 w-72 rounded-xl" />
-        )}
+        {/* Reserve two heading lines on phones (one from sm up): the title wraps there, and a one-line
+            skeleton made everything below jump by a line (0.42 layout shift in Lighthouse). */}
+        <div className="mt-1 min-h-[2lh] text-h1 sm:min-h-[1lh]">
+          {c ? (
+            <h1 className="text-ink-900">
+              <WithSlot text={t("home.title", { city: SLOT })} slot={<span className="text-gradient">{loc}</span>} />
+            </h1>
+          ) : (
+            <Skeleton className="h-[1lh] w-72 max-w-full rounded-xl" />
+          )}
+        </div>
       </header>
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
@@ -70,13 +77,15 @@ export function Component() {
           <p id="kpi-active" className="text-overline text-ink-600 uppercase">
             {t("home.activeLabel")}
           </p>
-          {c ? (
-            <p className="mt-2 text-kpi text-ink-900">
-              <AnimatedCount value={c.activeReports} />
-            </p>
-          ) : (
-            <Skeleton className="mt-3 h-12 w-24 rounded-xl" />
-          )}
+          <div className="mt-2 text-kpi text-ink-900">
+            {c ? (
+              <p>
+                <AnimatedCount value={c.activeReports} />
+              </p>
+            ) : (
+              <Skeleton className="h-[1lh] w-24 rounded-xl" />
+            )}
+          </div>
           <p className="mt-2 max-w-xs text-body-sm text-ink-700">{c && c.activeReports === 0 ? t("home.emptyActive") : t("home.activeHint")}</p>
         </section>
 
@@ -101,9 +110,10 @@ export function Component() {
         </Link>
       </div>
 
-      {c && <HomeAnnouncementsStrip citySlug={c.slug} />}
-
-      {c && <HomeReportSections citySlug={c.slug} />}
+      {/* Started from the URL slug, not after the city loads: the latest-reports skeleton then holds its
+          space from the first paint. Announcements (unknown height until loaded) come after it, below the
+          first screen on phones, so their arrival never pushes visible content (CLS). */}
+      {citySlug && <HomeReportSections citySlug={citySlug} afterLatest={<HomeAnnouncementsStrip citySlug={citySlug} />} />}
 
       <section aria-labelledby="cats-title" className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
@@ -170,6 +180,8 @@ export function Component() {
           </ul>
         </section>
       )}
+
+      <InstallCard />
 
       <section aria-labelledby="how-title" className="surface-card mt-10 overflow-hidden p-6 sm:p-7">
         <h2 id="how-title" className="text-h3 text-ink-900">

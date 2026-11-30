@@ -1,0 +1,160 @@
+# Performance (Phase 10)
+
+Measured on 2026-11-30 / 2026-12-01. Every number below was produced by the commands in
+[How to reproduce](#how-to-reproduce); nothing is estimated. Lab numbers, not field data.
+
+**Machine:** AMD Ryzen 7 260 (Radeon 780M), 15.3 GB RAM, Windows 11 Home, Node 24.21.0,
+Google Chrome 158.0.8127.37, PostgreSQL 17.12 in Docker Desktop. Builds: production `vite build`
+served by `vite preview`, with the blank local map tile (`VITE_MAP_TILE_URL=/test-tiles/…`, CLAUDE.md
+rule 5: no OpenStreetMap tiles in automated measurements).
+
+## 1. Bundle budgets (ARCHITECTURE §8.8)
+
+`node apps/web/scripts/bundle-report.mjs` (gzip level 9, from the Vite build manifest; a route's
+"extra" is what it adds on top of the entry).
+
+| Budget item | Start of Phase 10 | Now | Budget | Status |
+|---|---:|---:|---:|---|
+| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | **217.7 kB** | 200 kB | over by 17.7 kB (8.9 %) |
+| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 90 kB | within |
+| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 130 kB | over by 2.1 kB (1.6 %) |
+| CSS total | 29.8 kB | 30.4 kB | 35 kB | within |
+
+What moved the entry from 270 kB to 192.5 kB:
+
+| Change | Effect |
+|---|---|
+| `packages/shared` marked `"sideEffects": false`; the Bosnian zod error map now loads with `FormField` (forms only) instead of `main.tsx` | zod and the schema barrel left the entry (−50 kB) |
+| Motion's animation features loaded with `LazyMotion features={() => import(…)}` | most of `motion-dom` left the entry |
+| Radix Tooltip (+ floating-ui) removed: its only use, the disabled-vote hint, is a CSS tooltip now (also a toast on tap, since touch has no hover) | −21 kB |
+| Class merging with project-fitted tables (`cn build` via the `cn/vite` plugin) instead of `cn/config`'s runtime compiler | 71 kB → ~10 kB minified |
+| Home heading: a 10-line `WithSlot` helper instead of react-i18next's `<Trans>` (and its HTML parser) | −4 kB on the home route |
+
+**Remaining deviations, with causes.** Entry + home: React 19 + React DOM, React Router 8, TanStack
+Query, i18next with the full Bosnian catalogue, sonner and the shell are ~190 kB together; the home
+route adds the report cards and Motion's `m` components. Next steps if it must reach 200 kB: split the
+i18n catalogue per area (workspace/admin/moderation/wizard are ~40 % of the keys) and load Motion only
+where cards animate. Analytics: Recharts 3 itself (309 kB minified incl. its Redux store, immer and d3
+modules); nothing of ours to trim. Both deviations are recorded here as NFR-PERF-03 asks.
+
+## 2. PWA payload
+
+`vite-plugin-pwa` (generateSW) precaches only the **app shell**: `index.html`, the entry JS and CSS,
+the two Inter files Bosnian needs (latin + latin-ext), icons, the manifest and the Aurora image:
+**12 entries, ~1.0 MB uncompressed** (it was 91 entries / 2.4 MB with every route chunk and all seven
+font subsets). Route chunks are cached on first use (cache-first, hashed file names). Runtime caching
+otherwise covers only public reference data (cities, one city, categories; stale-while-revalidate).
+Rules and their tests: `apps/web/src/pwa/cache-policy.ts`, T-PWA-02.
+
+## 3. Lighthouse (NFR-PERF-01/02)
+
+`lhci collect` (Lighthouse 13.6.0), default **mobile** preset (Moto G Power viewport, simulated slow
+4G, 4× CPU), 3 runs per page, median. Production build against the seeded e2e database.
+
+| Page | Perf | A11y | BP | SEO | FCP | LCP | TBT | CLS | SI |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Landing `/` | 73 | 100 | 100 | 100 | 0.9 s | 0.9 s | 1751 ms | 0.000 | 2.9 s |
+| City home `/sarajevo` | 82 | 100 | 100 | 100 | 0.9 s | 0.9 s | 750 ms | 0.003 | 2.5 s |
+| Map `/sarajevo/mapa` | 75 | 100 | 96 | 100 | 2.3 s | 5.2 s | 148 ms | 0.003 | 3.0 s |
+| Report detail `/prijave/356` | 100 | 100 | 100 | 100 | 0.9 s | 0.9 s | 69 ms | 0.001 | 2.2 s |
+| Analytics `/sarajevo/analitika` | 98 | 100 | 100 | 100 | 0.9 s | 0.9 s | 162 ms | 0.036 | 2.4 s |
+
+Baseline at the start of the phase (same method): landing 74, home 57 (CLS 0.443), map 77, report
+detail 61 (LCP 5.2 s, CLS 0.404), analytics 86 (CLS 0.172); A11y 96–100, SEO 91–92.
+
+Targets: Perf ≥ 90 met on report detail and analytics; A11y ≥ 95, BP ≥ 90 and CLS ≤ 0.1 met on all
+five pages; LCP ≤ 2.5 s met everywhere except the map.
+
+What was fixed:
+
+- **Layout shift.** Home: the heading skeleton was one line, the real title wraps to two on phones
+  (0.418). Report detail: the footer sat in the first screen while content loaded (0.404); `main` now
+  reserves a screen. Analytics: an implicit grid column sized to the longest category name widened the
+  page on phones, which moved the fixed background (0.172); the lead paragraph now reserves its lines.
+- **LCP.** Route loaders start the page's main request (city or report) while the route's code
+  downloads, so data no longer waits for the chunk: report detail 5.2 s → 0.9 s.
+- **Aurora.** The rotating swirl was a conic gradient with `blur(72px)` on a ~1500 px element; it is now a
+  320 px WebP pre-blurred at build time (18.7 KB) that the compositor rotates. The grain overlay lost a
+  redundant `mix-blend-multiply` (black at low alpha gives identical pixels with normal blending).
+- **SEO / A11y.** `robots.txt` existed only as the SPA's HTML; contrast fixes (§5 of ACCESSIBILITY.md).
+
+**Remaining gaps, with causes.**
+
+- *Landing and home TBT.* The trace shows one ~410 ms main-thread task with no JavaScript in it: the
+  renderer waits while the GPU process rasterizes the first frame (headless Chrome uses a software GPU).
+  Lighthouse's *simulated* throttling multiplies that wait by the 4× CPU factor (~1.6 s). Measured with
+  *applied* 4× CPU throttling in Chrome (Playwright, `Emulation.setCPUThrottlingRate`), long tasks block
+  for **~290 ms on landing and ~500 ms on home**, and hiding the Aurora, the 3D shapes or the glass blur
+  changes that only within run-to-run noise. Real phones rasterize on a hardware GPU; the honest
+  statement is that the lab TBT target is not met and the cause is first-frame raster work, not script.
+- *Map LCP (5.2 s).* The LCP element is a map tile, which can only load after the map chunk
+  (Leaflet), the city and the map initialise. BP 96: Lighthouse asks for higher-resolution tiles on
+  high-DPR screens; requesting retina tiles would quadruple the load on the tile provider.
+- *INP* is not measured yet (Lighthouse navigation mode cannot; TESTING.md §7 plans `web-vitals` in
+  scripted Playwright interactions).
+
+**Font preloading (measured, not adopted).** With `<link rel="preload">` for the two Inter files:
+home Perf 82 → 83, LCP unchanged (0.9 s), CLS 0.003 → 0.000, Speed Index 2.5 → 2.8 s; report detail
+unchanged except Speed Index 2.2 → 2.5 s. Preloading also makes Apple devices (which render SF Pro and
+never use Inter) download ~150 kB. Not adopted.
+
+## 4. API and query plans at ×10 and 100k reports
+
+Synthetic data in a disposable `mojgrad_perf_test` database: the 360 seeded reports (with status
+history and assignments) copied with jittered locations and timestamps shifted back in 15-day steps
+(`apps/api/prisma/perf/scale-reports.sql`, refuses any other database). Sarajevo holds ~25 % of rows.
+API on the same machine (`tsx`, development mode, logging off); 20 sequential requests after 3 warm-ups
+(`apps/api/scripts/perf-measure.mjs`): server + database latency, not page times.
+
+| Endpoint | ×10 (3,474) p50 / p95 ms | 100k (100,008) before fixes | 100k after fixes |
+|---|---:|---:|---:|
+| City detail (active count) | 5.0 / 6.1 | 20.1 / 25.8 | 16.7 / 22.3 |
+| Feed, newest | 11.6 / 13.6 | 28.5 / 33.8 | 28.1 / 42.6 |
+| Feed, most supported, open | 8.6 / 9.8 | 23.7 / 27.0 | 19.3 / 23.7 |
+| Feed, recently resolved | 7.9 / 9.3 | 8.6 / 10.4 | 7.9 / 9.3 |
+| **Feed, text search** | 28.0 / 29.7 | **479.8 / 486.8** | **33.4 / 34.8** |
+| Map, whole-city bbox (2,000-point cap) | 12.8 / 39.0 | 67.9 / 75.8 | 60.1 / 69.5 |
+| Report detail | 6.4 / 7.4 | 6.8 / 8.8 | 6.4 / 7.6 |
+| Analytics summary, 365 d | 8.1 / 9.7 | 30.3 / 37.6 | 32.5 / 37.9 |
+| Analytics time series / categories / areas / statuses | 5–7 | 20–27 | 17–28 |
+| Institution profile (stats) | 13.5 / 17.6 | 37.2 / 52.9 | 38.9 / 49.2 |
+| News feed | 5.9 / 6.9 | 5.8 / 7.1 | 5.2 / 6.2 |
+| Workspace overview (staff) | 8.8 / 9.9 | 33.4 / 37.1 | 31.5 / 39.4 |
+| **Workspace priority queue (staff)** | 71.4 / 77.0 | **117.8 / 128.1** (wrong: see below) | **80.2 / 91.8** |
+
+Fixes:
+
+- **Text search.** `ILIKE '%term%' OR word_similarity(q, text) >= 0.6`: the function form cannot use the
+  GIN trigram index, and the OR stopped either branch from using it, so every city row was scored
+  (`EXPLAIN ANALYZE`: 603 ms, 24,280 rows removed by filter). With the indexable operator
+  `q <% text` (plus the explicit threshold check) Postgres uses a BitmapOr over `reports_search_trgm`:
+  65 ms, same 578 rows.
+- **Priority queue (correctness).** It loaded `take: 2000` rows *without ORDER BY*, then scored and
+  sorted them. Above 2,000 active reports (Sarajevo has ~17k in this set) staff saw an arbitrary subset:
+  the most urgent reports could be missing and the total was capped at 2,000. It now scores every
+  matching report from a narrow projection (the formula stays in `@mojgrad/shared`), sorts, and loads full
+  rows for the requested page only. Regression test: T-WS-QUEUE-01 (2,051 reports, urgent one inserted last).
+
+No other query needed an index change at this volume. Re-check when a single city passes ~100k reports:
+the map query and its count scan the city's rows for a whole-city bounding box.
+
+## How to reproduce
+
+```bash
+# e2e stack (API :4100 on mojgrad_e2e, preview :4174 with test tiles). Seed it first: npx playwright test
+node scripts/e2e-stack.mjs
+
+# bundle budgets (after a build)
+node apps/web/scripts/bundle-report.mjs
+
+# Lighthouse (stack running; LH_REPORT = any seeded report number)
+LH_REPORT=356 npx lhci collect && node scripts/lighthouse-summary.mjs
+
+# query volume (disposable DB; create it like docker/postgres/init/01-roles-and-databases.sh does)
+cd apps/api
+node scripts/perf-env.mjs npx prisma migrate deploy && node scripts/perf-env.mjs npx prisma db seed
+docker exec -i mojgrad-postgres-1 psql -U mojgrad_migrator -d mojgrad_perf_test -v copies=9 < prisma/perf/scale-reports.sql    # ×10
+docker exec -i mojgrad-postgres-1 psql -U mojgrad_migrator -d mojgrad_perf_test -v copies=279 < prisma/perf/scale-reports.sql  # → ~100k
+PORT=4200 APP_ORIGIN=http://localhost:4200 RATE_LIMIT_STORE=memory JOBS_ENABLED=false GEOCODER_PROVIDER=none MAIL_DRIVER=memory node scripts/perf-env.mjs npx tsx src/server.ts
+npx tsx scripts/perf-measure.mjs http://localhost:4200 20
+```

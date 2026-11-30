@@ -1,0 +1,13 @@
+# MojGrad.ba: public city pages may be indexed; the API, staff areas, sign-in and personal pages may not.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /radni-prostor
+Disallow: /admin
+Disallow: /moderacija
+Disallow: /prijavi
+Disallow: /registracija
+Disallow: /profil
+Disallow: /postavke
+Disallow: /moje-prijave
+Disallow: /aktivnosti

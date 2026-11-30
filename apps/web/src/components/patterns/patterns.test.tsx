@@ -54,7 +54,8 @@ describe("SupportCapsule (AC-VOTE-05)", () => {
     renderWithProviders(<SupportCapsule up={4} down={1} myVote={null} onVote={onVote} disabledReason="Ovo je tvoja prijava." />);
     const up = screen.getByRole("button", { name: /Podržavam/ });
     expect(up).toHaveAttribute("aria-disabled", "true");
-    expect(up).toHaveAttribute("title", "Ovo je tvoja prijava.");
+    // The reason is the button's accessible description (tooltip on hover/focus, toast on tap).
+    expect(up).toHaveAccessibleDescription("Ovo je tvoja prijava.");
     await userEvent.click(up);
     expect(onVote).not.toHaveBeenCalled();
   });

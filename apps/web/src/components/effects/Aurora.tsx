@@ -15,7 +15,7 @@ interface AuroraProps {
 /**
  * A slowly turning, blurred colour field in the Fairy palette (owner's request: a rotating
  * blur gradient). Only `transform` animates, so it runs on the compositor; the light pools are
- * radial gradients (no filter) and only the swirl uses one blur. Static with reduced motion.
+ * radial gradients and the swirl is a pre-blurred image, so no CSS filter runs. Static with reduced motion.
  */
 export function Aurora({ className, intensity = "soft", fixed = false }: AuroraProps) {
   const vivid = intensity === "vivid";
@@ -28,12 +28,12 @@ export function Aurora({ className, intensity = "soft", fixed = false }: AuroraP
           vivid ? "w-[min(115vmax,1500px)] opacity-60" : "w-[min(95vmax,1200px)] opacity-30",
         )}
       >
+        {/* Pre-blurred swirl (apps/web/scripts/generate-icons.mjs): the image is 4/3 of the swirl, the
+            margin holds the soft edge. Rotating a static image costs the compositor almost nothing;
+            a live blur(72px) on this size had to be re-rasterized and cost seconds on slow phones. */}
         <div
-          className="size-full animate-aurora rounded-full blur-[72px] will-change-transform"
-          style={{
-            background:
-              "conic-gradient(from 0deg, var(--color-brand-400), var(--color-iris-400), var(--color-aqua-300), var(--color-coral-300), var(--color-brand-400))",
-          }}
+          className="absolute -inset-[16.667%] animate-aurora will-change-transform"
+          style={{ backgroundImage: "url(/aurora-swirl.webp)", backgroundSize: "100% 100%" }}
         />
       </div>
       {/* drifting light pools */}
@@ -60,7 +60,8 @@ export function Aurora({ className, intensity = "soft", fixed = false }: AuroraP
       />
       {/* veil keeps text contrast predictable over the colour field */}
       <div className={cn("absolute inset-0", vivid ? "bg-canvas/35" : "bg-canvas/55")} />
-      <div className="absolute inset-0 opacity-[0.07] mix-blend-multiply" style={{ backgroundImage: GRAIN }} />
+      {/* Black grain at low alpha: normal blending gives the same pixels as multiply, without the blend pass. */}
+      <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: GRAIN }} />
     </div>
   );
 }

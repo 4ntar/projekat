@@ -83,6 +83,10 @@ function Gallery({ report }: { report: ReportDetail }) {
                   .map((w) => `${img.urls[w]} ${w}w`)
                   .join(", ")}
                 sizes={i === 0 ? "(min-width: 1024px) 560px, 66vw" : "(min-width: 1024px) 280px, 33vw"}
+                // The first photo is the detail page's likely LCP element; the rest can wait.
+                loading={i === 0 ? "eager" : "lazy"}
+                fetchPriority={i === 0 ? "high" : "auto"}
+                decoding="async"
                 alt={img.alt}
                 className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                 style={{ backgroundImage: `url(${img.placeholder})`, backgroundSize: "cover" }}

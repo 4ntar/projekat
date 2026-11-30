@@ -1,8 +1,9 @@
 import { cn } from "@/lib/utils";
 import { ArrowBigDown, ArrowBigUp } from "lucide-react";
 import * as m from "motion/react-m";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "sonner";
 import { AnimatedCount } from "./AnimatedCount";
 
 export type VoteValue = 1 | -1 | null;
@@ -13,7 +14,7 @@ interface SupportCapsuleProps {
   myVote: VoteValue;
   /** Called with the next vote (toggling the same value removes it). Omit for read-only. */
   onVote?: (next: VoteValue) => void;
-  /** Why voting is unavailable (guest, author, closed). Shown as the button title and tooltip. */
+  /** Why voting is unavailable (guest, author, closed): a tooltip on hover/focus, a toast on tap. */
   disabledReason?: string;
   size?: "sm" | "md";
   className?: string;
@@ -25,12 +26,18 @@ interface SupportCapsuleProps {
  */
 export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size = "md", className }: SupportCapsuleProps) {
   const { t } = useTranslation();
+  const tipId = useId();
   const net = up - down;
   const interactive = !!onVote && !disabledReason;
   const h = size === "sm" ? "h-9" : "h-11";
+  const describedBy = disabledReason ? tipId : undefined;
 
   const toggle = (value: 1 | -1) => {
-    if (!interactive) return;
+    // Touch has no hover: tapping a disabled vote explains why instead of doing nothing.
+    if (!interactive) {
+      if (disabledReason) toast(disabledReason, { id: "vote-disabled" });
+      return;
+    }
     onVote?.(myVote === value ? null : value);
   };
 
@@ -48,7 +55,8 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
         type="button"
         aria-pressed={myVote === 1}
         aria-disabled={!interactive || undefined}
-        title={disabledReason ?? t("support.explain")}
+        aria-describedby={describedBy}
+        title={disabledReason ? undefined : t("support.explain")}
         onClick={() => toggle(1)}
         className={cn(
           h,
@@ -74,7 +82,8 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
         type="button"
         aria-pressed={myVote === -1}
         aria-disabled={!interactive || undefined}
-        title={disabledReason ?? t("support.downvote")}
+        aria-describedby={describedBy}
+        title={disabledReason ? undefined : t("support.downvote")}
         onClick={() => toggle(-1)}
         className={cn(
           h,
@@ -93,10 +102,17 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
   );
 
   if (!disabledReason) return capsule;
+  // CSS-only tooltip (no popper library in the bundle): shown on hover and keyboard focus.
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{capsule}</TooltipTrigger>
-      <TooltipContent>{disabledReason}</TooltipContent>
-    </Tooltip>
+    <span className="group/tip relative inline-flex">
+      {capsule}
+      <span
+        role="tooltip"
+        id={tipId}
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-max max-w-56 -translate-x-1/2 rounded-xl bg-ink-900 px-3 py-1.5 text-center text-caption font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-focus-within/tip:opacity-100 group-hover/tip:opacity-100"
+      >
+        {disabledReason}
+      </span>
+    </span>
   );
 }

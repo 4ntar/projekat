@@ -17,6 +17,7 @@ export default defineConfig(
       "artifacts/**",
       "apps/api/src/generated/**",
       "apps/api/openapi.json",
+      "apps/web/src/lib/cn-tables.ts",
     ],
   },
   js.configs.recommended,
@@ -51,7 +52,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["apps/api/**/*.ts", "packages/**/*.ts", "e2e/**/*.ts", "scripts/**/*.{js,mjs}", "**/*.config.{ts,js}"],
+    files: ["apps/api/**/*.ts", "packages/**/*.ts", "e2e/**/*.ts", "scripts/**/*.{js,mjs}", "apps/*/scripts/**/*.{js,mjs,ts}", "**/*.config.{ts,js}", "*.cjs"],
     languageOptions: { globals: globals.node },
   },
 );

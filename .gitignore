@@ -18,6 +18,7 @@ apps/api/src/generated/
 # runtime data
 storage/
 apps/api/storage/
+apps/api/storage-e2e/
 artifacts/
 
 # test output

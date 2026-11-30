@@ -31,7 +31,7 @@ export function Component() {
         {q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : q.isPending ? (
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 3 }, (_, i) => (
               <li key={i}>
                 <Skeleton className="aspect-[4/5] rounded-[28px]" />
@@ -51,7 +51,7 @@ export function Component() {
           />
         ) : (
           <>
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {items.map((r) => (
                 <li key={r.id} className="space-y-2">
                   <ReportFeedCard report={r} className="h-full" />

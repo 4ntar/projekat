@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
+import { Segmented } from "@/components/patterns/Segmented";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
@@ -111,20 +112,16 @@ export function Component() {
           {t("notifications.markAll")}
         </Button>
       </div>
-      <div role="radiogroup" aria-label={t("notifications.title")} className="glass mt-5 inline-flex rounded-full p-1 shadow-xs">
-        {[false, true].map((u) => (
-          <button
-            key={String(u)}
-            type="button"
-            role="radio"
-            aria-checked={unreadOnly === u}
-            onClick={() => setUnreadOnly(u)}
-            className={cn("h-10 rounded-full px-4 text-body-sm font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300", unreadOnly === u ? "bg-ink-900 text-white" : "text-ink-700")}
-          >
-            {u ? t("notifications.unread") : t("notifications.all")}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        className="mt-5"
+        label={t("notifications.title")}
+        value={unreadOnly ? "unread" : "all"}
+        options={[
+          { value: "all", label: t("notifications.all") },
+          { value: "unread", label: t("notifications.unread") },
+        ]}
+        onChange={(v) => setUnreadOnly(v === "unread")}
+      />
 
       <div className="mt-6">
         {list.isError ? (

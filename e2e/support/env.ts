@@ -1,0 +1,52 @@
+// The e2e stack: its own database (mojgrad_e2e), API on :4100 and a production preview on :4174 that
+// proxies /api to it. Nothing here talks to the dev stack, OpenStreetMap or Nominatim.
+import { fileURLToPath } from "node:url";
+
+try {
+  process.loadEnvFile(fileURLToPath(new URL("../../.env", import.meta.url)));
+} catch {
+  // CI provides real environment variables.
+}
+
+const swapDatabase = (url: string | undefined, name: string): string | undefined => {
+  if (!url) return undefined;
+  const u = new URL(url);
+  u.pathname = `/${name}`;
+  return u.toString();
+};
+
+export const API_PORT = 4100;
+export const WEB_PORT = 4174;
+export const BASE_URL = `http://localhost:${WEB_PORT}`;
+
+export const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL ?? swapDatabase(process.env.DATABASE_URL, "mojgrad_e2e");
+export const E2E_MIGRATOR_DATABASE_URL = process.env.E2E_MIGRATOR_DATABASE_URL ?? swapDatabase(process.env.MIGRATOR_DATABASE_URL, "mojgrad_e2e");
+
+/** Only disposable databases may be migrated, wiped and seeded by the e2e run. */
+export function assertE2eDatabase(url: string | undefined): asserts url is string {
+  if (!url) throw new Error("Set E2E_DATABASE_URL / E2E_MIGRATOR_DATABASE_URL (or DATABASE_URL to derive them).");
+  const name = new URL(url).pathname.slice(1);
+  if (!name.endsWith("_e2e")) throw new Error(`Refusing to use "${name}" for e2e: the database name must end with _e2e.`);
+}
+
+/** Map tiles in tests come from the blank local tile, never from a tile provider (CLAUDE.md rule 5). */
+export const TEST_TILE_URL = "/test-tiles/blank.png?z={z}&x={x}&y={y}";
+
+export const apiEnv = (): Record<string, string> => ({
+  NODE_ENV: "test",
+  PORT: String(API_PORT),
+  APP_ORIGIN: BASE_URL,
+  LOG_LEVEL: "warn",
+  DATABASE_URL: E2E_DATABASE_URL ?? "",
+  MIGRATOR_DATABASE_URL: E2E_MIGRATOR_DATABASE_URL ?? "",
+  DEMO_MODE: "true",
+  MAIL_DRIVER: "memory",
+  GEOCODER_PROVIDER: "none",
+  JOBS_ENABLED: "false",
+  COOKIE_SECURE: "false",
+  STORAGE_DRIVER: "local",
+  STORAGE_LOCAL_DIR: "./storage-e2e",
+  RATE_LIMIT_STORE: "memory",
+  RATE_LIMIT_GLOBAL_PER_MINUTE: "100000",
+  OPENAPI_DOCS_ENABLED: "false",
+});

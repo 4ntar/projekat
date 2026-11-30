@@ -1,13 +1,8 @@
-import { createCn } from "cn/config";
+import { createCn } from "cn/engine";
+import tables from "./cn-tables";
 
-// Our type scale uses custom `text-*` tokens (styles/index.css). Without registering them, class
-// merging treats e.g. `text-body` as a colour and silently drops `text-ink-900`.
-export const cn = createCn({
-  extend: {
-    classGroups: {
-      "font-size": [
-        { text: ["display-xl", "display", "h1", "h2", "h3", "title", "body-lg", "body", "body-sm", "caption", "overline", "kpi"] },
-      ],
-    },
-  },
-});
+// Class merging with tables compiled from our own sources by `cn build` (the cn/vite plugin in
+// vite.config.ts regenerates src/lib/cn-tables.ts in dev and build). The @theme scales in
+// styles/index.css register our custom `text-*` type tokens, so `text-body` is a font size and
+// never swallows a text colour. Same static-class rule as Tailwind: no `"p-" + size` strings.
+export const cn = createCn(tables);

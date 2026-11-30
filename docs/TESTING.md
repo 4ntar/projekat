@@ -192,6 +192,11 @@ Setup: build web and API, migrate and seed `mojgrad_e2e`, start Mailpit and the 
 | `analytics.spec.ts` | Range switching; table toggle; insufficient-data state; value changes after a resolution |
 | `news.spec.ts` | News renders from the mock source; with the mock source down, the page shows the stale notice and the home page is unaffected |
 | `a11y.spec.ts` | axe on every page in §8.2 (fails on serious/critical); **keyboard-only report creation**; reduced-motion emulation |
+| `pwa.spec.ts` (built, Phase 10) | T-PWA-01 manifest + icons installable; T-PWA-02 the service worker caches the shell and public reference data, never private API responses (signed in, after personal pages); T-PWA-03 offline reload of a visited page shows the cached shell and the offline banner |
+| `wizard-offline.spec.ts` (built, Phase 10) | T-PWA-04 local-draft label; offline the photo upload is disabled with its reason as accessible description |
+| `keyboard-reflow.spec.ts` (built, Phase 10) | T-KBD-01 skip link; T-KBD-02 radio-group filters (one tab stop, arrows); T-KBD-03 dialog focus trap and return on Escape; T-KBD-04 keyboard-only start of a report; T-REFLOW-01 no horizontal scrolling at 320 and 640 px; T-MOTION-01/02 OS and in-app reduced motion |
+
+**Status (Phase 10):** `pwa`, `wizard-offline`, `a11y` (T-A11Y-01/02) and `keyboard-reflow` specs exist and pass in the projects `desktop` (1440 × 900) and `mobile` (Pixel 7), both running the locally installed Google Chrome (`channel: "chrome"`, no browser download). WebKit is not configured yet. The stack is started by `playwright.config.ts`: API on :4100 against `mojgrad_e2e` (migrated and freshly seeded by `e2e/global-setup.ts`, guarded to `*_e2e` names), production build served by `vite preview` on :4174 with the blank test tile; every request to another host is aborted and fails the test (`e2e/support/test.ts`).
 | `visual-capture.spec.ts` | §8 screenshot matrix plus automated layout checks |
 | `demo-scenario.spec.ts` | The **17-step presentation scenario** (`USER_FLOWS.md` §5) across three browser contexts (citizen A, citizen B, officer) |
 
@@ -276,6 +281,8 @@ Each gate reviews the contact sheet against `DESIGN_SYSTEM.md` §15 (the 16-poin
 | Screen readers | NVDA + Chrome (Windows), VoiceOver + Safari (iOS), TalkBack + Chrome (Android) on: home, report creation, report detail, map list mode, workspace queue | Phase gates (manual checklist in `docs/A11Y_CHECKLIST.md`) |
 | Contrast | Token pair checker in CI (`DESIGN_SYSTEM.md` §2) | Every PR |
 
+Phase 10 results and the list of what was **not** verified (screen readers, real-device zoom, forced colours): `docs/ACCESSIBILITY.md`. The planned `docs/A11Y_CHECKLIST.md` is that file's §3.
+
 ---
 
 ## 10. Performance testing
@@ -289,6 +296,8 @@ Each gate reviews the contact sheet against `DESIGN_SYSTEM.md` §15 (the 16-poin
 | Query plans | `EXPLAIN (ANALYZE, BUFFERS)` for the hot queries (`DATABASE_DESIGN.md` §6.1) on ×10 and 100k datasets | `docs/PERFORMANCE.md` |
 
 Targets from spec §29 are **targets**. Unmet targets are documented with the cause and the next step, never hidden. There is no field data (no real users), and the document says so.
+
+Phase 10 tooling: `apps/web/scripts/bundle-report.mjs` (budgets), `lighthouserc.cjs` + `scripts/lighthouse-summary.mjs` (`lhci collect`, mobile preset, 3 runs), `apps/api/prisma/perf/scale-reports.sql` + `apps/api/scripts/perf-measure.mjs` (sequential `fetch` timing instead of autocannon; ×10 and 100k datasets in a disposable `mojgrad_perf_test`). API regression for the queue at scale: **T-WS-QUEUE-01** (`apps/api/test/workspace-queue.int.test.ts`).
 
 ---
 

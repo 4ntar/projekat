@@ -571,10 +571,12 @@ Filters, sort, search, map viewport and selected report live in the **URL search
 
 ### 8.7 PWA and offline
 
-- `vite-plugin-pwa` (generateSW): precaches the app shell and hashed assets, serves an offline fallback page, and uses stale-while-revalidate only for **public, unauthenticated** GETs (cities, categories).
-- **Never cached by the service worker:** authenticated API responses, `/api/v1/auth/*`, map tiles (provider policy), uploads.
-- Drafts: IndexedDB (`idb-keyval`) stores the form state and compressed photo blobs. The draft UI says "Nije poslano — sačuvano samo na ovom uređaju" until the API confirms creation.
-- An online/offline banner (`navigator.onLine` plus failed-fetch detection). Submit is disabled offline, with a clear explanation. No background sync in P1. It is a P2 option where supported.
+- `vite-plugin-pwa` (generateSW, as built in Phase 10): precaches only the **app shell** (index.html, the entry JS and CSS, the two Inter files Bosnian needs, icons, manifest, Aurora image; ~1 MB). Other hashed assets (route chunks) are cached on first use (cache-first). Offline navigations get the cached `index.html`; the SPA then shows its offline banner and error states (no separate offline page). Stale-while-revalidate only for **public, unauthenticated** GETs: `/api/v1/cities`, `/api/v1/cities/:slug`, `/api/v1/categories`. Rules: `apps/web/src/pwa/cache-policy.ts` (unit-tested). TanStack Query uses `networkMode: "offlineFirst"` so offline queries try once and can be answered from that cache.
+- **Never cached by the service worker:** authenticated API responses, `/api/v1/auth/*`, map tiles (provider policy), uploads under `/media`. Verified in Chrome by T-PWA-02.
+- Updates: `registerType: "prompt"`; a toast offers "Osvježi" (no automatic reload that could interrupt a report). The first install claims the open tab.
+- Drafts: IndexedDB (`idb-keyval`) stores the form state and references to photos already uploaded (photos upload immediately, so adding photos is disabled offline with an explanation). The wizard says "Nije poslano. Sačuvano samo na ovom uređaju." while a draft exists and the device accepted it.
+- An online/offline banner (`navigator.onLine`) in every shell. Submit is disabled offline, with a clear explanation. No background sync in P1. It is a P2 option where supported.
+- Install: Chromium's `beforeinstallprompt` is captured at startup; a dismissible card on the city home and Settings → Aplikacija offer installation only when the browser can actually install (iOS gets the Share → Add to Home Screen steps).
 
 ### 8.8 Performance budget (initial, revised after the Phase 1 measurement)
 

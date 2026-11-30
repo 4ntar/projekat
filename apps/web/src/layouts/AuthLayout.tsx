@@ -4,6 +4,7 @@ import { Link, Outlet } from "react-router";
 import { Logo } from "@/components/brand/Logo";
 import { Aurora } from "@/components/effects/Aurora";
 import { HeroScene } from "@/components/effects/Scene3D";
+import { OfflineBanner } from "@/components/patterns/OfflineBanner";
 import { SkipLink } from "./SkipLink";
 
 /** Focused auth layout: form card on the right; on desktop a glass brand panel with the 3D scene. */
@@ -40,6 +41,7 @@ export function AuthLayout() {
         </div>
       </aside>
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+        <OfflineBanner />
         <div className="flex h-16 items-center px-5 pt-[env(safe-area-inset-top)] lg:hidden">
           <Link to="/" className="rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
             <Logo />

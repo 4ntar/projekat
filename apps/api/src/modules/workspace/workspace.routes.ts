@@ -125,18 +125,43 @@ export function workspaceRoutes(deps: AppDeps) {
               : query.assigned === "me"
                 ? { assignments: { some: { endedAt: null, assignedById: actor!.userId } } }
                 : {};
-        const rows = await db.report.findMany({
-          where: {
-            cityId: city.id,
-            ...visible,
-            status: { in: query.status?.length ? query.status : [...ACTIVE_STATUSES] },
-            ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
-            ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
-            ...(query.minAgeDays ? { createdAt: { lt: new Date(now.getTime() - query.minAgeDays * DAY_MS) } } : {}),
-            ...(query.q ? { OR: [{ title: { contains: query.q, mode: "insensitive" as const } }, { addressText: { contains: query.q, mode: "insensitive" as const } }, ...(/^\d+$/.test(query.q) ? [{ number: Number(query.q) }] : [])] } : {}),
-            ...(query.institution ? { assignments: { some: { endedAt: null, institution: { slug: query.institution } } } } : assignedFilter),
-            ...(query.department ? { assignments: { some: { endedAt: null, departmentId: query.department } } } : {}),
-          },
+        const where = {
+          cityId: city.id,
+          ...visible,
+          status: { in: query.status?.length ? query.status : [...ACTIVE_STATUSES] },
+          ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
+          ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
+          ...(query.minAgeDays ? { createdAt: { lt: new Date(now.getTime() - query.minAgeDays * DAY_MS) } } : {}),
+          ...(query.q ? { OR: [{ title: { contains: query.q, mode: "insensitive" as const } }, { addressText: { contains: query.q, mode: "insensitive" as const } }, ...(/^\d+$/.test(query.q) ? [{ number: Number(query.q) }] : [])] } : {}),
+          ...(query.institution ? { assignments: { some: { endedAt: null, institution: { slug: query.institution } } } } : assignedFilter),
+          ...(query.department ? { assignments: { some: { endedAt: null, departmentId: query.department } } } : {}),
+        };
+        // 1) Score every matching report from a narrow projection (the priority formula lives only in
+        //    @mojgrad/shared), 2) sort, 3) load full rows for the requested page only. Ranking and total
+        //    stay correct at any queue size (an earlier `take: 2000` without ORDER BY scored an arbitrary subset).
+        const [candidates, categoryDefaults] = await Promise.all([
+          db.report.findMany({ where, select: { id: true, severity: true, categoryId: true, createdAt: true, upvoteCount: true, downvoteCount: true, estimatedResolutionAt: true } }),
+          db.category.findMany({ select: { id: true, defaultSeverity: true } }),
+        ]);
+        const defaultSeverity = new Map(categoryDefaults.map((c) => [c.id, c.defaultSeverity as AssessedSeverity]));
+        const scored = candidates.map((r) => ({
+          r,
+          p: priorityScore({ severity: r.severity, categoryDefaultSeverity: defaultSeverity.get(r.categoryId) ?? "MEDIUM", createdAt: r.createdAt, now, upvotes: r.upvoteCount, downvotes: r.downvoteCount }),
+        }));
+        const byDue = (x: (typeof scored)[number]) => x.r.estimatedResolutionAt?.getTime() ?? Number.POSITIVE_INFINITY;
+        scored.sort((a, b) =>
+          query.sort === "oldest"
+            ? a.r.createdAt.getTime() - b.r.createdAt.getTime()
+            : query.sort === "newest"
+              ? b.r.createdAt.getTime() - a.r.createdAt.getTime()
+              : query.sort === "due"
+                ? byDue(a) - byDue(b)
+                : b.p.score - a.p.score || a.r.createdAt.getTime() - b.r.createdAt.getTime(),
+        );
+        const total = scored.length;
+        const pageScored = scored.slice((query.page - 1) * query.pageSize, query.page * query.pageSize);
+        const details = await db.report.findMany({
+          where: { id: { in: pageScored.map((s) => s.r.id) } },
           select: {
             id: true,
             number: true,
@@ -161,24 +186,12 @@ export function workspaceRoutes(deps: AppDeps) {
               select: { dueAt: true, department: { select: { id: true, name: true } }, institution: { select: { slug: true, name: true, logoKey: true, verification: true } } },
             },
           },
-          take: 2000,
         });
-        const scored = rows.map((r) => ({
-          r,
-          p: priorityScore({ severity: r.severity, categoryDefaultSeverity: r.category.defaultSeverity as AssessedSeverity, createdAt: r.createdAt, now, upvotes: r.upvoteCount, downvotes: r.downvoteCount }),
-        }));
-        const byDue = (x: (typeof scored)[number]) => x.r.estimatedResolutionAt?.getTime() ?? Number.POSITIVE_INFINITY;
-        scored.sort((a, b) =>
-          query.sort === "oldest"
-            ? a.r.createdAt.getTime() - b.r.createdAt.getTime()
-            : query.sort === "newest"
-              ? b.r.createdAt.getTime() - a.r.createdAt.getTime()
-              : query.sort === "due"
-                ? byDue(a) - byDue(b)
-                : b.p.score - a.p.score || a.r.createdAt.getTime() - b.r.createdAt.getTime(),
-        );
-        const total = scored.length;
-        const page = scored.slice((query.page - 1) * query.pageSize, query.page * query.pageSize);
+        const detailById = new Map(details.map((d) => [d.id, d]));
+        const page = pageScored.flatMap(({ r: c, p }) => {
+          const r = detailById.get(c.id);
+          return r ? [{ r, p }] : []; // a row deleted between the two reads simply drops out
+        });
         return {
           body: {
             data: page.map(({ r, p }) => {

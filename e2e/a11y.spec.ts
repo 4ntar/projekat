@@ -1,0 +1,80 @@
+// Automated accessibility pass (WCAG 2.2 A/AA rules in axe-core) over every major page, per role,
+// on desktop and mobile. Serious and critical violations fail the test; the report lists every page.
+// Reduced motion: fading entrance animations would otherwise make axe sample half-transparent text.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { ACCOUNTS, expect, signIn, test } from "./support/test.ts";
+
+test.use({ reducedMotion: "reduce" });
+
+type Finding = { page: string; id: string; impact: string; help: string; targets: string[] };
+
+async function scan(page: Page, path: string, findings: Finding[]): Promise<void> {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator('[data-slot="skeleton"], .animate-pulse').first()).toHaveCount(0, { timeout: 10_000 }).catch(() => undefined);
+  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  for (const v of result.violations) {
+    findings.push({ page: path, id: v.id, impact: v.impact ?? "unknown", help: v.help, targets: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) });
+  }
+}
+
+function report(findings: Finding[]): string {
+  return findings.map((f) => `${f.page}  [${f.impact}] ${f.id}: ${f.help}\n      ${f.targets.join("\n      ")}`).join("\n");
+}
+
+function expectNoSerious(findings: Finding[]): void {
+  const serious = findings.filter((f) => f.impact === "serious" || f.impact === "critical");
+  const minor = findings.filter((f) => !serious.includes(f));
+  if (minor.length) {
+    test.info().annotations.push({ type: "axe (moderate/minor)", description: report(minor) });
+    console.log(`axe moderate/minor findings:\n${report(minor)}`);
+  }
+  expect(serious, report(serious)).toEqual([]);
+}
+
+test("T-A11Y-01 public pages have no serious axe violations", async ({ page, request }) => {
+  const reports = await (await request.get("/api/v1/reports?city=sarajevo&limit=1")).json();
+  const number = reports.data[0].number as number;
+  const findings: Finding[] = [];
+  for (const path of [
+    "/",
+    "/o-platformi",
+    "/gradovi",
+    "/sarajevo",
+    "/sarajevo/prijave",
+    "/sarajevo/rijeseno",
+    "/sarajevo/mapa",
+    "/sarajevo/analitika",
+    "/sarajevo/vijesti",
+    "/sarajevo/institucije",
+    "/institucije/gradska-uprava-sarajevo",
+    `/prijave/${number}`,
+    "/izvori-podataka",
+    "/privatnost",
+    "/uslovi-koristenja",
+    "/prijavi-se",
+    "/registracija",
+    "/zaboravljena-lozinka",
+    "/ne-postoji-ovakva-stranica",
+  ]) {
+    await scan(page, path, findings);
+  }
+  expectNoSerious(findings);
+});
+
+const ROLE_PAGES = {
+  citizen: ["/profil", "/postavke", "/moje-prijave", "/aktivnosti", "/prijavi"],
+  staff: ["/radni-prostor", "/radni-prostor/prijave", "/radni-prostor/ponovno-otvaranje", "/radni-prostor/obavjestenja"],
+  moderator: ["/moderacija"],
+  admin: ["/admin"],
+} as const;
+
+for (const [role, paths] of Object.entries(ROLE_PAGES) as [keyof typeof ROLE_PAGES, readonly string[]][]) {
+  test(`T-A11Y-02 ${role} pages have no serious axe violations`, async ({ page }) => {
+    await signIn(page, ACCOUNTS[role]);
+    const findings: Finding[] = [];
+    for (const path of paths) await scan(page, path, findings);
+    expectNoSerious(findings);
+  });
+}

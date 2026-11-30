@@ -32,7 +32,9 @@ export function PublicShell({ hideFooter = false, fullBleed = false }: { hideFoo
           <main
             id="main"
             tabIndex={-1}
-            className={cn("flex-1 outline-none", fullBleed ? "min-h-0" : hideFooter && "pb-[calc(var(--app-bottomnav-h)+1.5rem)] lg:pb-0")}
+            // min-h-dvh keeps the footer below the first screen, so content arriving never pushes it
+            // down in view (Lighthouse measured a 0.40 layout shift from that on report detail).
+            className={cn("flex-1 outline-none", fullBleed ? "min-h-0" : hideFooter ? "pb-[calc(var(--app-bottomnav-h)+1.5rem)] lg:pb-0" : "min-h-dvh")}
           >
             <VerifyEmailBanner />
             <Outlet />

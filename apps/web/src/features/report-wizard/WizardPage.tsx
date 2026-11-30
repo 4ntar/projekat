@@ -2,7 +2,7 @@ import { LIMITS } from "@mojgrad/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { ArrowLeft, ArrowRight, Check, Send, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, HardDrive, Send, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
@@ -12,6 +12,7 @@ import { Orb, Pin3D } from "@/components/effects/Scene3D";
 import { insideBbox } from "@/components/map/map-config";
 import { FormAlert, applyServerErrors } from "@/components/forms/FormField";
 import { ErrorState } from "@/components/patterns/ErrorState";
+import { OfflineBanner } from "@/components/patterns/OfflineBanner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentCitySlug } from "@/features/cities/city-preference";
@@ -19,6 +20,7 @@ import { categoriesQuery, useCategories, useCityDetail } from "@/features/cities
 import { useLessMotion } from "@/features/preferences/motion";
 import { useCreateReport } from "@/features/reports/reports-api";
 import { useSession } from "@/features/session/session";
+import { useOnlineStatus } from "@/hooks/use-online-status";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { clearDraft, emptyDraft, isDraftMeaningful, loadDraft, saveDraft, type ReportDraft } from "./draft";
@@ -88,6 +90,9 @@ export function Component() {
   const [pendingRestore, setPendingRestore] = useState<ReportDraft | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [created, setCreated] = useState<number | null>(null);
+  // True once IndexedDB accepted the draft: only then may the UI say it is kept on this device.
+  const [savedOnDevice, setSavedOnDevice] = useState(false);
+  const online = useOnlineStatus();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Load (or offer to restore) the device draft once the city is known.
@@ -118,7 +123,7 @@ export function Component() {
     setDraft((d) => {
       if (!d) return d;
       const next = { ...d, ...patch };
-      void saveDraft(next);
+      void saveDraft(next).then(setSavedOnDevice);
       return next;
     });
   }, []);
@@ -189,6 +194,7 @@ export function Component() {
       <Aurora intensity="soft" />
       <title>{`${t("wizard.title")} · MojGrad.ba`}</title>
       <header className="glass sticky top-0 z-30 border-x-0 border-t-0 border-b-ink-900/[0.06] pt-[env(safe-area-inset-top)]">
+        <OfflineBanner />
         <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-4">
           <Button variant="tertiary" size="icon-sm" aria-label={t("wizard.close")} onClick={() => void navigate(c ? `/${c.slug}` : "/")}>
             <X className="size-5" aria-hidden="true" />
@@ -218,6 +224,7 @@ export function Component() {
                 size="lg"
                 onClick={() => {
                   setDraft(pendingRestore);
+                  setSavedOnDevice(true); // it was just read back from this device
                   setPendingRestore(null);
                 }}
               >
@@ -266,6 +273,7 @@ export function Component() {
             </div>
             {key === "review" && (
               <div className="mt-5 space-y-3">
+                {!online && <FormAlert tone="info">{t("wizard.offline.submit")}</FormAlert>}
                 {!verified && <FormAlert tone="info">{t("wizard.verifyRequired")}</FormAlert>}
                 {submitError && <FormAlert>{submitError}</FormAlert>}
               </div>
@@ -273,6 +281,12 @@ export function Component() {
           </main>
 
           <footer className="glass fixed inset-x-0 bottom-0 z-30 border-x-0 border-b-0 border-t-ink-900/[0.06] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {draft && savedOnDevice && isDraftMeaningful(draft) && (
+              <p className="mx-auto flex max-w-2xl items-center gap-1.5 px-4 pt-2 text-caption font-semibold text-ink-600">
+                <HardDrive className="size-3.5 shrink-0" aria-hidden="true" />
+                {t("wizard.offline.draftLocal")}
+              </p>
+            )}
             <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 pt-3">
               {step > 0 && (
                 <Button variant="secondary" size="lg" className="px-5" onClick={() => goTo(step - 1)} aria-label={t("wizard.back")}>
@@ -281,7 +295,7 @@ export function Component() {
                 </Button>
               )}
               {key === "review" ? (
-                <Button size="lg" className="flex-1" loading={create.isPending} disabled={!verified} onClick={() => void submit()}>
+                <Button size="lg" className="flex-1" loading={create.isPending} disabled={!verified || !online} onClick={() => void submit()}>
                   <Send aria-hidden="true" />
                   {t("wizard.submit")}
                 </Button>

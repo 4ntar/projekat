@@ -8,6 +8,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
+import { Segmented } from "@/components/patterns/Segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -112,23 +113,21 @@ export function Component() {
       <title>{`${t("moderation.title")} · MojGrad.ba`}</title>
       <h1 className="text-h1 text-ink-900">{t("moderation.title")}</h1>
       <p className="mt-2 text-body-lg text-ink-700">{t("moderation.lead")}</p>
-      <div role="radiogroup" aria-label={t("flag.reason")} className="mt-5 flex flex-wrap gap-2">
-        {(["", ...FLAG_REASONS] as const).map((r) => (
-          <button
-            key={r || "all"}
-            type="button"
-            role="radio"
-            aria-checked={reason === r}
-            onClick={() => (setReason(r), setPage(1))}
-            className={cn(
-              "h-10 rounded-full px-4 text-body-sm font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300",
-              reason === r ? "bg-ink-900 text-white" : "glass text-ink-700 shadow-xs",
-            )}
-          >
-            {r ? t(`flag.reasons.${r}.label`) : t("moderation.all")} <span className="tabular opacity-70">{r ? (summary.data?.byReason[r] ?? 0) : (summary.data?.open ?? 0)}</span>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        variant="chips"
+        className="mt-5"
+        label={t("flag.reason")}
+        value={reason}
+        options={(["", ...FLAG_REASONS] as const).map((r) => ({
+          value: r,
+          label: (
+            <>
+              {r ? t(`flag.reasons.${r}.label`) : t("moderation.all")} <span className="tabular opacity-80">{r ? (summary.data?.byReason[r] ?? 0) : (summary.data?.open ?? 0)}</span>
+            </>
+          ),
+        }))}
+        onChange={(r) => (setReason(r), setPage(1))}
+      />
       <div className="mt-6">
         {queue.isError ? (
           <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />

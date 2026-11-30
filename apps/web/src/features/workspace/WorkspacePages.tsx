@@ -19,7 +19,7 @@ import { useReopenRequests, useReviewFeedback, useWorkspaceCity, useWorkspaceOve
 
 const BAND_TONE: Record<string, string> = {
   CRITICAL: "bg-coral-600 text-white",
-  HIGH: "bg-orange-500 text-white",
+  HIGH: "bg-orange-700 text-white", // 5.9:1; Orange 500 with white was 2.9:1
   MEDIUM: "bg-amber-100 text-amber-700",
   LOW: "bg-ink-100 text-ink-700",
 };
@@ -220,7 +220,7 @@ export function QueueComponent() {
                       <td className="px-4 py-3">
                         <StatusPill status={r.status} size="sm" />
                       </td>
-                      <td className="max-w-[12rem] truncate px-4 py-3 text-ink-700">{r.assignment ? (r.assignment.department?.name ?? r.assignment.institution.name) : <span className="text-ink-500">{t("workspace.assigned.unassigned")}</span>}</td>
+                      <td className="max-w-[12rem] truncate px-4 py-3 text-ink-700">{r.assignment ? (r.assignment.department?.name ?? r.assignment.institution.name) : <span className="text-ink-600">{t("workspace.assigned.unassigned")}</span>}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-ink-700">
                         {t("workspace.ageDays", { count: r.ageDays })}
                         {r.estimatedResolutionAt && (

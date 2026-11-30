@@ -11,7 +11,7 @@ import type {
   UpdateReportBody,
   UploadedImage,
 } from "@mojgrad/shared";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, buildUrl, getCsrfToken } from "@/lib/api/client";
 
 export interface FeedFilters {
@@ -56,13 +56,16 @@ export function useReportFeed(filters: FeedFilters, enabled = true) {
   });
 }
 
-export function useReport(number: number | undefined) {
-  return useQuery({
-    queryKey: reportKeys.detail(number ?? 0),
-    enabled: !!number,
+/** Shared by useReport and the route loader that starts the request while the page's code loads. */
+export const reportQuery = (number: number) =>
+  queryOptions({
+    queryKey: reportKeys.detail(number),
     queryFn: () => api<{ data: ReportDetail }>(`/reports/ref/${number}`).then((r) => r.data),
     retry: (count, err) => !(err instanceof ApiError && (err.status === 404 || err.status === 403)) && count < 2,
   });
+
+export function useReport(number: number | undefined) {
+  return useQuery({ ...reportQuery(number ?? 0), enabled: !!number });
 }
 
 export function useCreateReport() {

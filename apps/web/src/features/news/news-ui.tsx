@@ -57,9 +57,10 @@ export function AnnouncementCard({ a, now, compact = false, className }: { a: An
   const long = a.body.length > 220;
   return (
     // `relative` keeps the sr-only labels inside the card, so they cannot widen a horizontal scroller.
-    <article className={cn("surface-card relative p-5", phase === "ended" && "opacity-80", className)}>
+    // Ended items are marked by the "Završeno" pill and a muted icon; fading the text would break contrast.
+    <article className={cn("surface-card relative p-5", className)}>
       <div className="flex items-start gap-3">
-        <AnnouncementTypeIcon type={a.type} />
+        <AnnouncementTypeIcon type={a.type} className={phase === "ended" ? "opacity-50 grayscale" : undefined} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption font-bold text-ink-600 uppercase">
             {t(`news.types.${a.type}`)}

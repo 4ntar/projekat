@@ -27,7 +27,7 @@ function Section({ id, title, link, linkLabel, children }: { id: string; title: 
 }
 
 /** Latest, most-supported open, and recently resolved reports. Sections with no data stay hidden. */
-export function HomeReportSections({ citySlug }: { citySlug: string }) {
+export function HomeReportSections({ citySlug, afterLatest }: { citySlug: string; afterLatest?: ReactNode }) {
   const { t } = useTranslation();
   const latest = useReportFeed({ city: citySlug, sort: "newest", limit: 8 });
   const priorities = useReportFeed({
@@ -61,6 +61,7 @@ export function HomeReportSections({ citySlug }: { citySlug: string }) {
           </ul>
         </Section>
       )}
+      {afterLatest}
       {priorityItems.length > 0 && (
         <Section id="priorities-title" title={t("homeFeed.priorities")} link={`/${citySlug}/prijave?sort=most_supported&status=open`} linkLabel={t("actions.seeAll")}>
           <ol className="surface-card divide-y divide-ink-100 overflow-hidden p-1.5">
@@ -74,7 +75,7 @@ export function HomeReportSections({ citySlug }: { citySlug: string }) {
       )}
       {resolvedItems.length > 0 && (
         <Section id="resolved-title" title={t("homeFeed.resolved")} link={`/${citySlug}/rijeseno`} linkLabel={t("actions.seeAll")}>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {resolvedItems.map((r) => (
               <li key={r.id}>
                 <ReportFeedCard report={r} className="h-full" />

@@ -18,6 +18,7 @@ import { useCities } from "@/features/cities/cities";
 import { setReducedMotion, useReducedMotionPreference } from "@/features/preferences/motion";
 import { sessionQueryKey } from "@/features/session/session";
 import { setCsrfToken } from "@/lib/api/client";
+import { InstallSection } from "@/pwa/InstallUi";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useChangePassword, useDeleteAccount, useMe, useMySessions, useRevokeSession, useUpdateMe } from "./account-api";
@@ -264,6 +265,9 @@ export function Component() {
           </label>
           <Switch id="motion-toggle" checked={reduceMotion} onCheckedChange={setReducedMotion} />
         </div>
+      </Section>
+      <Section id="aplikacija" title={t("account.sections.app")}>
+        <InstallSection />
       </Section>
       <Section id="brisanje" title={t("account.sections.danger")}>
         <DeleteAccount />

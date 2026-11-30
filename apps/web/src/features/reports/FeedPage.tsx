@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router";
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
+import { Segmented } from "@/components/patterns/Segmented";
 import { ReportFeedCard } from "@/components/patterns/ReportCard";
 import { Button } from "@/components/ui/button";
 import { fieldControlClasses } from "@/components/ui/input";
@@ -105,23 +106,12 @@ export function Component({ mode = "all" }: { mode?: "all" | "resolved" }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!resolved && (
-            <div role="radiogroup" aria-label={t("feed.allStatuses")} className="glass flex rounded-full p-1 shadow-xs">
-              {(["", "open", "progress", "resolved"] as const).map((k) => (
-                <button
-                  key={k || "all"}
-                  type="button"
-                  role="radio"
-                  aria-checked={statusKey === k}
-                  onClick={() => setParam("status", k || null)}
-                  className={cn(
-                    "h-10 rounded-full px-4 text-body-sm font-bold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300",
-                    statusKey === k ? "bg-ink-900 text-white shadow-sm" : "text-ink-700 hover:text-ink-900",
-                  )}
-                >
-                  {k ? t(`feed.statusGroups.${k}`) : t("feed.allStatuses")}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label={t("feed.allStatuses")}
+              value={statusKey}
+              options={(["", "open", "progress", "resolved"] as const).map((k) => ({ value: k, label: k ? t(`feed.statusGroups.${k}`) : t("feed.allStatuses") }))}
+              onChange={(k) => setParam("status", k || null)}
+            />
           )}
           <label className="sr-only" htmlFor="feed-category">
             {t("feed.allCategories")}
@@ -167,7 +157,7 @@ export function Component({ mode = "all" }: { mode?: "all" | "resolved" }) {
         {feed.isError ? (
           <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
         ) : feed.isPending ? (
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }, (_, i) => (
               <li key={i}>
                 <Skeleton className="aspect-[4/5] rounded-[28px]" />
@@ -194,10 +184,10 @@ export function Component({ mode = "all" }: { mode?: "all" | "resolved" }) {
           />
         ) : (
           <>
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {items.map((r, i) => (
                 <li key={r.id} className="animate-pop" style={{ animationDelay: `${Math.min(i % 20, 8) * 30}ms` }}>
-                  <ReportFeedCard report={r} className="h-full" />
+                  <ReportFeedCard report={r} className="h-full" priority={i === 0} />
                 </li>
               ))}
             </ul>

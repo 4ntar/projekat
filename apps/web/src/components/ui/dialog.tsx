@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type * as React from "react";
+import { useReturnFocus } from "./return-focus";
 
 // On phones a dialog rises from the bottom (thumb reach); from `sm` up it is a centred card.
 export const overlayClasses =
@@ -36,12 +37,15 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
+  const focus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Content data-slot="dialog-content" className={cn(modalPanelClasses, "gap-5", className)} {...props}>
+      <DialogPrimitive.Content data-slot="dialog-content" className={cn(modalPanelClasses, "gap-5", className)} {...props} {...focus}>
         <div aria-hidden="true" className="mx-auto -mt-3 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-ink-300 sm:hidden" />
         {children}
         {showCloseButton && (

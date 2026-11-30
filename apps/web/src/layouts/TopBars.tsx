@@ -13,16 +13,18 @@ const iconButton =
 function BellLink({ unread, className }: { unread: number; className?: string }) {
   const { t } = useTranslation();
   return (
-    <Link
-      to="/aktivnosti"
-      className={cn(iconButton, className)}
-      aria-label={unread ? `${t("nav.notifications")} (${unread})` : t("nav.notifications")}
-    >
+    // Named by its content, so the visible count is always part of the accessible name (WCAG 2.5.3):
+    // "Obavijesti 3 nepročitane".
+    <Link to="/aktivnosti" className={cn(iconButton, className)}>
       <Bell className="size-[22px]" strokeWidth={2} aria-hidden="true" />
+      <span className="sr-only">{t("nav.notifications")}</span>
       {unread > 0 && (
-        <span className="absolute top-1.5 right-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] leading-[18px] font-bold text-white tabular ring-2 ring-canvas">
-          {unread > 99 ? "99+" : unread}
-        </span>
+        <>
+          <span className="absolute top-1.5 right-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] leading-[18px] font-bold text-white tabular ring-2 ring-canvas">
+            {unread > 99 ? "99+" : unread}
+          </span>
+          <span className="sr-only"> {t("nav.unread", { count: unread })}</span>
+        </>
       )}
     </Link>
   );

@@ -10,6 +10,7 @@ import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import { bboxBounds, MAX_ZOOM, TILE_ATTRIBUTION, TILE_URL } from "@/components/map/map-config";
 import { ErrorState } from "@/components/patterns/ErrorState";
+import { Segmented } from "@/components/patterns/Segmented";
 import { ReportRowCard } from "@/components/patterns/ReportCard";
 import { StatusPill } from "@/components/patterns/StatusPill";
 import { Button } from "@/components/ui/button";
@@ -171,23 +172,14 @@ export function Component() {
 
         {/* floating filters */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex flex-wrap items-center gap-2">
-          <div role="radiogroup" aria-label={t("feed.allStatuses")} className="glass pointer-events-auto flex rounded-full p-1 shadow-md">
-            {(["", "open", "progress", "resolved"] as const).map((k) => (
-              <button
-                key={k || "all"}
-                type="button"
-                role="radio"
-                aria-checked={statusKey === k}
-                onClick={() => setParam("status", k || null)}
-                className={cn(
-                  "h-9 rounded-full px-3 text-caption font-bold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300 sm:px-4 sm:text-body-sm",
-                  statusKey === k ? "bg-ink-900 text-white" : "text-ink-700 hover:text-ink-900",
-                )}
-              >
-                {k ? t(`feed.statusGroups.${k}`) : t("map.all")}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            size="sm"
+            className="pointer-events-auto shadow-md"
+            label={t("feed.allStatuses")}
+            value={statusKey}
+            options={(["", "open", "progress", "resolved"] as const).map((k) => ({ value: k, label: k ? t(`feed.statusGroups.${k}`) : t("map.all") }))}
+            onChange={(k) => setParam("status", k || null)}
+          />
           <label htmlFor="map-category" className="sr-only">
             {t("feed.allCategories")}
           </label>

@@ -73,7 +73,7 @@ export function Sidebar({ cityName, unread = 0 }: { cityName: string | null; unr
           ))}
           {user && (
             <div className="pt-5">
-              <p className="px-3.5 pb-2 text-overline text-ink-500 uppercase">{t("nav.account")}</p>
+              <p className="px-3.5 pb-2 text-overline text-ink-600 uppercase">{t("nav.account")}</p>
               {ACCOUNT_NAV.map((item) => (
                 <SideLink key={item.key} item={item} citySlug={citySlug} {...(item.key === "activity" ? { badge: unread } : {})} />
               ))}

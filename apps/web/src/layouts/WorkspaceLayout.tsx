@@ -6,6 +6,7 @@ import { SimulationBadge } from "@/components/brand/SimulationBadge";
 import { Aurora } from "@/components/effects/Aurora";
 import { useWorkspaceCity, useWorkspaceContext } from "@/features/workspace/workspace-api";
 import { cn } from "@/lib/utils";
+import { OfflineBanner } from "@/components/patterns/OfflineBanner";
 import { SkipLink } from "./SkipLink";
 
 /** Staff shell: institution context bar, compact navigation, wide content for tables. */
@@ -26,6 +27,7 @@ export function WorkspaceLayout() {
     <div className="relative isolate min-h-dvh">
       <Aurora intensity="soft" fixed />
       <SkipLink />
+      <OfflineBanner />
       <header className="glass sticky top-0 z-30 border-x-0 border-t-0 border-b-ink-900/[0.06]">
         <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-3 px-4 sm:px-6">
           <Link to="/radni-prostor" className="rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
