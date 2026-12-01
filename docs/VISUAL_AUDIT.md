@@ -1,0 +1,130 @@
+# Visual and usability audit (Phase 11)
+
+Protocol: `docs/TESTING.md` §8. Rubric: `docs/DESIGN_SYSTEM.md` §15 (16 anti-generic points) plus
+Nielsen's 10 usability heuristics. Started 2026-12-01.
+
+## Method
+
+- **Capture:** `e2e/visual-capture.spec.ts` drives the e2e stack (production build, seeded
+  `mojgrad_e2e`, local blank map tile, reduced motion, fonts awaited) through the page matrix as guest,
+  citizen, staff, moderator and admin, at **390, 768, 1440 and 1920 px** (full-page screenshots, device
+  scale factor 1), plus a **320 px** overflow pass and an offline-shell capture. All widths use plain
+  viewports (touch enabled at 320/390): the first run used phone emulation at 390, but its full-page
+  screenshots painted the sticky header, pill nav and skip link in the middle of the page, so those
+  artifacts could not be told apart from real defects. The app's layout depends on width only.
+- **Automated checks per page state** (after fonts, skeletons and finite animations have settled):
+  horizontal overflow (also at 320, naming up to three culprit elements), key touch targets
+  (`data-key-action`) ≥ 44 × 44 at 320/390/768, console errors, failed requests and 4xx/5xx responses
+  (the not-found page's 404 is expected), axe serious/critical at 768 and 1920 (1440 and the Pixel 7
+  width are covered by `e2e/a11y.spec.ts`), a text scan for raw i18n keys, raw codes, `{{`,
+  `undefined`, `NaN`, `[object Object]` and Lorem ipsum (identifiers shown on purpose are `<code>` and
+  skipped), and on key pages a 24-step Tab walk that fails when a focused control is covered (e.g. by
+  the pill nav). Controls under 24 × 24 (WCAG 2.5.8) are listed for review.
+- **Review:** `node scripts/visual-contact-sheet.mjs <tag>` builds `artifacts/visual/<tag>/index.html`
+  (every page × width with its check results) and downscaled review sheets; each sheet was reviewed
+  against the rubric and heuristics (dense grids via `--cols` for 768–1920). Screenshots stay in
+  `artifacts/` (not committed); before/after pairs for the main fixes, made with `--compare`, are
+  committed in `docs/visual-audit/`.
+
+## Page matrix coverage
+
+Captured: landing, about, city picker, city home (guest and signed in), map, feed (default, filtered,
+empty), resolved, report detail (submitted, in progress, resolved), analytics (data; small city at 7 days),
+news, institutions, institution profile, data sources, privacy, terms, login, register, forgot password,
+reset and verify without a token, 404, 403, offline shell, notifications (with and without items),
+profile, my reports, settings, the report wizard (all six steps and success), workspace overview,
+queue, report sheet, reopen requests, announcements and the announcement editor, moderation, admin
+(overview, users, institutions, audit).
+
+Not captured, because the state does not exist in the product (yet): edit report (no edit screen; the
+API supports edits while SUBMITTED), saved reports list, workspace analytics, stale news (no external
+feeds, owner decision Q4), a hidden report seen by its author (no hidden seed data), before/after photos
+on a resolved report (the seed has no photos), initiatives (P2), map with a selected marker (selection
+is not in the URL; the list/marker sync is covered by the map's own behaviour, not by a capture).
+
+## Findings
+
+Severity: **high** = looks generic, unfinished or broken, or blocks a task; **medium** = visibly
+unpolished or slows a task; **low** = minor. Rubric numbers refer to `docs/DESIGN_SYSTEM.md` §15,
+heuristics to Nielsen (H1–H10). Evidence: `docs/visual-audit/<page>@<width>.png` (before left, after right).
+
+| ID | Sev. | Page @ width | Finding | Fix | Status |
+|---|---|---|---|---|---|
+| VA-01 | high | landing, onboarding @ all | The step illustration rendered as an empty white card with reduced motion: the "flash" overlay was transparent only through its keyframes, and the reduced-motion rule ends animations at once. | Overlay is transparent by default (`StepVisuals.tsx`). | fixed |
+| VA-02 | high | admin audit @ all | Raw codes as content (`report.created`, entity `report`), English tab "Audit log", and a filter that required knowing the codes (H2, H6). | Bosnian labels for all 41 actions and 14 entity types from one shared vocabulary (`packages/shared/src/audit.ts`), typed into the i18n keys so a missing label fails the build; the code stays as secondary `<code>`; tab "Zapisnik"; the filter is a labelled list. | fixed |
+| VA-03 | high | feed, resolved, city picker, top-bar search, admin users, workspace queue @ all | Search icons invisible: the frosted `.glass` field creates a stacking context that painted over the icon placed before it. | Icons sit above the field (`z-10`). | fixed |
+| VA-04 | medium | feed @ 390 | The status filter scrolled inside its pill with the last option cut off. | Compact segmented size and "Sve" instead of "Svi statusi": all four options fit at 390. | fixed |
+| VA-05 | medium | report detail @ 390, 768 | Follow, save, share and the support panel came after the whole timeline and comment thread. | Three-block grid: summary, then the action panel, then timeline and comments; the panel stays a sticky aside from 1024. Actions are 44 px tall on touch widths. | fixed |
+| VA-06 | medium | feed, home, my reports, report detail @ all | A report without a photo got a full 4:3 placeholder (16:9 hero on the detail page, about 390 px tall at 1440), so photo-less feeds were walls of empty tinted boxes and the detail title sat low. | A short category banner when there is no photo: 5:2 on cards, 5:2 / 3:1 on the detail page. | fixed |
+| VA-07 | medium | admin @ 390 | Tabs wrapped onto two lines; the tab list had no arrow-key support (WAI-ARIA tabs). | One row (compact type on phones, scrolls only below 360 px), roving tab stop with arrows / Home / End, tab–panel links. | fixed |
+| VA-08 | medium | workspace queue @ 390, 768 | An 860 px table in a scroller: titles cut mid-word, status and assignment off-screen; the four filters stacked as a ragged column. | Compact rows (the overview's) below 1024 px, the table from 1024; filters two per row on phones. | fixed |
+| VA-09 | medium | workspace @ 390 | The nav scroller cut off the current tab ("Ponovno otvara…" while on that page). | On phones inactive tabs show their icon only (name kept for screen readers, tooltip on hover); the current tab keeps its label. All four fit. | fixed |
+| VA-10 | medium | report wizard @ all | Every step change waited 220 ms on an empty panel (exit fade before the next step); axe also measured text mid-fade. Breaks the "no exit animations that delay navigation" rule. | The old step leaves at once; the new step still eases in. | fixed |
+| VA-11 | medium | wizard location @ all | The rounded map card clipped the tile attribution in its corner (attribution must stay visible, ARCHITECTURE G-15). | Attribution inset as a small pill inside rounded map cards. | fixed |
+| VA-12 | medium | report wizard @ all | A decorative 3D orb floated on every step (on top of long titles at 390, e.g. "Možda je već prijavljeno") and the restore-draft screen used the 3D pin. DESIGN_SYSTEM §8.2 lists the wizard under "never" for 3D (rubric 5). | Both removed; the restore screen uses the empty-state icon badge. | fixed |
+| VA-13 | low | login, register, announcement editor @ all | Checkboxes were 22 × 22 px (WCAG 2.5.8 minimum is 24). | 24 px. | fixed |
+| VA-14 | low | institution profile @ all | The "too few reports" note used a hard-coded 5, not the shared `KPI_MIN_N` the API uses to withhold the medians. | Uses `KPI_MIN_N`. | fixed |
+| VA-15 | low | city home (offline, nothing cached) @ 390 | Lists stay as skeletons until the connection returns; only the offline banner explains why. | None yet: the service worker caches the app shell only (`docs/PERFORMANCE.md`), so there is no data to show. | open (accepted) |
+| VA-16 | — | announcement editor @ all | Date and time fields show the browser's own format (`mm/dd/yyyy` in the English Chrome used here). Chrome uses the device locale on a Bosnian phone; a page cannot set it. | — | limitation |
+| VA-17 | — | wizard location @ 390 | The first run measured a 398 px scroll width. A direct probe (phone emulation and plain viewport, dev server) measured 390 px with only clipped decoration and map tiles past the edge. Attributed to the emulated full-page screenshot. | 390 px captures use plain viewports. | not reproduced |
+| VA-18 | low | analytics @ all | "Riješeno" (resolved during the period, any creation date) sits next to "Stopa rješavanja · X od Y" (only reports created in the period) with a different count and no definition in "Kako računamo", although the page promises one for every number (H2, H10). | Definition added to the methodology list, saying why the two counts can differ. | fixed |
+| VA-19 | medium | city picker @ all | With no city chosen, every city item in the sidebar and the pill nav pointed at the picker, so all of them showed (and announced) as the current page at once. | Such placeholder links are never marked current (`aria-current="false"`, no active style). | fixed |
+| VA-20 | medium | 404 for a one-segment URL @ all | `/ne-postoji-ovakva-stranica` matches the city route, so the nav took the bad slug as the city: "Početna" showed as current and every nav link led to another 404. | The current city ignores a URL slug that is not in the city list (once the list is loaded). | fixed |
+| VA-21 | low | wizard review @ all | Without an address the location row showed bare coordinates as its value, and the photo row was labelled with the step's imperative title ("Dodaj fotografije"). | "Označeno na mapi" with the coordinates as secondary text; row label "Fotografije". | fixed |
+| VA-22 | low | admin users, admin audit @ 390 | The admin tables scroll sideways on phones; the role selector and the action column start off-screen. All controls stay reachable. | None yet (a stacked phone layout for the admin tables). | open (accepted) |
+| VA-23 | low | admin audit @ all | Entity IDs were shortened to their first 8 characters, which for UUIDv7 is the timestamp: entries a minute apart showed the same "ID" (seen in the final capture). | The last 8 characters (random part), full ID on hover. | fixed |
+| VA-24 | medium | admin audit @ 390, 768 | The table scrolls sideways there but holds no focusable control (pagination disabled on one page), so keyboard users could not scroll it (axe `scrollable-region-focusable`, WCAG 2.1.1; caught by the admin re-capture). | The scroller is a focusable, labelled region with a visible focus ring. | fixed |
+
+## Evidence
+
+Before/after pairs in `docs/visual-audit/` (made with `node scripts/visual-contact-sheet.mjs after --compare before …`):
+`landing@390` (VA-01) · `admin-audit@390`, `admin-audit@1440` (VA-02, VA-07, VA-23) · `feed@390` (VA-03, VA-04,
+VA-06) · `detail-in-progress@390`, `detail-in-progress@1440` (VA-05, VA-06) · `ws-queue@390` (VA-03, VA-08,
+VA-09) · `ws-reopen@390` (VA-09) · `wizard-3-location@390` (VA-11, VA-12) · `wizard-5-similar@390` (VA-10,
+VA-12) · `wizard-6-review@390` (VA-10, VA-21) · `city-picker@1440` (VA-19) · `not-found@1440` (VA-20).
+The "before" side of the 390 pairs comes from the phone-emulated first run, so some show the sticky header
+or skip link mid-page; those are the capture artifacts described under Method, not defects.
+
+## Rubric pass (final captures)
+
+Visual review of every captured page at the four widths; "pass" means no "yes" left on that point.
+
+| # | Point (DESIGN_SYSTEM §15) | Result |
+|---|---|---|
+| 1 | shadcn defaults, missing v2 signatures | Pass. Capsule buttons with a lip, white cards on the canvas and bold type throughout. The stock `components/ui/tabs.tsx` is unused. |
+| 2 | Identical card grids, cards in cards | Pass. Photo cards only for reports (feeds, my reports); institutions, notifications, news and the staff queue are lists or a table. |
+| 3 | Off-palette gradients, stock illustrations | Pass by visual check (not a code audit): CTA, brand and highlight gradients only; the onboarding illustration carries its "Ilustracija" tag. |
+| 4 | Glass outside floating chrome | Pass. Glass on the pill nav, sidebar, top bars, sticky footers, filter capsules and search fields; no glass content cards. |
+| 5 | 3D or aurora on task screens | Pass after VA-12. 3D stays on onboarding, auth (from 1024 px) and the home highlight cards; the soft aurora is the shell canvas (§8.2). |
+| 6 | Emoji icons, mixed strokes, unlabeled icon buttons | Pass. Lucide icons only; icon-only controls are named (axe clean), the phone workspace tabs also have tooltips. |
+| 7 | English, Title Case, inconsistent terms | Pass after VA-02 and VA-21. |
+| 8 | Fabricated numbers, dead buttons, fake interaction | Pass. Numbers come from the e2e database; demo content is labelled (banner, "Simulacija", demo news note); analytics shows its denominators and withholds medians below 5 (VA-18 adds the missing definition). |
+| 9 | Weak hierarchy | Pass. One primary action per region; KPI tiles lead with one number; page purpose is stated in each lead. |
+| 10 | Contrast, small text, long lines | Pass. axe clean at 768 and 1920 (`a11y.spec.ts` covers 1440 and Pixel 7); reading pages cap line length. |
+| 11 | Rainbow overload | Pass. Status pills and category tints coexist on cards; filtered feeds get colourful but stay legible. |
+| 12 | Desktop emptiness at 1440/1920 | Pass. Content containers cap width; news, activity, legal pages and settings are centred reading columns and the wizard a centred focus column, by design. |
+| 13 | Layout shift, spinners, missing states | Pass with VA-15 open (offline lists without cache stay skeletons). Empty and error states captured: empty feed, no notifications, empty moderation queue, 403, 404. |
+| 14 | Default Leaflet markers, missing attribution | Pass after VA-11. Brand pins and clusters; attribution visible on every map. |
+| 15 | Overflow, touch targets, covered focus | Pass. No overflow at 320 or 390, key targets ≥ 44 px, and the 24-step focus walk on the key pages (city home, feed, report detail, login) never lands under a sticky bar. |
+| 16 | Motion that delays or ignores reduced motion | Pass after VA-01 and VA-10. |
+
+Heuristics (Nielsen) that produced findings: H1 visibility of system status (VA-19, VA-20), H2 match with the real world (VA-02, VA-21), H4 consistency (VA-09, VA-19), H6 recognition rather than recall (VA-02), H8 minimalist design (VA-06), H10 help and documentation (VA-18).
+
+## Automated results
+
+| Run | Screenshots | Checked states | Defects | Notes |
+|---|---|---|---|---|
+| before (2026-12-01) | 202 | 168 | 31 | Fewer checked states because some flows stopped early (e.g. the wizard's duplicate-report rejection at 768+, fixed in the spec by a different report per width). 4 real (VA-02 raw codes); 1 emulation artifact (VA-17); 24 console lines for the expected 404 of the not-found page and 2 focus-check false positives, both harness noise: the spec now tracks 4xx responses instead of the console line and waits two frames before measuring focus. |
+| intermediate (first fixes) | 205 | 204 | 8 | 4 × VA-02 (secondary code line, now `<code>` and skipped by the text scan), 4 × axe contrast on wizard steps 5–6 measured mid-fade (VA-10). |
+| final (all fixes, 2026-12-01) | 205 | 204 | 0 | 21 of 21 capture tests passed (6.3 min). The 320 px pass found no overflow. After VA-23 the admin pages were re-captured (with citizen 390/768 first, so the audit log has rows): axe caught VA-24; after its fix 6 of 6 passed with 0 defects. |
+
+## Limitations
+
+Rendered in desktop Chrome on Windows only. Not verified: real iOS Safari (safe areas, the sticky
+wizard footer above the keyboard, backdrop-filter quality), Android Chrome on a real device, high-DPR
+rendering (captures use a device scale factor of 1), Apple's SF Pro rendering (Windows renders Inter),
+screen readers (see `docs/ACCESSIBILITY.md` §3), dark mode (not designed; the app is light only).
+
+Capture artifact still present: a few full-page captures (e.g. report detail at 390) paint the sticky
+header and the skip link mid-page. A direct probe of that page at 390 px measured scroll 0, focus on
+`main` and the skip link hidden, so it comes from the capture sequence, not from the app.

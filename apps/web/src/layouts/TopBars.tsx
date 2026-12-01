@@ -90,7 +90,7 @@ export function DesktopTopBar({ unread = 0 }: { unread?: number }) {
           if (city) void navigate(`/${city}/prijave${q ? `?q=${encodeURIComponent(q)}` : ""}`);
         }}
       >
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-ink-500" aria-hidden="true" />
+        <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-[18px] -translate-y-1/2 text-ink-500" aria-hidden="true" />
         <input
           name="q"
           type="search"

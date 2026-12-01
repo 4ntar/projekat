@@ -1,4 +1,5 @@
 import type { InstitutionListItem, InstitutionProfile } from "@mojgrad/shared";
+import { KPI_MIN_N } from "@mojgrad/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, ChevronRight, Clock, Globe, Mail, MapPin, Phone, Siren, Timer, TrendingUp, Users } from "lucide-react";
 import type { ReactNode } from "react";
@@ -116,7 +117,7 @@ export function ProfileComponent() {
     );
   }
   const s = p.stats;
-  const few = s.n < 5;
+  const few = s.n < KPI_MIN_N; // same threshold the API uses to withhold the medians
   const contacts = [
     p.publicPhone && { icon: <Phone className="size-4" aria-hidden="true" />, label: p.publicPhone, href: `tel:${p.publicPhone.replace(/\s/g, "")}` },
     p.emergencyPhone && { icon: <Siren className="size-4" aria-hidden="true" />, label: p.emergencyPhone, href: `tel:${p.emergencyPhone.replace(/\s/g, "")}` },

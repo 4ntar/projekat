@@ -158,6 +158,7 @@ A hand-built fixture city (about 40 reports with explicit timestamps, statuses, 
 | BottomSheet | Buttons change snap points (non-drag alternative); Esc collapses; focus management in the modal variant |
 | KpiTile / ChartCard | Delta text and arrow (not colour only); insufficient-data state; table toggle renders the same data |
 | Guards | Guest → sign-in prompt; citizen → access denied on staff routes |
+| Navigation (`layouts/nav.test.tsx`) | T-NAV-01 while no city is chosen, no city item is the current page; T-NAV-02 only a known city in the URL drives the nav (a one-segment 404 URL does not; the URL is trusted while the city list loads) |
 | i18n | `bs` plural forms for counts 1, 2, 5, 11, 21, 22, 25; date and number formats |
 
 ### 5.2 Rules
@@ -195,10 +196,10 @@ Setup: build web and API, migrate and seed `mojgrad_e2e`, start Mailpit and the 
 | `pwa.spec.ts` (built, Phase 10) | T-PWA-01 manifest + icons installable; T-PWA-02 the service worker caches the shell and public reference data, never private API responses (signed in, after personal pages); T-PWA-03 offline reload of a visited page shows the cached shell and the offline banner |
 | `wizard-offline.spec.ts` (built, Phase 10) | T-PWA-04 local-draft label; offline the photo upload is disabled with its reason as accessible description |
 | `keyboard-reflow.spec.ts` (built, Phase 10) | T-KBD-01 skip link; T-KBD-02 radio-group filters (one tab stop, arrows); T-KBD-03 dialog focus trap and return on Escape; T-KBD-04 keyboard-only start of a report; T-REFLOW-01 no horizontal scrolling at 320 and 640 px; T-MOTION-01/02 OS and in-app reduced motion |
-
-**Status (Phase 10):** `pwa`, `wizard-offline`, `a11y` (T-A11Y-01/02) and `keyboard-reflow` specs exist and pass in the projects `desktop` (1440 × 900) and `mobile` (Pixel 7), both running the locally installed Google Chrome (`channel: "chrome"`, no browser download). WebKit is not configured yet. The stack is started by `playwright.config.ts`: API on :4100 against `mojgrad_e2e` (migrated and freshly seeded by `e2e/global-setup.ts`, guarded to `*_e2e` names), production build served by `vite preview` on :4174 with the blank test tile; every request to another host is aborted and fails the test (`e2e/support/test.ts`).
-| `visual-capture.spec.ts` | §8 screenshot matrix plus automated layout checks |
+| `visual-capture.spec.ts` (built, Phase 11) | §8 screenshot matrix (51 page states × 390/768/1440/1920, 320 overflow pass, offline shell) plus automated layout checks; desktop project only, it builds its own contexts per width |
 | `demo-scenario.spec.ts` | The **17-step presentation scenario** (`USER_FLOWS.md` §5) across three browser contexts (citizen A, citizen B, officer) |
+
+**Status (Phase 11):** `pwa`, `wizard-offline`, `a11y` (T-A11Y-01/02) and `keyboard-reflow` specs exist and pass in the projects `desktop` (1440 × 900) and `mobile` (Pixel 7), both running the locally installed Google Chrome (`channel: "chrome"`, no browser download). WebKit is not configured yet. The stack is started by `playwright.config.ts`: API on :4100 against `mojgrad_e2e` (migrated and freshly seeded by `e2e/global-setup.ts`, guarded to `*_e2e` names), production build served by `vite preview` on :4174 with the blank test tile; every request to another host is aborted and fails the test (`e2e/support/test.ts`). `visual-capture` (Phase 11) runs in the `desktop` project only (`VISUAL_TAG=<tag> npx playwright test e2e/visual-capture.spec.ts --project=desktop`); its results are in `docs/VISUAL_AUDIT.md`.
 
 ### 6.3 Demo-scenario spec
 
@@ -246,19 +247,21 @@ Landing · City selection · City home (guest and signed in) · Map (default, ma
 
 `e2e/visual-capture.spec.ts` iterates the matrix × widths **[390, 768, 1440, 1920]** (and 320 for overflow only):
 
-- Deterministic state: e2e seed, `page.clock` fixed, reduced motion on, fonts awaited (`document.fonts.ready`), map tiles from the local test tile set.
-- Output: `artifacts/visual/<git-sha>/<page>@<width>.png` (full page) plus a contact-sheet HTML index. Uploaded as a CI artifact.
+- State: `mojgrad_e2e` reseeded per run, reduced motion on, fonts awaited (`document.fonts.ready`), no skeletons left, finite animations finished, map tiles from the local test tile set, every non-local request aborted. The clock is not frozen: relative times ("prije 14 sati") follow the run.
+- Viewports: plain viewports at every width, touch enabled at 320/390, device scale factor 1. Phone emulation is not used because its full-page screenshots paint sticky and fixed bars mid-page; the layout depends on width only.
+- Run: `VISUAL_TAG=<tag> npx playwright test e2e/visual-capture.spec.ts --project=desktop` (about 7 minutes).
+- Output: `artifacts/visual/<tag>/<page>@<width>.png` (full page) and `report-<role>-<width>.json` (check results). `node scripts/visual-contact-sheet.mjs <tag>` prints the defect summary and writes `index.html` plus downscaled review sheets; `--compare <before-tag> --pages … --widths …` writes before/after evidence to `docs/visual-audit/`. No CI upload yet (CI arrives with Phase 13).
 
 ### 8.4 Automated checks per screenshot
 
 | Check | Rule |
 |---|---|
-| Horizontal overflow | `document.documentElement.scrollWidth <= innerWidth` at every width (320 included) |
-| Touch targets | Elements tagged `data-key-action` have a bounding box ≥ 44 × 44 on mobile widths |
-| Console and network | No console errors. No failed requests (except deliberately mocked failures). |
-| Accessibility | axe: no serious/critical violations |
-| Text | No visible `{{`, `undefined`, `NaN`, `Lorem`, or raw i18n keys (regex scan of `innerText`) |
-| Focus | A keyboard tab-through on key pages never lands on an element hidden under sticky bars (focused element rect fully inside the visible viewport) |
+| Horizontal overflow | `document.documentElement.scrollWidth <= innerWidth` at every width (320 included); a failure names up to three culprit elements |
+| Touch targets | Elements tagged `data-key-action` have a bounding box ≥ 44 × 44 at 320, 390 and 768. Other controls under 24 × 24 (WCAG 2.5.8) are listed for review, not failed. |
+| Console and network | No console errors (the browser's own "Failed to load resource" line is skipped; 4xx/5xx responses are tracked separately, the not-found page's 404 is expected). No failed requests. |
+| Accessibility | axe: no serious/critical violations at 768 and 1920 (1440 and Pixel 7 are covered by `a11y.spec.ts`) |
+| Text | No visible `{{`, `undefined`, `NaN`, `[object Object]`, `Lorem`, raw i18n keys or raw codes (regex scan of `innerText`). Identifiers shown on purpose are marked up as `<code>` and skipped. |
+| Focus | 24 Tab presses on key pages never land on an element hidden under sticky bars (focused element rect fully inside the visible viewport) |
 
 ### 8.5 Human review
 

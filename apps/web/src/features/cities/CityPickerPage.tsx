@@ -24,7 +24,7 @@ export function Component() {
       <h1 className="text-h1 text-ink-900">{t("cityPicker.title")}</h1>
       <p className="mt-2 max-w-2xl text-body-lg text-ink-700">{t("cityPicker.subtitle")}</p>
       <div className="relative mt-6 max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+        <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-ink-500" aria-hidden="true" />
         <input
           type="search"
           value={query}

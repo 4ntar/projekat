@@ -25,7 +25,10 @@ export interface NavItem {
   end?: boolean;
 }
 
-const cityPath = (citySlug: string | null, sub = "") => (citySlug ? `/${citySlug}${sub}` : "/gradovi");
+/** Where city pages point before a city is chosen. Such a link is never the "current" page (all of them would be). */
+export const CITY_PICKER_PATH = "/gradovi";
+
+const cityPath = (citySlug: string | null, sub = "") => (citySlug ? `/${citySlug}${sub}` : CITY_PICKER_PATH);
 
 export const PRIMARY_NAV: NavItem[] = [
   { key: "home", icon: Home, to: (c) => cityPath(c), end: true },

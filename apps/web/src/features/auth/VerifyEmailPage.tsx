@@ -25,7 +25,7 @@ function ResendForm() {
       <FormField label={t("auth.email")} error={form.formState.errors.email?.message}>
         {(control) => <Input {...control} {...form.register("email")} type="email" autoComplete="email" inputMode="email" />}
       </FormField>
-      <Button type="submit" size="lg" className="w-full" loading={resend.isPending}>
+      <Button data-key-action type="submit" size="lg" className="w-full" loading={resend.isPending}>
         {t("auth.verify.resend")}
       </Button>
     </form>

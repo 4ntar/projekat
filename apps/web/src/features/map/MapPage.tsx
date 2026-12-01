@@ -213,7 +213,7 @@ export function Component() {
           {selected && <Preview point={selected} onClose={() => setSelected(null)} />}
           {!selected && (
             <Button asChild size="lg" className="pointer-events-auto self-center shadow-glow">
-              <Link to="/prijavi">
+              <Link to="/prijavi" data-key-action>
                 <Plus aria-hidden="true" strokeWidth={2.75} />
                 {t("actions.reportProblem")}
               </Link>

@@ -53,6 +53,7 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
     >
       <button
         type="button"
+        data-key-action={size === "md" || undefined}
         aria-pressed={myVote === 1}
         aria-disabled={!interactive || undefined}
         aria-describedby={describedBy}
@@ -80,6 +81,7 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
       <span aria-hidden="true" className="h-5 w-px bg-ink-200" />
       <button
         type="button"
+        data-key-action={size === "md" || undefined}
         aria-pressed={myVote === -1}
         aria-disabled={!interactive || undefined}
         aria-describedby={describedBy}

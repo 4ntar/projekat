@@ -37,6 +37,30 @@ function PriorityBadge({ row }: { row: WorkspaceReportRow }) {
   );
 }
 
+/** Compact report row (overview list; the queue below `lg`, where its table would be cut off). */
+function QueueRow({ row: r, onOpen }: { row: WorkspaceReportRow; onOpen: (number: number) => void }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      data-queue-row=""
+      onClick={() => onOpen(r.number)}
+      className="flex w-full items-center gap-3 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300"
+    >
+      <PriorityBadge row={r} />
+      <CategoryGlyph iconKey={r.category.iconKey} group={r.category.group} size="sm" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body-sm font-bold text-ink-900">{r.title}</span>
+        <span className="block truncate text-caption text-ink-600">
+          #{r.number} · {r.location.adminUnit?.name ?? r.location.addressText ?? "—"} · {t("workspace.ageDays", { count: r.ageDays })}
+        </span>
+        <StatusPill status={r.status} size="sm" className="mt-1.5 sm:hidden" />
+      </span>
+      <StatusPill status={r.status} size="sm" className="hidden shrink-0 sm:inline-flex" />
+    </button>
+  );
+}
+
 function Tile({ icon, label, value, to, tone }: { icon: ReactNode; label: string; value: number | undefined; to: string; tone: string }) {
   return (
     <Link to={to} className="surface-card group flex flex-col gap-3 p-5 transition-[transform,box-shadow] duration-200 outline-none hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-brand-300">
@@ -85,17 +109,7 @@ export function OverviewComponent() {
         <ul className="mt-4 divide-y divide-ink-100">
           {(top.data?.data ?? []).slice(0, 6).map((r) => (
             <li key={r.id}>
-              <button type="button" onClick={() => setOpen(r.number)} className="flex w-full items-center gap-3 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
-                <PriorityBadge row={r} />
-                <CategoryGlyph iconKey={r.category.iconKey} group={r.category.group} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-body-sm font-bold text-ink-900">{r.title}</span>
-                  <span className="block truncate text-caption text-ink-600">
-                    #{r.number} · {r.location.adminUnit?.name ?? r.location.addressText ?? "—"} · {t("workspace.ageDays", { count: r.ageDays })}
-                  </span>
-                </span>
-                <StatusPill status={r.status} size="sm" className="hidden sm:inline-flex" />
-              </button>
+              <QueueRow row={r} onOpen={setOpen} />
             </li>
           ))}
         </ul>
@@ -142,7 +156,7 @@ export function QueueComponent() {
       <h1 className="text-h1 text-ink-900">{t("workspace.queue")}</h1>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+          <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
           <input
             type="search"
             value={query}
@@ -160,12 +174,13 @@ export function QueueComponent() {
             ["sort", t("workspace.filters.sort"), [["priority", t("workspace.sort.priority")], ["oldest", t("workspace.sort.oldest")], ["newest", t("workspace.sort.newest")], ["due", t("workspace.sort.due")]]],
           ] as const
         ).map(([key, label, options]) => (
-          <label key={key} className="flex items-center">
+          // Two per row on phones (a ragged column of four otherwise), natural width from `sm`.
+          <label key={key} className="flex min-w-0 flex-[1_1_calc(50%-0.25rem)] items-center sm:flex-none">
             <span className="sr-only">{label}</span>
             <select
               value={params.get(key) ?? options[0][0]}
               onChange={(e) => set(key, e.target.value === options[0][0] ? null : e.target.value)}
-              className={cn(fieldControlClasses, "h-12 w-auto rounded-full px-4 pr-10 text-body-sm font-semibold")}
+              className={cn(fieldControlClasses, "h-12 w-full rounded-full px-4 pr-10 text-body-sm font-semibold sm:w-auto")}
             >
               {options.map(([value, text]) => (
                 <option key={value} value={value}>
@@ -186,7 +201,14 @@ export function QueueComponent() {
           <EmptyState icon={CheckCheck} title={t("workspace.emptyQueue")} />
         ) : (
           <div className="surface-card overflow-hidden">
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-ink-100 px-4 lg:hidden">
+              {data.data.map((r) => (
+                <li key={r.id}>
+                  <QueueRow row={r} onOpen={setOpen} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto lg:block">
               <table className="w-full min-w-[860px] text-left text-body-sm">
                 <thead className="bg-ink-50 text-caption font-bold text-ink-600 uppercase">
                   <tr>
@@ -206,7 +228,7 @@ export function QueueComponent() {
                         <PriorityBadge row={r} />
                       </td>
                       <td className="max-w-[22rem] px-4 py-3">
-                        <button type="button" onClick={() => setOpen(r.number)} className="flex items-center gap-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
+                        <button type="button" data-queue-row="" onClick={() => setOpen(r.number)} className="flex items-center gap-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
                           <CategoryGlyph iconKey={r.category.iconKey} group={r.category.group} size="sm" />
                           <span className="min-w-0">
                             <span className="block truncate font-bold text-ink-900">{r.title}</span>

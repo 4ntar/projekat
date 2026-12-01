@@ -69,7 +69,7 @@ export function LocationPicker({ value, bbox, onChange, className }: LocationPic
   };
 
   return (
-    <div className={cn("relative isolate overflow-hidden rounded-[28px] bg-ink-100 shadow-card ring-1 ring-ink-900/5", className)}>
+    <div className={cn("map-inset relative isolate overflow-hidden rounded-[28px] bg-ink-100 shadow-card ring-1 ring-ink-900/5", className)}>
       <MapContainer
         center={[value.lat, value.lng]}
         zoom={16}

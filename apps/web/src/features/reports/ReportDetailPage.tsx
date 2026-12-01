@@ -57,7 +57,8 @@ function Gallery({ report }: { report: ReportDetail }) {
   const [open, setOpen] = useState<number | null>(null);
   const images = report.images.filter((i) => i.kind === "EVIDENCE");
   if (images.length === 0) {
-    return <MediaPlaceholder iconKey={report.category.iconKey} group={report.category.group} className="aspect-[4/3] h-auto w-full rounded-[28px] sm:aspect-[16/9]" />;
+    // No photo: a slim category banner, so the title and description are not pushed below the fold.
+    return <MediaPlaceholder iconKey={report.category.iconKey} group={report.category.group} className="aspect-[5/2] h-auto w-full rounded-[28px] sm:aspect-[3/1]" />;
   }
   const [first, ...rest] = images;
   const current = open !== null ? images[open] : null;
@@ -194,8 +195,10 @@ export function Component() {
         <p className="mb-4 rounded-2xl bg-warning-tint px-4 py-3 text-body-sm font-semibold text-warning-fg">{t("report.hidden", { reason: r.hiddenReason ?? "" })}</p>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-        <div className="min-w-0 space-y-6">
+      {/* Three blocks so phones read: description → support and follow → timeline and comments (voting
+          used to sit below every comment). On desktop the panel spans the right column and stays sticky. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start">
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
           <Gallery report={r} />
           <header>
             <div className="flex flex-wrap items-center gap-2">
@@ -224,16 +227,9 @@ export function Component() {
               </Link>
             )}
           </section>
-          <section aria-labelledby="timeline-title" className="surface-card p-6" id="tok">
-            <h2 id="timeline-title" className="text-h3 text-ink-900">
-              {t("report.timeline")}
-            </h2>
-            <Timeline className="mt-5" entries={toTimeline(r.history, t)} next={next} />
-          </section>
-          <Comments report={{ id: r.id, number: r.number, commentCount: r.commentCount }} canComment={r.permissions.canComment} />
         </div>
 
-        <aside className="min-w-0 space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)]">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-[calc(var(--app-header-h)+1rem)] lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <section className="surface-card p-5">
             <p className="text-overline text-ink-600 uppercase">{t("report.support")}</p>
             <div className="mt-3 flex items-center justify-between gap-3">
@@ -251,8 +247,10 @@ export function Component() {
             <div className="mt-4 flex flex-wrap gap-2">
               {user && r.isFollowing !== null && (
                 <Button
+                  data-key-action
                   variant={r.isFollowing ? "subtle" : "secondary"}
                   size="sm"
+                  className="h-11 lg:h-9"
                   aria-pressed={r.isFollowing}
                   title={t("engagement.followHint")}
                   onClick={() => follow.mutate(!r.isFollowing)}
@@ -262,12 +260,12 @@ export function Component() {
                 </Button>
               )}
               {user && r.isSaved !== null && (
-                <Button variant={r.isSaved ? "subtle" : "secondary"} size="sm" aria-pressed={r.isSaved} onClick={() => save.mutate(!r.isSaved)}>
+                <Button variant={r.isSaved ? "subtle" : "secondary"} size="sm" className="h-11 lg:h-9" aria-pressed={r.isSaved} onClick={() => save.mutate(!r.isSaved)}>
                   {r.isSaved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}
                   {r.isSaved ? t("engagement.saved") : t("engagement.save")}
                 </Button>
               )}
-              <Button variant="secondary" size="sm" onClick={() => void share()}>
+              <Button variant="secondary" size="sm" className="h-11 lg:h-9" onClick={() => void share()}>
                 {"share" in navigator ? <Share2 aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 {t("report.share")}
               </Button>
@@ -332,6 +330,16 @@ export function Component() {
           </section>
           {r.isDemo && demoMode && <p className="px-2 text-caption text-ink-600">{t("report.demoNote")}</p>}
         </aside>
+
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
+          <section aria-labelledby="timeline-title" className="surface-card p-6" id="tok">
+            <h2 id="timeline-title" className="text-h3 text-ink-900">
+              {t("report.timeline")}
+            </h2>
+            <Timeline className="mt-5" entries={toTimeline(r.history, t)} next={next} />
+          </section>
+          <Comments report={{ id: r.id, number: r.number, commentCount: r.commentCount }} canComment={r.permissions.canComment} />
+        </div>
       </div>
     </article>
   );

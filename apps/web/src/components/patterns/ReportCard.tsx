@@ -69,7 +69,8 @@ export function ReportFeedCard({ report, onVote, onToggleSave, voteDisabledReaso
         className,
       )}
     >
-      <div className="relative aspect-[4/3] overflow-hidden rounded-[22px] bg-ink-100">
+      {/* Photos get 4:3; a report without one gets a short category banner instead of a big empty box. */}
+      <div className={cn("relative overflow-hidden rounded-[22px] bg-ink-100", report.coverImage ? "aspect-[4/3]" : "aspect-[5/2]")}>
         <ReportImage
           report={report}
           priority={priority}

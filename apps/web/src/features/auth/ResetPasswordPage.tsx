@@ -64,7 +64,7 @@ export function Component() {
         <FormField label={t("auth.reset.confirm")} error={errors.confirm?.message}>
           {(control) => <PasswordInput {...control} {...form.register("confirm")} autoComplete="new-password" />}
         </FormField>
-        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+        <Button data-key-action type="submit" size="lg" className="w-full" loading={isSubmitting}>
           {t("auth.reset.submit")}
         </Button>
       </form>

@@ -94,7 +94,7 @@ export function Component({ mode = "all" }: { mode?: "all" | "resolved" }) {
 
       <div className="mt-6 space-y-3">
         <div className="relative max-w-xl">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+          <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-ink-500" aria-hidden="true" />
           <input
             type="search"
             value={query}
@@ -107,9 +107,11 @@ export function Component({ mode = "all" }: { mode?: "all" | "resolved" }) {
         <div className="flex flex-wrap items-center gap-2">
           {!resolved && (
             <Segmented
+              size="sm"
               label={t("feed.allStatuses")}
               value={statusKey}
-              options={(["", "open", "progress", "resolved"] as const).map((k) => ({ value: k, label: k ? t(`feed.statusGroups.${k}`) : t("feed.allStatuses") }))}
+              // "Sve" (not "Svi statusi"): all four options fit a 390 px phone without a clipped scroller.
+              options={(["", "open", "progress", "resolved"] as const).map((k) => ({ value: k, label: k ? t(`feed.statusGroups.${k}`) : t("feed.statusAll") }))}
               onChange={(k) => setParam("status", k || null)}
             />
           )}

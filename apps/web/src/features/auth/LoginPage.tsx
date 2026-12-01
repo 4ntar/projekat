@@ -65,7 +65,7 @@ export function Component() {
             {t("auth.login.forgot")}
           </Link>
         </div>
-        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+        <Button data-key-action type="submit" size="lg" className="w-full" loading={isSubmitting}>
           {t("auth.login.submit")}
         </Button>
       </form>

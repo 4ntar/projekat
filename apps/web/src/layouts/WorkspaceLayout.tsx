@@ -69,21 +69,28 @@ export function WorkspaceLayout() {
             <ArrowUpRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
+        {/* Phones: the four labels do not fit one row, and a scroller clipped the current tab. Inactive tabs show
+            their icon only (label kept for screen readers, tooltip on hover); the current one keeps its label. */}
         <nav aria-label={t("workspace.title")} className="mx-auto flex max-w-[90rem] gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
           {items.map(({ to, end, icon: Icon, label }) => (
             <NavLink
               key={label}
               to={to}
               end={end ?? false}
+              title={label}
               className={({ isActive }) =>
                 cn(
-                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-body-sm font-bold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300",
-                  isActive ? "bg-ink-900 text-white" : "text-ink-700 hover:bg-white/80",
+                  "inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-full text-body-sm font-bold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300 sm:px-4",
+                  isActive ? "bg-ink-900 px-4 text-white" : "px-3 text-ink-700 hover:bg-white/80",
                 )
               }
             >
-              <Icon className="size-4" aria-hidden="true" />
-              {label}
+              {({ isActive }) => (
+                <>
+                  <Icon className="size-4" aria-hidden="true" />
+                  <span className={cn(!isActive && "sr-only sm:not-sr-only")}>{label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>

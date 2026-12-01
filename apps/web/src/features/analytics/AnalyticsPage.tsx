@@ -368,7 +368,7 @@ export function Component() {
           <ChevronDown className="size-5 text-ink-500 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
         <ul className="mt-4 space-y-2 text-body-sm text-ink-700">
-          {(["cohort", "rate", "median", "trend", "time"] as const).map((key) => (
+          {(["cohort", "resolved", "rate", "median", "trend", "time"] as const).map((key) => (
             <li key={key} className="flex gap-2">
               <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-500" aria-hidden="true" />
               {t(`analytics.methodology.${key}`)}

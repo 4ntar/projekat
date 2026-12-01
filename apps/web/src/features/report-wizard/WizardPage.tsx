@@ -8,7 +8,6 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ArchMark } from "@/components/brand/Logo";
 import { Aurora } from "@/components/effects/Aurora";
-import { Orb, Pin3D } from "@/components/effects/Scene3D";
 import { insideBbox } from "@/components/map/map-config";
 import { FormAlert, applyServerErrors } from "@/components/forms/FormField";
 import { ErrorState } from "@/components/patterns/ErrorState";
@@ -217,7 +216,11 @@ export function Component() {
       ) : pendingRestore ? (
         <div className="mx-auto mt-16 w-full max-w-md px-4">
           <div className="surface-card relative overflow-hidden p-7 text-center">
-            <Pin3D className="mx-auto h-24 w-20" />
+            {/* No 3D in the wizard (DESIGN_SYSTEM §8.2): the same static badge as the empty states. */}
+            <span className="relative mx-auto flex size-16 items-center justify-center rounded-full bg-brand-50 text-brand-700" aria-hidden="true">
+              <span className="absolute inset-[-6px] rounded-full border border-dashed border-current opacity-25" />
+              <HardDrive className="size-7" strokeWidth={1.6} />
+            </span>
             <p className="mt-5 text-h3 text-ink-900">{t("wizard.draftFound", { time: formatRelative(new Date(pendingRestore.updatedAt)) })}</p>
             <div className="mt-6 grid gap-3">
               <Button
@@ -260,7 +263,14 @@ export function Component() {
                 </div>
               ) : (
                 <AnimatePresence mode="wait" initial={false}>
-                  <m.div key={key} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+                  {/* The old step leaves at once (an exit fade made every step change wait 220 ms on an empty panel); the new one eases in. */}
+                  <m.div
+                    key={key}
+                    initial={{ opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0 } }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  >
                     {key === "category" && <CategoryStep draft={draft} update={update} city={c} categories={cats} />}
                     {key === "photos" && <PhotosStep draft={draft} update={update} city={c} categories={cats} uploads={uploads} />}
                     {key === "location" && <LocationStep draft={draft} update={update} city={c} categories={cats} />}
@@ -289,25 +299,24 @@ export function Component() {
             )}
             <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 pt-3">
               {step > 0 && (
-                <Button variant="secondary" size="lg" className="px-5" onClick={() => goTo(step - 1)} aria-label={t("wizard.back")}>
+                <Button data-key-action variant="secondary" size="lg" className="px-5" onClick={() => goTo(step - 1)} aria-label={t("wizard.back")}>
                   <ArrowLeft aria-hidden="true" strokeWidth={2.5} />
                   <span className="hidden sm:inline">{t("wizard.back")}</span>
                 </Button>
               )}
               {key === "review" ? (
-                <Button size="lg" className="flex-1" loading={create.isPending} disabled={!verified || !online} onClick={() => void submit()}>
+                <Button data-key-action size="lg" className="flex-1" loading={create.isPending} disabled={!verified || !online} onClick={() => void submit()}>
                   <Send aria-hidden="true" />
                   {t("wizard.submit")}
                 </Button>
               ) : (
-                <Button size="lg" className="flex-1" disabled={!canProceed} onClick={() => goTo(step + 1)}>
+                <Button data-key-action size="lg" className="flex-1" disabled={!canProceed} onClick={() => goTo(step + 1)}>
                   {key === "photos" && draft?.photos.length === 0 && !uploads.busy ? t("wizard.photos.skip") : key === "similar" ? t("wizard.similar.continue") : t("wizard.next")}
                   <ArrowRight aria-hidden="true" strokeWidth={2.5} />
                 </Button>
               )}
             </div>
           </footer>
-          <Orb className="pointer-events-none fixed top-24 right-2 -z-10 size-12 opacity-70" tone="aqua" />
         </>
       )}
     </div>

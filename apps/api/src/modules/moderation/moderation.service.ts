@@ -1,6 +1,6 @@
 // Content flags and moderation (docs/API_DESIGN.md §5.13, SECURITY.md §7). Moderators never
 // delete: they hide or restore, always with a reason, always audited; authors are notified.
-import { FLAG_REASONS, type CreateFlagBody, type FlagQueueItem, type FlagReason, type ModerationActionBody } from "@mojgrad/shared";
+import { FLAG_REASONS, type AuditEntityType, type CreateFlagBody, type FlagQueueItem, type FlagReason, type ModerationActionBody } from "@mojgrad/shared";
 import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
 import { canActAsCitizen, reportPolicy } from "../../core/auth/policies.ts";
@@ -161,7 +161,7 @@ export function createModerationService(deps: AppDeps) {
       await db.$transaction(async (tx) => {
         let authorId: string;
         let reportId: string;
-        let entityType: string;
+        let entityType: AuditEntityType;
         if (body.targetType === "report") {
           const r = await tx.report.findUnique({ where: { id: body.targetId }, select: { id: true, number: true, title: true, authorId: true, contentState: true } });
           if (!r || r.contentState === "DELETED") throw notFound("Prijava nije pronađena.");

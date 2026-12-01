@@ -1,6 +1,7 @@
 import type { Category, CityDetail, CityKind } from "@mojgrad/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api, isApiError } from "@/lib/api/client";
+import { citiesQuery } from "./cities-query";
 import { useCurrentCitySlug } from "./city-preference";
 
 export interface CityGrammar {
@@ -26,14 +27,10 @@ export interface CitySummary {
   activeReports: number;
 }
 
-export const citiesQueryKey = ["cities"] as const;
+export const citiesQueryKey = citiesQuery.queryKey;
 
 export function useCities() {
-  return useQuery({
-    queryKey: citiesQueryKey,
-    queryFn: () => api<{ data: CitySummary[] }>("/cities").then((r) => r.data),
-    staleTime: 60 * 60_000,
-  });
+  return useQuery(citiesQuery);
 }
 
 export function useCurrentCity(): CitySummary | null {

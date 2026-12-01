@@ -87,7 +87,8 @@ export function PhotoVisual() {
           <span className="size-10 rounded-full bg-white" />
         </span>
       </div>
-      <span className="pointer-events-none absolute inset-0 animate-flash bg-white" aria-hidden="true" />
+      {/* opacity-0 at rest: the keyframes flash it; without the animation (reduced motion) it must stay invisible. */}
+      <span className="pointer-events-none absolute inset-0 animate-flash bg-white opacity-0" aria-hidden="true" />
     </Frame>
   );
 }

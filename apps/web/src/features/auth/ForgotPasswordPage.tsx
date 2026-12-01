@@ -52,7 +52,7 @@ export function Component() {
                 <Input {...control} {...form.register("email")} type="email" autoComplete="email" inputMode="email" placeholder={t("auth.emailPlaceholder")} />
               )}
             </FormField>
-            <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+            <Button data-key-action type="submit" size="lg" className="w-full" loading={isSubmitting}>
               {t("auth.forgot.submit")}
             </Button>
           </form>

@@ -3,6 +3,7 @@ export * from "./lifecycle";
 export * from "./search";
 export * from "./scoring";
 export * from "./constants";
+export * from "./audit";
 export * from "./errors";
 export * from "./schemas/common";
 export * from "./schemas/reports";

@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useSession, type SessionUser } from "@/features/session/session";
+import { citiesQuery } from "./cities-query";
 
 const STORAGE_KEY = "mg.city";
 
@@ -19,11 +21,17 @@ export function storeCity(slug: string): void {
   }
 }
 
-/** Current city: the URL wins, then the signed-in user's primary city, then the guest's last choice. */
+/**
+ * Current city: the URL wins, then the signed-in user's primary city, then the guest's last choice.
+ * A URL slug that is not a city (a mistyped link showing the 404 page) is ignored once the list is
+ * loaded; otherwise every nav link would point at `/<that-slug>/…`, another 404.
+ */
 export function useCurrentCitySlug(): string | null {
   const { citySlug } = useParams();
   const { user } = useSession();
-  return citySlug ?? user?.primaryCitySlug ?? readStoredCity();
+  const { data: cities } = useQuery(citiesQuery);
+  const urlCity = citySlug && (!cities || cities.some((c) => c.slug === citySlug)) ? citySlug : undefined;
+  return urlCity ?? user?.primaryCitySlug ?? readStoredCity();
 }
 
 /** Where "home" is: the user's primary city, else the last city chosen on this device, else the picker. */

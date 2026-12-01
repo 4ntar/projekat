@@ -6,27 +6,31 @@ import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { useCurrentCitySlug } from "@/features/cities/city-preference";
 import { useSession } from "@/features/session/session";
-import { ACCOUNT_NAV, ADMIN_NAV, MODERATION_NAV, PRIMARY_NAV, type NavItem } from "./nav-items";
+import { ACCOUNT_NAV, ADMIN_NAV, CITY_PICKER_PATH, MODERATION_NAV, PRIMARY_NAV, type NavItem } from "./nav-items";
 import { Avatar } from "./TopBars";
 
 function SideLink({ item, citySlug, badge }: { item: NavItem; citySlug: string | null; badge?: number }) {
   const { t } = useTranslation();
   const Icon = item.icon;
+  const to = item.to(citySlug);
+  // Before a city is chosen every city page points at the picker; none of them is the current page there.
+  const placeholder = to === CITY_PICKER_PATH;
   return (
     <NavLink
-      to={item.to(citySlug)}
+      to={to}
       end={item.end ?? false}
+      aria-current={placeholder ? "false" : "page"}
       className={({ isActive }) =>
         cn(
           "relative flex h-11 items-center gap-3 rounded-2xl px-3.5 text-body-sm font-semibold transition-[background-color,color] duration-150 outline-none",
           "focus-visible:ring-[3px] focus-visible:ring-brand-300",
-          isActive ? "bg-ink-900 text-white shadow-[0_8px_18px_-10px_rgb(8_15_28/0.7)]" : "text-ink-700 hover:bg-white/80 hover:text-ink-900",
+          isActive && !placeholder ? "bg-ink-900 text-white shadow-[0_8px_18px_-10px_rgb(8_15_28/0.7)]" : "text-ink-700 hover:bg-white/80 hover:text-ink-900",
         )
       }
     >
       {({ isActive }) => (
         <>
-          <Icon className={cn("size-[19px] shrink-0", isActive ? "text-white" : "text-ink-500")} strokeWidth={2.1} aria-hidden="true" />
+          <Icon className={cn("size-[19px] shrink-0", isActive && !placeholder ? "text-white" : "text-ink-500")} strokeWidth={2.1} aria-hidden="true" />
           <span className="truncate">{t(`nav.${item.key}`)}</span>
           {!!badge && (
             <span className="ml-auto min-w-5 rounded-full bg-danger px-1.5 text-center text-[11px] leading-5 font-bold text-white tabular">

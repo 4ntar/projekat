@@ -130,7 +130,7 @@ export function Component() {
             </div>
           )}
         />
-        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+        <Button data-key-action type="submit" size="lg" className="w-full" loading={isSubmitting}>
           {t("auth.register.submit")}
         </Button>
       </form>

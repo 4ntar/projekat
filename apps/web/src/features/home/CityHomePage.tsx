@@ -90,6 +90,7 @@ export function Component() {
         </section>
 
         <Link
+          data-key-action
           to="/prijavi"
           className="group relative flex flex-col justify-between overflow-hidden rounded-[28px] bg-[image:var(--gradient-cta)] p-6 text-white shadow-glow transition-transform duration-200 outline-none hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-brand-300 focus-visible:ring-offset-2 active:scale-[0.99] sm:p-7"
         >

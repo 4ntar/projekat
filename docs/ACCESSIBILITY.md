@@ -37,6 +37,11 @@ was **not** verified.
 - **Offline:** network-only actions (photo upload, sending a report) are disabled with an explanation
   instead of failing (ARCHITECTURE §8.7).
 
+Found later by the Phase 11 visual audit (`docs/VISUAL_AUDIT.md`): the admin tabs had one tab stop per
+tab and no arrow keys (now the WAI-ARIA tabs pattern, VA-07); checkboxes were 22 × 22 px (24 now,
+WCAG 2.5.8, VA-13); with no city chosen every city link in the nav was announced as the current page
+(VA-19); the onboarding illustration rendered blank with reduced motion (VA-01).
+
 ## 3. Not verified (needs a person and real assistive technology)
 
 Automated tools find only part of WCAG issues (meaning, reading order, announcements and many

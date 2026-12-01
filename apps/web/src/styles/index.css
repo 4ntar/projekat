@@ -601,3 +601,12 @@ html[data-motion="reduced"] *::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* Leaflet puts the attribution flush in the corner; inside a rounded map card the radius clips it, and
+   the tile attribution must always stay visible (docs/ARCHITECTURE.md G-15). Inset it as a small pill.
+   Unlayered and one class more specific than leaflet.css, which loads later with the map chunk. */
+.map-inset .leaflet-container .leaflet-control-attribution {
+  margin: 0 12px 10px 0;
+  border-radius: 9999px;
+  padding: 1px 8px;
+}

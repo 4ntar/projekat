@@ -442,7 +442,7 @@ export function ReviewStep({ draft, update, categories, goTo }: StepProps & { go
             </span>
           )}
         </ReviewRow>
-        <ReviewRow label={t("wizard.steps.photos")} onEdit={() => goTo(1)}>
+        <ReviewRow label={t("wizard.review.photos")} onEdit={() => goTo(1)}>
           {draft.photos.length ? (
             <span className="flex gap-2">
               {draft.photos.map((p) => (
@@ -454,7 +454,13 @@ export function ReviewStep({ draft, update, categories, goTo }: StepProps & { go
           )}
         </ReviewRow>
         <ReviewRow label={t("wizard.review.location")} onEdit={() => goTo(2)}>
-          <span className="block font-semibold">{draft.addressText || `${draft.location?.lat.toFixed(5)}, ${draft.location?.lng.toFixed(5)}`}</span>
+          {/* Without an address the pin is the location; coordinates are secondary, not the headline. */}
+          <span className="block font-semibold">{draft.addressText || t("wizard.review.pinOnly")}</span>
+          {!draft.addressText && draft.location && (
+            <span className="block text-body-sm text-ink-600 tabular">
+              {draft.location.lat.toFixed(5)}, {draft.location.lng.toFixed(5)}
+            </span>
+          )}
           {draft.locationNote && <span className="block text-body-sm text-ink-600">{draft.locationNote}</span>}
         </ReviewRow>
         <ReviewRow label={t("wizard.review.text")} onEdit={() => goTo(3)}>

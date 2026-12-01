@@ -1,55 +1,13 @@
 // Append-only audit trail, written in the same transaction as the action (docs/SECURITY.md §11.2).
 import type { Actor } from "../../core/auth/actor.ts";
+import type { AuditAction, AuditEntityType } from "@mojgrad/shared";
 import type { DbClient } from "../../core/db/database.ts";
 
-export const AUDIT_ACTIONS = [
-  "user.registered",
-  "user.email_verified",
-  "user.password_changed",
-  "user.password_reset",
-  "user.deleted",
-  "user.suspended",
-  "user.unsuspended",
-  "user.role_changed",
-  "session.revoked_all",
-  "institution.created",
-  "institution.updated",
-  "institution.verification_changed",
-  "membership.granted",
-  "membership.updated",
-  "membership.revoked",
-  "department.created",
-  "department.updated",
-  "report.created",
-  "report.edited",
-  "report.deleted_by_author",
-  "report.status_changed",
-  "report.triaged",
-  "report.assigned",
-  "report.unassigned",
-  "report.reopen_reviewed",
-  "comment.official_posted",
-  "comment.official_edited",
-  "moderation.flag_resolved",
-  "moderation.content_hidden",
-  "moderation.content_restored",
-  "moderation.image_quarantined",
-  "city.created",
-  "city.updated",
-  "admin_unit.created",
-  "admin_unit.updated",
-  "category.created",
-  "category.updated",
-  "news_source.created",
-  "news_source.updated",
-  "announcement.published",
-  "config.changed",
-] as const;
-export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+export { AUDIT_ACTIONS, type AuditAction } from "@mojgrad/shared";
 
 export interface AuditEntry {
   action: AuditAction;
-  entityType: string;
+  entityType: AuditEntityType;
   entityId: string;
   actor?: Actor | null;
   /** For actions without a request actor (e.g. registration), the subject user. */

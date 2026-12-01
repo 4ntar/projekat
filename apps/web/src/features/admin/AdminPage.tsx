@@ -1,8 +1,8 @@
 import type { AdminInstitution, AdminStats, AdminUser, AuditLogEntry, InstitutionMember, InstitutionVerification, UserRole } from "@mojgrad/shared";
-import { INSTITUTION_VERIFICATIONS, REPORT_STATUSES, USER_ROLES } from "@mojgrad/shared";
+import { AUDIT_ACTIONS, INSTITUTION_VERIFICATIONS, REPORT_STATUSES, USER_ROLES, isAuditAction, isAuditEntityType } from "@mojgrad/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Search, UserMinus, UserPlus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -150,7 +150,7 @@ function Users() {
   return (
     <div className="space-y-4">
       <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+        <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
         <input
           type="search"
           value={q}
@@ -390,9 +390,17 @@ function Audit() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="w-full max-w-xs">
+        <label className="max-w-full">
           <span className="sr-only">{t("admin.audit.action")}</span>
-          <Input value={action} onChange={(e) => (setAction(e.target.value), setPage(1))} placeholder={t("admin.audit.actionPlaceholder")} className="h-11" />
+          {/* Labelled list instead of free text: nobody has to know the codes (the API filters by prefix, so an exact code matches itself). */}
+          <select value={action} onChange={(e) => (setAction(e.target.value), setPage(1))} className={cn(selectClass, "h-11 max-w-full")}>
+            <option value="">{t("admin.audit.allActions")}</option>
+            {AUDIT_ACTIONS.map((a) => (
+              <option key={a} value={a}>
+                {t(`admin.audit.actions.${a}`)}
+              </option>
+            ))}
+          </select>
         </label>
         <Button asChild variant="secondary" size="sm">
           <a href={buildUrl("/admin/audit-logs/export.csv", { action: action.trim() || undefined })} download>
@@ -406,7 +414,10 @@ function Audit() {
       ) : !q.data ? (
         <Skeleton className="h-64 rounded-[28px]" />
       ) : (
-        <div className="surface-card overflow-x-auto">
+        <div className="surface-card overflow-hidden">
+          {/* Scrolls sideways on narrow screens and has no controls inside, so the scroller itself takes focus (keyboard scrolling). */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be focusable (WCAG 2.1.1, axe scrollable-region-focusable) */}
+          <div tabIndex={0} role="region" aria-label={t("admin.tabs.audit")} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300 focus-visible:ring-inset">
           <table className="w-full min-w-[760px] text-left text-body-sm">
             <thead className="bg-ink-50 text-caption font-bold text-ink-600 uppercase">
               <tr>
@@ -428,14 +439,22 @@ function Audit() {
                 <tr key={e.id}>
                   <td className="px-4 py-3 whitespace-nowrap text-ink-700">{formatDateTime(e.occurredAt)}</td>
                   <td className="px-4 py-3">{e.actor?.displayName ?? t("admin.audit.system")}</td>
-                  <td className="px-4 py-3 font-mono text-caption">{e.action}</td>
+                  <td className="px-4 py-3">
+                    <span className="block font-semibold text-ink-900">{isAuditAction(e.action) ? t(`admin.audit.actions.${e.action}`) : e.action}</span>
+                    <code className="block font-mono text-caption text-ink-600">{e.action}</code>
+                  </td>
                   <td className="px-4 py-3 text-caption text-ink-600">
-                    {e.entityType} · <span className="font-mono">{e.entityId.slice(0, 8)}</span>
+                    {isAuditEntityType(e.entityType) ? t(`admin.audit.entities.${e.entityType}`) : e.entityType} ·{" "}
+                    {/* UUIDv7 starts with the timestamp, so the head is the same for entries a minute apart; show the random tail. */}
+                    <code className="font-mono" title={e.entityId}>
+                      {e.entityId.slice(-8)}
+                    </code>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
           <div className="flex items-center justify-between border-t border-ink-100 px-4 py-3 text-body-sm text-ink-700">
             <span>{t("admin.total", { count: q.data.meta.total })}</span>
             <span className="flex gap-2">
@@ -458,25 +477,46 @@ export function Component() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const tab: Tab = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "pregled";
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const select = (k: Tab) => setParams(k === "pregled" ? {} : { tab: k }, { replace: true });
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 sm:px-6 lg:pt-2">
       <title>{`${t("admin.title")} · MojGrad.ba`}</title>
       <h1 className="text-h1 text-ink-900">{t("admin.title")}</h1>
-      <div role="tablist" aria-label={t("admin.title")} className="glass mt-5 inline-flex flex-wrap rounded-full p-1 shadow-xs">
-        {TABS.map((k) => (
+      {/* WAI-ARIA tabs: one tab stop, arrows / Home / End move and activate. One row; scrolls rather than wraps below 360 px. */}
+      <div role="tablist" aria-label={t("admin.title")} className="glass mt-5 inline-flex max-w-full overflow-x-auto rounded-full p-1 shadow-xs">
+        {TABS.map((k, i) => (
           <button
             key={k}
+            ref={(el) => {
+              tabRefs.current[i] = el;
+            }}
+            id={`admin-tab-${k}`}
             type="button"
             role="tab"
             aria-selected={tab === k}
-            onClick={() => setParams(k === "pregled" ? {} : { tab: k }, { replace: true })}
-            className={cn("h-10 rounded-full px-4 text-body-sm font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300", tab === k ? "bg-ink-900 text-white" : "text-ink-700")}
+            aria-controls="admin-panel"
+            tabIndex={tab === k ? 0 : -1}
+            onClick={() => select(k)}
+            onKeyDown={(e) => {
+              const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : null;
+              if (to === null) return;
+              e.preventDefault();
+              const j = (to + TABS.length) % TABS.length;
+              const next = TABS[j];
+              if (next) select(next);
+              tabRefs.current[j]?.focus();
+            }}
+            className={cn(
+              "h-10 shrink-0 rounded-full px-3 text-caption font-bold whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-brand-300 sm:px-4 sm:text-body-sm",
+              tab === k ? "bg-ink-900 text-white" : "text-ink-700 hover:text-ink-900",
+            )}
           >
             {t(`admin.tabs.${k}`)}
           </button>
         ))}
       </div>
-      <div role="tabpanel" className="mt-6">
+      <div role="tabpanel" id="admin-panel" aria-labelledby={`admin-tab-${tab}`} className="mt-6">
         {tab === "pregled" && <Overview />}
         {tab === "korisnici" && <Users />}
         {tab === "institucije" && <Institutions />}
