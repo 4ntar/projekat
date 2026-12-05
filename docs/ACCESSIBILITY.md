@@ -42,6 +42,11 @@ tab and no arrow keys (now the WAI-ARIA tabs pattern, VA-07); checkboxes were 22
 WCAG 2.5.8, VA-13); with no city chosen every city link in the nav was announced as the current page
 (VA-19); the onboarding illustration rendered blank with reduced motion (VA-01).
 
+Found by the E2E specs (`e2e/map.spec.ts` T-MAP-E2E-02): map markers are focusable `role="button"` elements,
+but Leaflet 1.9 forwards Enter and Space only as key events, so a keyboard user could reach a marker and
+not open it. The map page now activates markers on Enter and Space. Analytics KPI tiles are labelled
+groups, so a figure is read with its label.
+
 ## 3. Not verified (needs a person and real assistive technology)
 
 Automated tools find only part of WCAG issues (meaning, reading order, announcements and many

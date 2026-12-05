@@ -1,7 +1,7 @@
 import type { ReportDetail, StatusHistoryEntry } from "@mojgrad/shared";
 import { nextExpectedStatus } from "@mojgrad/shared";
 import type { TFunction } from "i18next";
-import { Bell, BellRing, Bookmark, BookmarkCheck, Building2, CalendarClock, ChevronLeft, ChevronRight, Copy, FlaskConical, MapPin, Share2, Trash2, Users } from "lucide-react";
+import { Bell, BellRing, Bookmark, BookmarkCheck, Briefcase, Building2, CalendarClock, ChevronLeft, ChevronRight, Copy, FlaskConical, MapPin, Share2, Trash2, Users } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
@@ -26,6 +26,7 @@ import { useSession } from "@/features/session/session";
 import { FlagDialog } from "@/features/moderation/FlagDialog";
 import { Comments } from "./Comments";
 import { useToggleFollow, useToggleSave, useVote } from "./engagement-api";
+import { ResolutionFeedback } from "./ResolutionFeedback";
 import { useDeleteReport, useReport } from "./reports-api";
 
 const MiniMap = lazy(() => import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap })));
@@ -265,6 +266,14 @@ export function Component() {
                   {r.isSaved ? t("engagement.saved") : t("engagement.save")}
                 </Button>
               )}
+              {r.permissions.canManage && (
+                <Button asChild variant="secondary" size="sm" className="h-11 lg:h-9">
+                  <Link to={`/radni-prostor/prijave?grad=${r.city.slug}&prijava=${r.number}`}>
+                    <Briefcase aria-hidden="true" />
+                    {t("report.manage")}
+                  </Link>
+                </Button>
+              )}
               <Button variant="secondary" size="sm" className="h-11 lg:h-9" onClick={() => void share()}>
                 {"share" in navigator ? <Share2 aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 {t("report.share")}
@@ -291,6 +300,8 @@ export function Component() {
               )}
             </div>
           </section>
+
+          {r.status === "RESOLVED" && <ResolutionFeedback report={r} />}
 
           <section className="surface-card overflow-hidden p-2">
             <Suspense fallback={<Skeleton className="h-52 rounded-[22px]" />}>

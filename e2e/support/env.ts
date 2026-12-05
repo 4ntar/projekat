@@ -1,5 +1,5 @@
 // The e2e stack: its own database (mojgrad_e2e), API on :4100 and a production preview on :4174 that
-// proxies /api to it. Nothing here talks to the dev stack, OpenStreetMap or Nominatim.
+// proxies /api to it. Nothing here talks to the dev stack, OpenStreetMap or Nominatim; e-mail goes to the local Mailpit.
 import { fileURLToPath } from "node:url";
 
 try {
@@ -40,7 +40,11 @@ export const apiEnv = (): Record<string, string> => ({
   DATABASE_URL: E2E_DATABASE_URL ?? "",
   MIGRATOR_DATABASE_URL: E2E_MIGRATOR_DATABASE_URL ?? "",
   DEMO_MODE: "true",
-  MAIL_DRIVER: "memory",
+  // Local Mailpit (docker compose), read by e2e/support/mail.ts. Delivery is fire-and-forget, so only the
+  // specs that open e-mail links need it running.
+  MAIL_DRIVER: "smtp",
+  SMTP_HOST: "localhost",
+  SMTP_PORT: "1025",
   GEOCODER_PROVIDER: "none",
   JOBS_ENABLED: "false",
   COOKIE_SECURE: "false",

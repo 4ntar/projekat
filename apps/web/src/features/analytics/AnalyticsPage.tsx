@@ -86,9 +86,13 @@ function Delta({ value }: { value: number | null }) {
 }
 
 function Kpi({ label, value, children, accent }: { label: string; value: string; children?: ReactNode; accent?: boolean }) {
+  // A labelled group, so assistive tech reads "Riješeno, 27, …" as one figure.
+  const labelId = useId();
   return (
-    <div className={cn("surface-card relative overflow-hidden p-5", accent && "bg-[image:var(--gradient-cta)] text-white")}>
-      <p className={cn("text-overline uppercase", accent ? "text-white/85" : "text-ink-600")}>{label}</p>
+    <div role="group" aria-labelledby={labelId} className={cn("surface-card relative overflow-hidden p-5", accent && "bg-[image:var(--gradient-cta)] text-white")}>
+      <p id={labelId} className={cn("text-overline uppercase", accent ? "text-white/85" : "text-ink-600")}>
+        {label}
+      </p>
       <p className={cn("mt-2 text-kpi tabular", accent ? "text-white" : "text-ink-900")}>{value}</p>
       {children}
     </div>

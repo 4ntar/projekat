@@ -161,7 +161,17 @@ export function Component() {
                   icon={markerIcon(p.status, selected?.id === p.id)}
                   title={p.title}
                   alt={p.title}
-                  eventHandlers={{ click: () => setSelected(p) }}
+                  eventHandlers={{
+                    click: () => setSelected(p),
+                    // Leaflet makes markers focusable role="button" but forwards Enter/Space only as key
+                    // events, never as a click: activate them here (WCAG 2.1.1).
+                    keydown: (e: L.LeafletKeyboardEvent) => {
+                      if (e.originalEvent.key === "Enter" || e.originalEvent.key === " ") {
+                        e.originalEvent.preventDefault();
+                        setSelected(p);
+                      }
+                    },
+                  }}
                 />
               ))}
             </MarkerClusterGroup>

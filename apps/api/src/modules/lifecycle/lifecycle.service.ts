@@ -129,8 +129,10 @@ export function createLifecycleService(deps: AppDeps) {
             status: to,
             statusChangedAt: now,
             ...(r.firstResponseAt ? {} : { firstResponseAt: now }),
-            ...(to === "RESOLVED" ? { resolvedAt: now } : {}),
-            ...(to === "REOPENED" ? { resolvedAt: null, resolutionCycle: { increment: 1 } } : {}),
+            // resolution_cycle counts resolutions (docs/DATABASE_DESIGN.md: "incremented on every RESOLVED");
+            // feedback is once per user and cycle.
+            ...(to === "RESOLVED" ? { resolvedAt: now, resolutionCycle: { increment: 1 } } : {}),
+            ...(to === "REOPENED" ? { resolvedAt: null } : {}),
             ...(to === "DUPLICATE" ? { duplicateOfId } : r.status === "DUPLICATE" ? { duplicateOfId: null } : {}),
             ...(body.estimatedResolutionAt ? { estimatedResolutionAt: new Date(body.estimatedResolutionAt) } : {}),
           },
@@ -255,7 +257,7 @@ export function createLifecycleService(deps: AppDeps) {
             data: { reportId: r.id, fromStatus: "RESOLVED", toStatus: "REOPENED", changedById: actor.userId, institutionId, reason: note, isPublic: true, feedbackId: fb.id, createdAt: now },
             select: { id: true },
           });
-          await tx.report.update({ where: { id: r.id }, data: { status: "REOPENED", statusChangedAt: now, resolvedAt: null, resolutionCycle: { increment: 1 } } });
+          await tx.report.update({ where: { id: r.id }, data: { status: "REOPENED", statusChangedAt: now, resolvedAt: null } });
           await notifyStatus(tx, r, actor.userId, h.id, "RESOLVED", "REOPENED", institutionId);
         }
         await recordAudit(tx, { action: "report.reopen_reviewed", entityType: "report", entityId: r.id, actor, cityId: r.cityId, metadata: { outcome: body.outcome, feedbackId: fb.id }, requestId: meta.requestId, ip: meta.ip });

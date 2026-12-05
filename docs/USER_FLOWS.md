@@ -295,7 +295,7 @@ List → detail (organiser, endorsement status „Nije službeno odobreno" unles
 | # | Step | Screen | API | Observable result |
 |---|---|---|---|---|
 | 1 | Citizen creates an account | `/registracija` → Mailpit → `/potvrda-emaila` | `POST /auth/register`, `POST /auth/verify-email` | Signed in, verified |
-| 2 | Chooses Sarajevo | City field at registration or `/gradovi` | `PATCH /users/me` | Home shows „Zajedno za ljepše Sarajevo." |
+| 2 | Chooses Sarajevo | City field at registration or `/gradovi` | `PATCH /users/me` | City home: „Šta se dešava u Sarajevu" (stored grammatical form) |
 | 3 | Notices a broken streetlight | `/prijavi` step 1 | `GET /categories` | Category „Pokvarena javna rasvjeta" selected |
 | 4 | Photographs it | Step 3 | `POST /uploads/images` | Thumbnail with progress, stored without EXIF |
 | 5 | Marks the location | Step 4 | `GET /geo/reverse` | Pin plus address text |
@@ -306,9 +306,9 @@ List → detail (organiser, endorsement status „Nije službeno odobreno" unles
 | 10 | Reviews and verifies | Quick-triage sheet | `PATCH /status` (→ VERIFIED) | Timeline updated |
 | 11 | Assigns to a service | Assign control | `PUT /assignment` | „Dodijeljeno: Služba za javnu rasvjetu" |
 | 12 | Status → IN_PROGRESS | Status control + confirm | `PATCH /status` | Timeline: „Radovi u toku" |
-| 13 | Citizen gets a notification | `/aktivnosti` (citizen window) | `GET /notifications/unread-count` (poll) | Badge shows 1. Opens the report. |
+| 13 | Citizen gets a notification | `/aktivnosti` (citizen window) | `GET /notifications/unread-count` (poll) | Badge shows one unread per status change. Opens the report. |
 | 14 | Officer adds an "after" photo | Status sheet | `POST /uploads/images` (RESOLUTION) | Evidence thumbnail |
-| 15 | → RESOLVED | Status control + note | `PATCH /status` (evidence attached) | Before/after visible |
+| 15 | → RESOLVED | Status control + note | `PATCH /status` (evidence attached) | Before/after visible: the citizen's photo in the gallery, the officer's photo on the „Riješeno" timeline entry |
 | 16 | Analytics change | `/sarajevo/analitika` | `GET /analytics/.../summary` | „Riješeno" +1 immediately (cache invalidated) |
 | 17 | Full transparent lifecycle | Report detail | `GET /reports/:id/history` | Timeline: Zaprimljeno → Potvrđeno → Radovi u toku → Riješeno, with institution, reasons, photos, times |
 

@@ -12,7 +12,7 @@ import type {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { reportKeys } from "@/features/reports/reports-api";
-import { api } from "@/lib/api/client";
+import { api, isApiError } from "@/lib/api/client";
 
 type PageMeta = { page: number; pageSize: number; total: number; totalPages: number };
 
@@ -90,6 +90,13 @@ function useStaffMutation<TBody>(path: (id: string) => string, method: "PATCH" |
       void qc.invalidateQueries({ queryKey: ["workspace"] });
       void qc.invalidateQueries({ queryKey: reportKeys.detail(vars.number) });
       void qc.invalidateQueries({ queryKey: ["reports", "feed"] });
+    },
+    // Someone else changed the report meanwhile (409): show its current state instead of the stale one.
+    onError: (err, vars) => {
+      if (isApiError(err) && err.status === 409) {
+        void qc.invalidateQueries({ queryKey: reportKeys.detail(vars.number) });
+        void qc.invalidateQueries({ queryKey: ["workspace"] });
+      }
     },
   });
 }

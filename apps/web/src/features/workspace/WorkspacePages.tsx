@@ -125,7 +125,15 @@ export function QueueComponent() {
   const { city } = useWorkspaceCity();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
-  const [open, setOpen] = useState<number | null>(null);
+  // The open sheet lives in the URL (?prijava=123), so staff can link to it (e.g. from the public report
+  // page) and Back closes it.
+  const open = Number(params.get("prijava")) || null;
+  const setOpen = (n: number | null) => {
+    const next = new URLSearchParams(params);
+    if (n) next.set("prijava", String(n));
+    else next.delete("prijava");
+    setParams(next);
+  };
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);

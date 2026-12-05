@@ -218,6 +218,10 @@ describe("lifecycle (staff)", () => {
     const c = await as("citizen");
     expect((await c.post(`/reports/${r.id}/resolution-feedback`, { type: "NOT_RESOLVED", comment: "I dalje je tu." })).status).toBe(204);
     expectProblem(await c.post(`/reports/${r.id}/resolution-feedback`, { type: "NOT_RESOLVED" }), 409, "FEEDBACK_ALREADY_GIVEN");
+    // The public detail counts it, and the citizen is no longer asked.
+    const detail = await (await as("citizen")).get(`/reports/${r.id}`);
+    expect(detail.body.data.resolutionFeedback).toEqual({ confirmed: 0, notResolved: 1 });
+    expect(detail.body.data.permissions.canGiveFeedback).toBe(false);
     const queue = await (await as("staffSa")).get(`/workspace/reopen-requests?city=${w.sarajevo.slug}`);
     const fb = queue.body.data.find((x: { report: { id: string } }) => x.report.id === r.id);
     expect(fb).toBeTruthy();
@@ -226,8 +230,14 @@ describe("lifecycle (staff)", () => {
     const row = await t.db.report.findUniqueOrThrow({ where: { id: r.id } });
     expect(row.status).toBe("REOPENED");
     expect(row.resolvedAt).toBeNull();
-    expect(row.resolutionCycle).toBe(2);
+    // The cycle counts resolutions (DATABASE_DESIGN): reopening keeps it, resolving again starts cycle 2…
+    expect(row.resolutionCycle).toBe(1);
     expectProblem(await (await as("staffSa")).post(`/reports/${r.id}/resolution-feedback/${fb.feedbackId}/review`, { outcome: "DECLINE", note: "x" }), 409, "CONFLICT");
+    const s = await as("staffSa");
+    expect((await s.patch(`/reports/${r.id}/status`, { expectedStatus: "REOPENED", toStatus: "RESOLVED", reason: "Ponovo sanirano." })).status).toBe(200);
+    expect((await t.db.report.findUniqueOrThrow({ where: { id: r.id } })).resolutionCycle).toBe(2);
+    // …in which the same citizen may answer again.
+    expect((await c.post(`/reports/${r.id}/resolution-feedback`, { type: "CONFIRMED_RESOLVED" })).status).toBe(204);
   });
 });
 

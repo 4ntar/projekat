@@ -1,7 +1,7 @@
-import type { ReportDetail, ReportSeverity, ReportStatus } from "@mojgrad/shared";
-import { allowedTransitions, REPORT_SEVERITIES, transitionRequirements } from "@mojgrad/shared";
-import { ExternalLink } from "lucide-react";
-import { useState } from "react";
+import type { ImageKind, ReportDetail, ReportSeverity, ReportStatus } from "@mojgrad/shared";
+import { allowedTransitions, LIMITS, REPORT_SEVERITIES, transitionRequirements } from "@mojgrad/shared";
+import { AlertTriangle, Camera, ExternalLink, Loader2, X } from "lucide-react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -14,7 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Comments } from "@/features/reports/Comments";
-import { useReport } from "@/features/reports/reports-api";
+import { compressImage } from "@/features/report-wizard/image-compress";
+import { uploadImage, useReport } from "@/features/reports/reports-api";
+import { useOnlineStatus } from "@/hooks/use-online-status";
 import { api } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useAssign, useChangeStatus, useTriage, useWorkspaceContext } from "./workspace-api";
@@ -22,17 +24,132 @@ import { useAssign, useChangeStatus, useTriage, useWorkspaceContext } from "./wo
 const selectClass = cn(fieldControlClasses, "h-12 px-4 pr-10 text-body");
 type Tab = "status" | "assign" | "triage" | "respond";
 
+/** Steps that can carry photos from the field (the API attaches them to the status change). */
+const EVIDENCE_KIND: Partial<Record<ReportStatus, Extract<ImageKind, "PROGRESS" | "RESOLUTION">>> = {
+  PLANNED: "PROGRESS",
+  IN_PROGRESS: "PROGRESS",
+  RESOLVED: "RESOLUTION",
+};
+type EvidenceItem = { localId: string; preview: string; imageId: string | null; failed: boolean };
+
+/** Optional photos for a progress or resolution step: uploaded right away, attached by the status change. */
+function EvidencePicker({ kind, items, setItems }: { kind: "PROGRESS" | "RESOLUTION"; items: EvidenceItem[]; setItems: Dispatch<SetStateAction<EvidenceItem[]>> }) {
+  const { t } = useTranslation();
+  const online = useOnlineStatus();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const full = items.length >= LIMITS.staffImagesPerTransition;
+  const add = (files: FileList | null) => {
+    for (const file of [...(files ?? [])].slice(0, LIMITS.staffImagesPerTransition - items.length)) {
+      const localId = crypto.randomUUID();
+      setItems((list) => [...list, { localId, preview: URL.createObjectURL(file), imageId: null, failed: false }]);
+      const settle = (patch: Partial<EvidenceItem>) => setItems((list) => list.map((x) => (x.localId === localId ? { ...x, ...patch } : x)));
+      void compressImage(file)
+        .then((blob) => uploadImage(blob, kind, () => undefined))
+        .then((img) => settle({ imageId: img.imageId }))
+        .catch(() => settle({ failed: true }));
+    }
+  };
+  const remove = (item: EvidenceItem) => {
+    URL.revokeObjectURL(item.preview);
+    setItems((list) => list.filter((x) => x.localId !== item.localId));
+  };
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-body-sm font-bold text-ink-900">{t("workspace.status.photos")}</p>
+        <span className="text-caption text-ink-600">{t("forms.optional")}</span>
+      </div>
+      <p className="mt-0.5 text-caption text-ink-600">{kind === "RESOLUTION" ? t("workspace.status.photosHintResolved") : t("workspace.status.photosHintProgress")}</p>
+      {items.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {items.map((item, i) => (
+            <li key={item.localId} className="relative size-16 overflow-hidden rounded-2xl bg-ink-100">
+              <img src={item.preview} alt="" className="size-full object-cover" />
+              {(!item.imageId || item.failed) && (
+                <span className="absolute inset-0 flex items-center justify-center bg-ink-950/45 text-white">
+                  {item.failed ? (
+                    <AlertTriangle className="size-5" aria-label={t("workspace.status.uploadFailed")} />
+                  ) : (
+                    <Loader2 className="size-5 animate-spin" aria-label={t("workspace.status.uploading")} />
+                  )}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => remove(item)}
+                aria-label={t("workspace.status.removePhoto", { n: i + 1 })}
+                className="absolute top-0.5 right-0.5 flex size-6 items-center justify-center rounded-full bg-white/95 text-ink-800 shadow-sm outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.some((x) => x.failed) && (
+        <p role="alert" className="mt-2 text-caption font-semibold text-danger-fg">
+          {t("workspace.status.uploadFailed")}
+        </p>
+      )}
+      {!full && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="mt-2"
+          disabled={!online}
+          aria-describedby={online ? undefined : "status-photos-offline"}
+          onClick={() => inputRef.current?.click()}
+        >
+          <Camera aria-hidden="true" />
+          {t("workspace.status.addPhoto")}
+        </Button>
+      )}
+      {!online && (
+        <p id="status-photos-offline" className="mt-2 text-caption font-semibold text-ink-700">
+          {t("workspace.status.offlinePhotos")}
+        </p>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/avif,image/heic"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          add(e.target.files);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
 function StatusForm({ r }: { r: ReportDetail }) {
   const { t } = useTranslation();
   const change = useChangeStatus();
   const targets = allowedTransitions(r.status);
-  const [to, setTo] = useState<ReportStatus | "">(targets[0] ?? "");
+  const [chosen, setChosen] = useState<ReportStatus | "">("");
+  // Derived, so a refetch after a conflict (new status, new allowed steps) never leaves a stale choice.
+  const to: ReportStatus | "" = chosen && targets.includes(chosen) ? chosen : (targets[0] ?? "");
   const [reason, setReason] = useState("");
   const [isPublic, setIsPublic] = useState(true);
   const [dupNumber, setDupNumber] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<EvidenceItem[]>([]);
+  // Previews are object URLs: release them when the sheet closes.
+  const photosRef = useRef(photos);
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
   if (!targets.length) return <p className="text-body-sm text-ink-600">{t("workspace.status.terminal")}</p>;
   const req = to ? transitionRequirements(r.status, to) : null;
+  const evidenceKind = to ? EVIDENCE_KIND[to] : undefined;
+  const evidenceIds = evidenceKind ? photos.flatMap((p) => (p.imageId && !p.failed ? [p.imageId] : [])) : [];
+  const uploading = !!evidenceKind && photos.some((p) => !p.imageId && !p.failed);
   const submit = async () => {
     if (!to) return;
     setError(null);
@@ -47,10 +164,19 @@ function StatusForm({ r }: { r: ReportDetail }) {
       await change.mutateAsync({
         id: r.id,
         number: r.number,
-        body: { expectedStatus: r.status, toStatus: to, ...(reason.trim() ? { reason: reason.trim() } : {}), isPublic, ...(duplicateOfId ? { duplicateOfId } : {}) },
+        body: {
+          expectedStatus: r.status,
+          toStatus: to,
+          ...(reason.trim() ? { reason: reason.trim() } : {}),
+          isPublic,
+          ...(duplicateOfId ? { duplicateOfId } : {}),
+          ...(evidenceIds.length ? { evidenceImageIds: evidenceIds } : {}),
+        },
       });
       toast.success(t("workspace.status.done", { status: t(`status.${to}`) }));
       setReason("");
+      photos.forEach((p) => URL.revokeObjectURL(p.preview));
+      setPhotos([]);
     } catch (err) {
       setError(err instanceof Error && !("status" in err) ? err.message : applyServerErrors(err, () => undefined, t("forms.genericError")));
     }
@@ -66,7 +192,7 @@ function StatusForm({ r }: { r: ReportDetail }) {
               key={s}
               className={cn("cursor-pointer rounded-full ring-offset-2 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-brand-300", to === s && "ring-2 ring-brand-500")}
             >
-              <input type="radio" name="to-status" value={s} checked={to === s} onChange={() => setTo(s)} className="sr-only" />
+              <input type="radio" name="to-status" value={s} checked={to === s} onChange={() => setChosen(s)} className="sr-only" />
               <StatusPill status={s} />
             </label>
           ))}
@@ -80,13 +206,14 @@ function StatusForm({ r }: { r: ReportDetail }) {
       <FormField label={req?.reasonRequired ? t("workspace.status.reasonRequired") : t("workspace.status.reason")} optional={!req?.reasonRequired}>
         {(c) => <Textarea {...c} rows={3} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} placeholder={t("workspace.status.reasonPlaceholder")} />}
       </FormField>
+      {evidenceKind && <EvidencePicker kind={evidenceKind} items={photos} setItems={setPhotos} />}
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-ink-50 p-3">
         <label htmlFor="status-public" className="text-body-sm font-semibold text-ink-800">
           {t("workspace.status.public")}
         </label>
         <Switch id="status-public" checked={isPublic} onCheckedChange={setIsPublic} />
       </div>
-      <Button className="w-full" loading={change.isPending} disabled={!to || (req?.reasonRequired && !reason.trim())} onClick={() => void submit()}>
+      <Button className="w-full" loading={change.isPending} disabled={!to || uploading || (req?.reasonRequired && !reason.trim())} onClick={() => void submit()}>
         {t("workspace.status.submit")}
       </Button>
     </div>

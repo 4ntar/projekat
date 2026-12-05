@@ -1,4 +1,4 @@
-import type { Comment, CreateCommentBody, ReportCard, ReportDetail, VoteResult } from "@mojgrad/shared";
+import type { Comment, CreateCommentBody, ReportCard, ReportDetail, ResolutionFeedbackBody, VoteResult } from "@mojgrad/shared";
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { reportKeys } from "./reports-api";
@@ -116,5 +116,14 @@ export function useDeleteComment(report: { id: string; number: number }) {
   return useMutation({
     mutationFn: (commentId: string) => api<void>(`/comments/${commentId}`, { method: "DELETE" }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: commentsKey(report.id) }),
+  });
+}
+
+/** J8: a citizen confirms the fix or says it is not resolved ("not resolved" waits for staff review). */
+export function useResolutionFeedback(report: { id: string; number: number }) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ResolutionFeedbackBody) => api<void>(`/reports/${report.id}/resolution-feedback`, { method: "POST", body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: reportKeys.detail(report.number) }),
   });
 }
