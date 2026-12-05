@@ -36,6 +36,14 @@ const schema = z.object({
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().default("MojGrad.ba <no-reply@mojgrad.local>"),
 
+  /** Google sign-in (docs/SECURITY.md §3.7): off unless both are set. */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** Endpoints and issuer are Google's; tests point them at a local fake (no third-party network in tests). */
+  GOOGLE_AUTH_URL: z.url().default("https://accounts.google.com/o/oauth2/v2/auth"),
+  GOOGLE_TOKEN_URL: z.url().default("https://oauth2.googleapis.com/token"),
+  GOOGLE_ISSUER: z.string().min(1).default("https://accounts.google.com"),
+
   GEOCODER_PROVIDER: z.enum(["nominatim", "none"]).default("none"),
   GEOCODER_BASE_URL: z.url().default("https://nominatim.openstreetmap.org"),
   GEOCODER_USER_AGENT: z.string().min(8).default("MojGrad.ba/0.1"),
@@ -53,6 +61,7 @@ export type AppConfig = z.infer<typeof schema> & {
   isProduction: boolean;
   isTest: boolean;
   mailEnabled: boolean;
+  googleEnabled: boolean;
   sessionCookieName: string;
 };
 
@@ -66,12 +75,15 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
   if (c.NODE_ENV === "production") {
     if (!c.COOKIE_SECURE) throw new Error("COOKIE_SECURE must be true in production");
     if (!c.APP_ORIGIN.startsWith("https://")) throw new Error("APP_ORIGIN must be https in production");
+    // The ID token is trusted because it comes straight from Google's token endpoint over TLS.
+    if (c.GOOGLE_CLIENT_ID && !c.GOOGLE_TOKEN_URL.startsWith("https://")) throw new Error("GOOGLE_TOKEN_URL must be https in production");
   }
   return {
     ...c,
     isProduction: c.NODE_ENV === "production",
     isTest: c.NODE_ENV === "test",
     mailEnabled: c.MAIL_DRIVER !== "none",
+    googleEnabled: !!(c.GOOGLE_CLIENT_ID && c.GOOGLE_CLIENT_SECRET),
     // The __Host- prefix requires the Secure attribute (docs/SECURITY.md §3.3).
     sessionCookieName: c.COOKIE_SECURE ? `__Host-${c.SESSION_COOKIE_NAME}` : c.SESSION_COOKIE_NAME,
   };

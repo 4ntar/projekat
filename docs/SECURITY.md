@@ -152,6 +152,17 @@ Responses during a block: `429 LOGIN_THROTTLED` with `Retry-After`. **No hard ac
 - Forgot password: always `202`.
 - Registration with mail on: always `202 "Provjeri e-mail"`. An existing address receives "već imate nalog — prijavite se ili resetujte lozinku" instead of a verification mail. With mail off (dev without Mailpit only): explicit `409`, rate-limited to 5/h per IP.
 
+### 3.7 Sign in with Google (owner decision 2026-12-05)
+
+OpenID Connect authorization-code flow with PKCE, next to e-mail and password (both stay). Code: `apps/api/src/modules/auth/google-oidc.ts` and the Google methods of `auth.service.ts`. Off unless `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; `/meta` tells the web app whether to show „Nastavi s Google-om".
+
+- **Start** (`GET /auth/google/start`): random `state`, PKCE `code_verifier` (S256 challenge) and `nonce`, kept in an httpOnly, SameSite=Lax cookie scoped to `/api/v1/auth/google` for 10 minutes. `next` is kept only if it is a same-site path.
+- **Callback** (`GET /auth/google/callback`): the handshake cookie is cleared at once; `state` must match it (constant-time). The code is exchanged at Google's token endpoint (10 s timeout). The ID token comes straight from that endpoint over TLS, so per OIDC Core 3.1.3.7 step 6 the TLS server check stands in for the signature; `iss`, `aud`, `exp`, `nonce`, `sub` and `email_verified` are checked (no JWT library, no new dependency). Production refuses a non-https token URL. Rate-limited with the sign-in attempts per IP. Every failure becomes a redirect to the sign-in page with a reason (`?greska=…`); details go to the log as a reason and an HTTP status or network code, never tokens.
+- **Accounts:** a known Google subject signs in. Otherwise the e-mail Google verified links to an existing account (one account per e-mail, the owner's choice; the password keeps working; `user.identity_linked` is audited). Otherwise a new person picks a nickname first: the verified profile waits server-side in `oauth_signups` (hashed random token in an httpOnly cookie, 15 minutes, single use), and `POST /auth/google/signup` creates the account with the chosen name, terms acceptance, `email_verified_at = now` and **no password**. Suspended accounts are refused.
+- **Data kept:** `user_identities` holds only the provider, the stable subject and the e-mail. The Google name is used only to suggest the nickname („Amra K."), which the user confirms or edits; no photo, no tokens are stored.
+- **Accounts without a password:** sign-in with a password fails with the generic error (same timing); the password form in Settings is replaced by a note (a password can be set through „Zaboravljena lozinka", which proves the e-mail); account deletion needs only the typed confirmation and removes the linked identities; Super Admin step-ups that ask for a password are refused.
+- **Tests:** a local fake Google stands in for both endpoints (`apps/api/test/helpers/fake-google.ts`, `e2e/support/fake-google.mjs`), so no test reaches Google (T-OAUTH-01..11, T-OAUTH-E2E-01/02).
+
 ---
 
 ## 4. CSRF and CORS

@@ -119,6 +119,10 @@ export function usersRoutes(deps: AppDeps) {
       handler: async ({ actor, body, req, res }) => {
         const a = me(actor);
         const user = await db.user.findUniqueOrThrow({ where: { id: a.userId }, select: { passwordHash: true, email: true, displayName: true } });
+        if (!user.passwordHash) {
+          const message = "Ovaj nalog se prijavljuje preko Google-a. Lozinku možeš postaviti preko „Zaboravljena lozinka\".";
+          throw badRequest("VALIDATION_FAILED", message, [{ path: "currentPassword", code: "no_password", message }]);
+        }
         if (!(await verifyPassword(user.passwordHash, body.currentPassword))) {
           throw badRequest("VALIDATION_FAILED", "Trenutna lozinka nije tačna.", [{ path: "currentPassword", code: "wrong_password", message: "Trenutna lozinka nije tačna." }]);
         }
@@ -204,12 +208,14 @@ export function usersRoutes(deps: AppDeps) {
       handler: async ({ actor, body, req, res }) => {
         const a = me(actor);
         const user = await db.user.findUniqueOrThrow({ where: { id: a.userId }, select: { passwordHash: true } });
-        if (!(await verifyPassword(user.passwordHash, body.password))) {
+        // Accounts with a password confirm with it; Google-only accounts confirm with the typed word alone.
+        if (user.passwordHash && !(body.password && (await verifyPassword(user.passwordHash, body.password)))) {
           throw badRequest("VALIDATION_FAILED", "Lozinka nije tačna.", [{ path: "password", code: "wrong_password", message: "Lozinka nije tačna." }]);
         }
         const now = clock.now();
         const unusable = await hashPassword(randomToken());
         await db.$transaction(async (tx) => {
+          await tx.userIdentity.deleteMany({ where: { userId: a.userId } });
           await tx.user.update({
             where: { id: a.userId },
             data: {

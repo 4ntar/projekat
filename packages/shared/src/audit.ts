@@ -11,6 +11,7 @@ export const AUDIT_ACTIONS = [
   "user.suspended",
   "user.unsuspended",
   "user.role_changed",
+  "user.identity_linked",
   "session.revoked_all",
   "institution.created",
   "institution.updated",

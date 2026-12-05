@@ -133,7 +133,7 @@ Notation: **PK** primary key, **FK→** foreign key (on-delete rule), **UQ** uni
 |---|---|---|---|
 | id | uuid | | PK |
 | email | varchar(254) | | UQ. Stored trimmed and lower-cased. CK `email = lower(email)`. |
-| password_hash | text | | Argon2id PHC string |
+| password_hash | text | ✓ | Argon2id PHC string. Null for accounts that only sign in with Google (SECURITY §3.7, migration `20261205090000_google_sign_in`). |
 | display_name | varchar(40) | | 2–40 characters, shown publicly |
 | avatar_key | text | ✓ | Storage key prefix |
 | primary_city_id | uuid | ✓ | FK→cities (SET NULL) |
@@ -184,6 +184,31 @@ IX: `user_id`; `absolute_expires_at` (purge job).
 | used_at | timestamptz | ✓ | |
 
 IX: `(user_id, type)`. Creating a new token of a type invalidates (marks used) the user's earlier unused tokens of that type.
+
+**`user_identities`**: external sign-ins linked to a user (Google today; SECURITY §3.7). Only what is needed to recognise the person again.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | | PK (UUIDv7) |
+| user_id | uuid | | FK→users (CASCADE); account deletion also deletes the rows explicitly (users are anonymised, not deleted) |
+| provider | varchar(20) | | CHECK `IN ('google')` |
+| subject | varchar(255) | | The provider's stable user id (`sub`) |
+| email | varchar(254) | | The address the provider verified, lower case (CHECK) |
+| created_at | timestamptz | | |
+| last_used_at | timestamptz | ✓ | Last sign-in with this identity |
+
+UQ: `(provider, subject)`. IX: `(user_id)`.
+
+**`oauth_signups`**: a Google sign-in waiting for the new person to choose a nickname and accept the terms.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| token_hash | char(64) | | PK, SHA-256 of the random token in the httpOnly cookie |
+| provider | varchar(20) | | CHECK `IN ('google')` |
+| subject, email | varchar | | From the verified ID token |
+| name_hint | varchar(80) | ✓ | The suggested nickname only („Amra K."), not the full name |
+| created_at | timestamptz | | |
+| expires_at | timestamptz | | created + 15 min; single use (deleted when the account is created); expired rows are deleted on the next insert |
 
 ### 4.2 Geography and institutions
 

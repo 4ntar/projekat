@@ -85,6 +85,25 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "verify-no-token", path: () => "/potvrda-emaila" },
     { id: "not-found", path: () => "/ne-postoji-ovakva-stranica" },
     { id: "forbidden", path: () => "/zabranjen-pristup" },
+    {
+      // Google's nickname step, reached through the local fake Google (e2e/support/fake-google.mjs).
+      id: "google",
+      flow: async (page, capture, width) => {
+        await page.goto("/prijavi-se");
+        await page.getByRole("link", { name: "Nastavi s Google-om" }).click();
+        await page.getByLabel("E-mail").fill(`vizuelno.${width}.${Date.now().toString(36)}@mojgrad.test`);
+        await page.getByRole("button", { name: "Nastavi kao ovaj korisnik" }).click();
+        await expect(page.getByLabel("Nadimak")).toHaveValue("Lejla T.");
+        await capture("google-complete");
+        if (width === 390) {
+          // The 320 pass below visits plain URLs only, and this step needs the flow (VA-25: long e-mail addresses).
+          await page.setViewportSize({ width: 320, height: 844 });
+          const { overflow } = await checks(page, 320);
+          await page.setViewportSize({ width: 390, height: 844 });
+          expect(overflow, "google-complete@320 overflows (WCAG 1.4.10)").toBeNull();
+        }
+      },
+    },
   ],
   citizen: [
     { id: "home-citizen", path: () => "/sarajevo" },

@@ -38,6 +38,28 @@ Useful URLs in development:
 
 PostgreSQL runs on host port **5433**, so it doesn't clash with other local Postgres instances on 5432.
 
+### E-mail to real inboxes (Brevo)
+
+Out of the box every e-mail (verification, password reset) lands in Mailpit at http://localhost:8025 and nowhere else. To deliver to real addresses, use Brevo's free SMTP (300 e-mails/day):
+
+1. Create a free account at brevo.com.
+2. **Senders, domains & dedicated IPs → Senders**: add the address e-mails should come from and confirm the link Brevo sends to it.
+3. **SMTP & API → SMTP**: note the SMTP login and generate an SMTP key.
+4. In `.env`, set `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER=<SMTP login>`, `SMTP_PASSWORD=<SMTP key>` and `MAIL_FROM="MojGrad.ba <your verified address>"` (template in `.env.example`). Never commit `.env`.
+5. Restart `npm run dev`. The API log says `e-mail delivery ready`, or `e-mail delivery NOT ready` with the SMTP error code.
+
+Without your own domain (SPF/DKIM records), some providers may file the first messages under spam. Check that folder when testing.
+
+### Sign in with Google
+
+"Nastavi s Google-om" appears on the sign-in and registration pages once a Google OAuth client is configured:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, then **APIs & Services → OAuth consent screen**: user type *External*, app name *MojGrad.ba*, your support e-mail; scopes `openid`, `email`, `profile`. While the app is in *Testing*, add the Google accounts that may sign in as test users.
+2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type *Web application*. Authorized redirect URI: `http://localhost:5173/api/v1/auth/google/callback` (for a hosted copy: `<APP_ORIGIN>/api/v1/auth/google/callback`).
+3. Put the client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (never commit them) and restart `npm run dev`.
+
+A new person picks a nickname after Google (suggested from their name, e.g. "Amra K."); the same e-mail as an existing account signs in to that account. How it works and what is stored: `docs/SECURITY.md` §3.7.
+
 ## Scripts
 
 | Command | Purpose |

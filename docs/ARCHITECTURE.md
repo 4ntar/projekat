@@ -247,7 +247,7 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | @asteasolutions/zod-to-openapi | 9.1.0 | ^9 | Peer zod ^4. OpenAPI 3.1 is generated from the same schemas the routes validate with. |
 | swagger-ui-express | 5.0.1 | ^5 | Spec §5 asks for Swagger. Disabled by default in production. |
 | pg-boss | 12.40.0 | ^12 | Postgres-backed jobs: cron, retries, a record of failed jobs (spec §33). No Redis. |
-| nodemailer | 10.6.1 | ^10 | SMTP. Mailpit in development. |
+| nodemailer | 10.6.1 | ^10 | SMTP. Mailpit in development; Brevo SMTP for real inboxes (owner decision 2026-12-05). |
 | fast-xml-parser | 5.12.1 | ^5 | RSS/Atom parsing with our own normalisation (the real feeds have locale-specific dates and relative links, §11.3). `rss-parser` was rejected: no release since 2023. |
 | @aws-sdk/client-s3 | 3.1179.0 | ^3 | S3-compatible storage driver (production) |
 | tsx | 4.23.15 | ^4 | Dev runner |
@@ -333,7 +333,7 @@ flowchart LR
 |---|---|---|---|
 | Apps | `npm run dev` on the host (HMR) | built apps or Vite preview | Docker images |
 | DB | compose `postgres:17` (`mojgrad_dev`) | GitHub Actions service container (`mojgrad_test`) | managed or compose |
-| Mail | compose Mailpit (web UI on :8025) | `MAIL_DRIVER=memory` (integration), Mailpit service (E2E) | SMTP provider |
+| Mail | compose Mailpit (web UI on :8025), or Brevo SMTP to reach real inboxes (README) | `MAIL_DRIVER=memory` (integration), Mailpit service (E2E) | Brevo SMTP (`smtp-relay.brevo.com:587`, STARTTLS) with a verified sender |
 | Storage | local disk `./storage` | temp dir | S3-compatible |
 | Tiles | OSM standard (attribution) | **local blank tiles** (no third-party traffic) | configurable provider |
 | Geocoder | Nominatim via throttle | mock server | configurable provider |
@@ -407,7 +407,7 @@ Middleware order (top to bottom):
 
 | Module | Responsibility | Depends on | Pri. |
 |---|---|---|---|
-| `auth` | Register, login, logout, session, CSRF token, verification, reset | users, mail, audit | P0 |
+| `auth` | Register, login, logout, session, CSRF token, verification, reset, sign-in with Google (OIDC, §11.4) | users, mail, audit | P0 |
 | `users` | Profile, settings, sessions list, notification preferences, deletion, public profile, stats | cities, media | P0 |
 | `cities` | Cities, city profile, grammar forms | — | P0 |
 | `admin-units` | Administrative unit hierarchy, point-to-unit suggestion | cities | P0 |
@@ -440,7 +440,7 @@ Middleware order (top to bottom):
 | Transactions | `db.$transaction(async tx => …)`. Repositories accept `tx`. Row locks via `SELECT … FOR UPDATE` where documented (`DATABASE_DESIGN.md` §8). |
 | Storage | `StorageDriver { put, delete, move, publicUrl }` with `LocalDiskStorage` (dev) and `S3Storage` (prod). Keys are random UUID paths, never user filenames. |
 | Images | `core/images` pipeline (`SECURITY.md` §7): decode-validate → orient → strip → 400/800/1600 px WebP → 16 px placeholder. |
-| Mail | `Mailer { send(template, to, data) }` with `smtp`, `memory` (tests) and `none` drivers. Templates are plain text plus simple HTML, in Bosnian. |
+| Mail | `Mailer { send(template, to, data) }` with `smtp`, `memory` (tests) and `none` drivers. Templates are plain text plus simple HTML, in Bosnian. With SMTP the API verifies the connection and login at startup and logs the result (no credentials in the log). |
 | Jobs | pg-boss in schema `pgboss`. Handlers are registered by modules (§7.4). Failed jobs stay visible to Super Admin. |
 | Cache | An in-process TTL cache for public read models (cities, categories, pulse, analytics). Explicit invalidation on lifecycle events. A Redis adapter only when a second API instance exists (spec §5). |
 | Geo | `core/geo` has bbox math, haversine distance, and point-in-polygon for unit suggestion (GeoJSON boundaries when available). |
@@ -682,7 +682,7 @@ City Health Index (P2): a transparent weighted composite (resolution rate, media
 
 ## 11. External integrations
 
-All three are **non-essential**. Their failure degrades one feature with a clear message. It never breaks a page.
+All of them are **non-essential**. Their failure degrades one feature with a clear message. It never breaks a page.
 
 ### 11.1 Map tiles (verified 2026-11-29 on provider pages, re-verify before production)
 
@@ -726,6 +726,13 @@ Searches are restricted to the selected city (`viewbox` + `bounded=1`, `countryc
 No verified source grants an explicit reuse licence. Every one carries a generic "all rights reserved" footer. **Policy:** store and show only the title, source, date, city and link (no full text, no feed images). Excerpts or images only after recorded permission (`NewsSource.permissionStatus = GRANTED`). Sources flagged `reuseProhibited` cannot be activated without permission. Permission requests should go out before any production launch.
 
 Design: `NewsProvider` interface (RSS/Atom adapter with per-source parser options for date locale, relative-link resolution and date extraction; optional World News API adapter). Fetching goes through an SSRF-guarded HTTP client with timeouts, a size cap, conditional GET and per-host rate limits. URL-hash deduplication. Per-source health: `lastSuccessAt`, `consecutiveFailures`, backoff. The news page **merges** external headlines, **official announcements** from institution profiles (first-party, P1) and **demo items** (labelled "Demo").
+
+### 11.4 Sign-in with Google and e-mail delivery (owner decisions 2026-12-05)
+
+| Use | Provider | Rules we implement |
+|---|---|---|
+| Sign-in | Google (OpenID Connect) | Optional: on only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; the button is hidden otherwise (`/meta`). Authorization code + PKCE + state + nonce; the ID token comes straight from Google's token endpoint over TLS, so no signing-key download (OIDC Core 3.1.3.7). Only a verified e-mail links to an existing account. If Google is down, e-mail and password sign-in still works. Details: `SECURITY.md` §3.7. Tests use a local fake (`apps/api/test/helpers/fake-google.ts`, `e2e/support/fake-google.mjs`), never Google. |
+| E-mail | Brevo SMTP (`smtp-relay.brevo.com:587`, STARTTLS) | Plain SMTP through the existing nodemailer adapter, so any SMTP provider works by env alone. The API checks the connection at startup and logs „e-mail delivery ready" or the SMTP error code (never the credentials). Development and tests use Mailpit. Without the sender's own domain (SPF/DKIM), some inboxes may file messages as spam. |
 
 ---
 
@@ -786,6 +793,8 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | 017 | Problem Details (RFC 9457) error format | Standard, machine-readable codes plus localisable messages |
 | 018 | UUIDv7 primary keys + public sequential report numbers | Index locality, unguessable resource IDs, shareable short refs |
 | 019 | Visual direction v2 "Fairy" (2026-11-30): the owner's palette as accessible tonal scales, system SF Pro / Inter typography, CSS-only 3D and animated gradients, floating pill navigation, guest onboarding | The owner asked for a complete restyle. Details below. |
+| 020 | Sign-in with Google (2026-12-05): OIDC code flow with PKCE, written against the platform's `fetch` and `crypto` without an OAuth library; one account per e-mail (a verified Google e-mail links to an existing account); a new person confirms or edits a suggested nickname; Google-only accounts have no password | Owner request and answers (§16 Q8–Q10). No new dependency to vet, the flow is short and fully tested against a local fake. Linking by verified e-mail avoids duplicate accounts. The nickname step keeps real names out of public view unless the person wants them. |
+| 021 | Brevo SMTP for real inboxes (2026-12-05) through the existing SMTP adapter, with a startup connection check | Owner's choice. No provider SDK, so switching providers is an env change. The startup check makes a wrong key visible at once instead of at the first registration. |
 
 ### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
 
@@ -818,4 +827,8 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | Q4 | News: may the demo show headline + link from the verified official feeds (§11.3, excluding Tuzla), or should all external feeds stay off until permission is obtained? | Off. Demo items and official announcements only. |
 | Q5 | Photos: may I later download CC0/CC-BY city cover photos (Wikimedia Commons) with attribution, or will you supply your own? | Ask at Phase 3 with a concrete file list |
 | Q6 | Working cadence: a checkpoint for your review after each phase, or only at the P0 gate and the end? | After each phase |
-| Q7 | Will there be a real deployment (domain, VPS, managed DB), or is local plus CI enough for the course? | Local + CI, with production configs prepared |
+| Q7 | Will there be a real deployment (domain, VPS, managed DB), or is local plus CI enough for the course? | Answered 2026-12-05: free hosting (Render or Railway), Phase 13 |
+| Q8 | Which provider delivers e-mail to real inboxes? | Answered 2026-12-05: Brevo SMTP (ADR 021) |
+| Q9 | Nickname for people who sign in with Google: generated, or chosen? | Answered 2026-12-05: the person confirms or edits a suggestion (ADR 020) |
+| Q10 | Which sign-in methods? | Answered 2026-12-05: Google and e-mail with password; the same e-mail is one account (ADR 020) |
+| Q11 | Which optional innovations (Phase 12)? | Answered 2026-12-05: initiatives and volunteering, a problem heat map, badges and recognition. Each gets a mini-plan and a checkpoint before it is built. |

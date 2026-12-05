@@ -52,7 +52,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["apps/api/**/*.ts", "packages/**/*.ts", "e2e/**/*.ts", "scripts/**/*.{js,mjs}", "apps/*/scripts/**/*.{js,mjs,ts}", "**/*.config.{ts,js}", "*.cjs"],
+    files: ["apps/api/**/*.ts", "packages/**/*.ts", "e2e/**/*.{ts,mjs}", "scripts/**/*.{js,mjs}", "apps/*/scripts/**/*.{js,mjs,ts}", "**/*.config.{ts,js}", "*.cjs"],
     languageOptions: { globals: globals.node },
   },
 );

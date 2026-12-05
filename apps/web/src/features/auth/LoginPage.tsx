@@ -10,6 +10,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { AuthHeading } from "@/layouts/AuthLayout";
 import { useLogin } from "./auth-api";
+import { GoogleSignIn } from "./GoogleButton";
+
+/** Reasons the Google callback sends back in ?greska= (apps/api auth.service googleCallback). */
+const GOOGLE_ERRORS = ["google", "google-otkazano", "google-email", "suspendovan"] as const;
 
 export function Component() {
   const { t } = useTranslation();
@@ -33,10 +37,17 @@ export function Component() {
 
   const next = params.get("next");
   const registerHref = next ? `/registracija?next=${encodeURIComponent(next)}` : "/registracija";
+  const googleError = GOOGLE_ERRORS.find((k) => k === params.get("greska"));
   return (
     <>
       <title>{`${t("auth.login.title")} · MojGrad.ba`}</title>
       <AuthHeading title={t("auth.login.title")} subtitle={t("auth.login.subtitle")} />
+      {googleError && (
+        <div className="mb-5">
+          <FormAlert>{t(`auth.google.errors.${googleError}`)}</FormAlert>
+        </div>
+      )}
+      <GoogleSignIn next={next} />
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {formError && <FormAlert>{formError}</FormAlert>}
         <FormField label={t("auth.email")} error={errors.email?.message}>

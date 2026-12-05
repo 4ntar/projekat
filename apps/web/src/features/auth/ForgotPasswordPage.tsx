@@ -38,7 +38,7 @@ export function Component() {
             <Send className="size-7" strokeWidth={2} aria-hidden="true" />
           </span>
           <h1 className="mt-6 text-h1 text-ink-900">{t("auth.forgot.sentTitle")}</h1>
-          <p className="mt-3 text-body text-ink-700" role="status">
+          <p className="mt-3 text-body wrap-anywhere text-ink-700" role="status">
             {t("auth.forgot.sentText", { email: sentTo })}
           </p>
         </div>

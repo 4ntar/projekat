@@ -156,14 +156,14 @@ describe("GET /meta", () => {
     const res = await request(t.app).get(`${API}/meta`);
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("public, max-age=300");
-    expect(res.body).toEqual({ data: { apiVersion: "1", demoMode: false, mailEnabled: true } });
+    expect(res.body).toEqual({ data: { apiVersion: "1", demoMode: false, mailEnabled: true, googleSignIn: false } });
   });
 
   it("follows the mail driver and demo-mode configuration", async () => {
     const other = createTestApp({ MAIL_DRIVER: "none", DEMO_MODE: "true" });
     try {
       const res = await request(other.app).get(`${API}/meta`);
-      expect(res.body).toEqual({ data: { apiVersion: "1", demoMode: true, mailEnabled: false } });
+      expect(res.body).toEqual({ data: { apiVersion: "1", demoMode: true, mailEnabled: false, googleSignIn: false } });
     } finally {
       await other.close();
     }

@@ -4,7 +4,7 @@ import { MailCheck } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { applyServerErrors, FormAlert, FormField, PasswordInput } from "@/components/forms/FormField";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,6 +12,7 @@ import { Input, fieldControlClasses } from "@/components/ui/input";
 import { readStoredCity } from "@/features/cities/city-preference";
 import { useCities } from "@/features/cities/cities";
 import { AuthHeading } from "@/layouts/AuthLayout";
+import { GoogleSignIn } from "./GoogleButton";
 import { cn } from "@/lib/utils";
 import { useAuthSuccess, useRegister, useResendVerification } from "./auth-api";
 
@@ -26,7 +27,7 @@ function CheckEmail({ email }: { email: string }) {
         <MailCheck className="size-8" strokeWidth={2} aria-hidden="true" />
       </span>
       <h1 className="mt-6 text-h1 text-ink-900">{t("auth.register.checkTitle")}</h1>
-      <p className="mt-3 text-body text-ink-700">{t("auth.register.checkText", { email })}</p>
+      <p className="mt-3 text-body wrap-anywhere text-ink-700">{t("auth.register.checkText", { email })}</p>
       <p className="mt-2 text-body-sm text-ink-600">{t("auth.register.checkSpam")}</p>
       <div className="mt-7 space-y-3">
         {resend.isSuccess && <FormAlert tone="success">{t("auth.register.resent")}</FormAlert>}
@@ -41,6 +42,7 @@ function CheckEmail({ email }: { email: string }) {
 
 export function Component() {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
   const register = useRegister();
   const onSession = useAuthSuccess();
   const cities = useCities();
@@ -74,6 +76,7 @@ export function Component() {
     <>
       <title>{`${t("auth.register.title")} · MojGrad.ba`}</title>
       <AuthHeading title={t("auth.register.title")} subtitle={t("auth.register.subtitle")} />
+      <GoogleSignIn next={params.get("next")} />
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {formError && <FormAlert>{formError}</FormAlert>}
         <FormField label={t("auth.register.displayName")} hint={t("auth.register.displayNameHint")} error={errors.displayName?.message}>

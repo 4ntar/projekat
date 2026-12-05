@@ -101,6 +101,7 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | Action | Guest | Citizen | Author | Staff (same city) | Staff (other city) | Inst. admin | Moderator | Super admin |
 |---|---|---|---|---|---|---|---|---|
 | Read public reports, map, feed, cities, analytics, news, institutions | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Sign in or sign up with Google (`/auth/google/*`) | ✓ | — | — | — | — | — | — | — |
 | Read a HIDDEN report | — | — | ✓ (with reason) | ✓ | — | ○ same city | ✓ | ✓ |
 | Create report | — | ✓ (rate-limited, stricter if e-mail unverified) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Edit / delete report content | — | — | ○ status SUBMITTED | — | — | — | — | — |
@@ -156,8 +157,13 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 | POST | `/verify-email/resend` | S | — | `202` | 429 | P0* |
 | POST | `/forgot-password` | — | `{ email }` | `202` always | 429 | P0* |
 | POST | `/reset-password` | — | `{ token, newPassword }` | `200`. All sessions revoked, notice e-mail sent. | 400 | P0* |
+| GET | `/google/start?next=` | — | — | `302` to Google (state, PKCE, nonce in a scoped cookie) | 404 when not configured | P1† |
+| GET | `/google/callback` | — | Google's `code`, `state` (other Google parameters ignored) | `302` into the app: `next` or home, `/dovrsi-prijavu` for a new person, or `/prijavi-se?greska=google\|google-otkazano\|google-email\|suspendovan` | — (always a redirect) | P1† |
+| GET | `/google/signup` | — (pending sign-up cookie) | — | `200 { email, suggestedName }` | 404 (none or expired) | P1† |
+| POST | `/google/signup` | — (pending sign-up cookie) | `{ displayName, primaryCitySlug?, acceptTerms: true }` | `201` session shape + cookie (`user.hasPassword: false`) | 400, 404, 429 | P1† |
 
-\* when a mail driver is configured (Mailpit in dev).
+\* when a mail driver is configured (Mailpit in dev, Brevo for real inboxes).
+† when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set (docs/SECURITY.md §3.7). The session `user` carries `hasPassword`.
 
 ### 5.3 Users (`/api/v1/users`)
 

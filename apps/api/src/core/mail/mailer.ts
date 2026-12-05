@@ -16,11 +16,14 @@ export interface Mailer {
   sendLater(message: MailMessage): void;
   /** Only populated by the memory driver (tests). */
   readonly outbox: MailMessage[];
+  /** SMTP only: connects and authenticates once (startup check), so a wrong host or key shows in the log. */
+  verify(): Promise<{ ok: true } | { ok: false; reason: string }>;
 }
 
 export function createMailer(config: AppConfig, logger: Logger): Mailer {
   const outbox: MailMessage[] = [];
   let send: (m: MailMessage) => Promise<void>;
+  let verify: Mailer["verify"] = async () => ({ ok: true });
 
   if (config.MAIL_DRIVER === "smtp") {
     const transport = nodemailer.createTransport({
@@ -36,6 +39,16 @@ export function createMailer(config: AppConfig, logger: Logger): Mailer {
     send = async (m) => {
       await transport.sendMail({ from: config.MAIL_FROM, to: m.to, subject: m.subject, text: m.text, html: m.html });
     };
+    verify = async () => {
+      try {
+        await transport.verify();
+        return { ok: true };
+      } catch (err) {
+        // Only the error class and SMTP code: the message can echo the login.
+        const e = err as { code?: string; responseCode?: number };
+        return { ok: false, reason: [e.code, e.responseCode].filter(Boolean).join(" ") || "unknown" };
+      }
+    };
   } else if (config.MAIL_DRIVER === "memory") {
     send = async (m) => {
       outbox.push(m);
@@ -47,6 +60,7 @@ export function createMailer(config: AppConfig, logger: Logger): Mailer {
   return {
     outbox,
     send,
+    verify,
     sendLater(message) {
       send(message).catch((err: unknown) =>
         logger.error({ err, integration: "smtp", outcome: "failed" }, "e-mail delivery failed"),

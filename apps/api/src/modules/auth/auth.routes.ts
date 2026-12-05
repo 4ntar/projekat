@@ -1,5 +1,7 @@
 import {
+  completeGoogleSignupBodySchema,
   forgotPasswordBodySchema,
+  googleSignupInfoSchema,
   loginBodySchema,
   registerBodySchema,
   resendVerificationBodySchema,
@@ -7,7 +9,9 @@ import {
   sessionResponseSchema,
   tokenBodySchema,
 } from "@mojgrad/shared";
+import { z } from "zod";
 import type { AppDeps } from "../../app.ts";
+import { notFound } from "../../core/errors/app-error.ts";
 import { defineRoute } from "../../core/http/define-route.ts";
 import { problems, statusOnly } from "../../core/http/responses.ts";
 import { createAuthService } from "./auth.service.ts";
@@ -60,6 +64,64 @@ export function authRoutes(deps: AppDeps) {
       request: { body: loginBodySchema },
       responses: { 200: { description: "Signed in", schema: sessionResponseSchema }, ...problems(400, 401, 403, 429) },
       handler: async ({ req, res, body }) => ({ body: { data: await auth.login(req, res, body) } }),
+    }),
+    // ── Google sign-in (docs/SECURITY.md §3.7). The two GETs are browser navigations that end in redirects.
+    defineRoute({
+      method: "get",
+      path: "/auth/google/start",
+      summary: "Start Google sign-in: sets the handshake cookie and redirects to Google (404 when not configured)",
+      tags: TAGS,
+      auth: "public",
+      request: { query: z.strictObject({ next: z.string().max(300).optional() }) },
+      responses: { 302: { description: "Redirect to Google" }, ...problems(404) },
+      handler: async ({ res, query }) => {
+        if (!deps.config.googleEnabled) throw notFound("Prijava preko Google-a nije uključena.");
+        res.setHeader("Cache-Control", "no-store");
+        res.redirect(302, auth.googleStart(res, query.next));
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/auth/google/callback",
+      summary: "Google's redirect back: signs in, links by verified e-mail, or opens the nickname step",
+      tags: TAGS,
+      auth: "public",
+      // Not strict: Google adds parameters of its own (scope, authuser, prompt…); only these three are read.
+      request: { query: z.object({ code: z.string().max(2048).optional(), state: z.string().max(200).optional(), error: z.string().max(200).optional() }) },
+      responses: { 302: { description: "Redirect into the app (home, the nickname step, or the sign-in page with a reason)" } },
+      handler: async ({ req, res, query }) => {
+        res.setHeader("Cache-Control", "no-store");
+        const path = deps.config.googleEnabled ? await auth.googleCallback(req, res, query) : "/prijavi-se?greska=google";
+        res.redirect(302, `${deps.config.APP_ORIGIN}${path}`);
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/auth/google/signup",
+      summary: "The pending Google sign-up for the nickname step (e-mail and a suggested nickname)",
+      tags: TAGS,
+      auth: "public",
+      responses: { 200: { description: "Pending sign-up", schema: googleSignupInfoSchema }, ...problems(404) },
+      handler: async ({ req, res }) => {
+        res.setHeader("Cache-Control", "private, no-store");
+        const info = await auth.googleSignupInfo(req);
+        if (!info) throw notFound("Prijava preko Google-a je istekla. Pokušaj ponovo.");
+        return { body: { data: info } };
+      },
+    }),
+    defineRoute({
+      method: "post",
+      path: "/auth/google/signup",
+      summary: "Finish a Google sign-up with the chosen nickname, city and accepted terms; signs in",
+      tags: TAGS,
+      auth: "public",
+      middlewares: [registerLimit],
+      request: { body: completeGoogleSignupBodySchema },
+      responses: { 201: { description: "Account created and signed in", schema: sessionResponseSchema }, ...problems(400, 404, 429) },
+      handler: async ({ req, res, body }) => {
+        res.setHeader("Cache-Control", "private, no-store");
+        return { status: 201, body: { data: await auth.googleCompleteSignup(req, res, body) } };
+      },
     }),
     defineRoute({
       method: "post",

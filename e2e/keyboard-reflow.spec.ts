@@ -3,6 +3,15 @@ import type { Page } from "@playwright/test";
 import { ACCOUNTS, expect, signIn, test } from "./support/test.ts";
 
 const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+// Query and read in one page task: "/" swaps its splash for the onboarding once the session is known, and an
+// aurora detached in between has an empty computed style (seen once under full-suite load, 2026-12-05).
+const auroraTiming = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.querySelector(".animate-aurora");
+    if (!el) return null;
+    const s = getComputedStyle(el);
+    return { duration: s.animationDuration, iterations: s.animationIterationCount };
+  });
 
 test.describe("keyboard", () => {
   test("T-KBD-01 the skip link is the first stop and moves focus to the main content", async ({ page }) => {
@@ -101,13 +110,7 @@ test.describe("reduced motion", () => {
 
   test("T-MOTION-01 decorative animations stop when the system asks for reduced motion", async ({ page }) => {
     await page.goto("/");
-    const swirl = page.locator(".animate-aurora").first();
-    await expect(swirl).toBeAttached();
-    const timing = await swirl.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { duration: s.animationDuration, iterations: s.animationIterationCount };
-    });
-    expect(timing).toEqual({ duration: "1e-05s", iterations: "1" });
+    await expect.poll(() => auroraTiming(page)).toEqual({ duration: "1e-05s", iterations: "1" });
   });
 
   test("T-MOTION-02 the in-app 'Smanji animacije' setting has the same effect", async ({ browser }) => {
@@ -116,7 +119,7 @@ test.describe("reduced motion", () => {
     const page = await context.newPage();
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
-    expect(await page.locator(".animate-aurora").first().evaluate((el) => getComputedStyle(el).animationIterationCount)).toBe("1");
+    await expect.poll(async () => (await auroraTiming(page))?.iterations).toBe("1");
     await context.close();
   });
 });

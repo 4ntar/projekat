@@ -53,7 +53,7 @@ describe("GET /auth/session", () => {
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(sessionResponseSchema.parse(res.body).data).toEqual({
-      user: { id: user.id, displayName: user.displayName, avatarUrl: null, role: "CITIZEN", emailVerified: true, primaryCitySlug: null },
+      user: { id: user.id, displayName: user.displayName, avatarUrl: null, role: "CITIZEN", emailVerified: true, hasPassword: true, primaryCitySlug: null },
       memberships: [],
       csrfToken,
     });

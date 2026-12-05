@@ -201,7 +201,8 @@ enum InitiativeStatus {
 model User {
   id               String     @id @default(uuid(7)) @db.Uuid
   email            String     @unique @db.VarChar(254)
-  passwordHash     String     @map("password_hash")
+  /// Null for accounts that only sign in with Google (docs/SECURITY.md §3.7).
+  passwordHash     String?    @map("password_hash")
   displayName      String     @map("display_name") @db.VarChar(40)
   avatarKey        String?    @map("avatar_key")
   primaryCityId    String?    @map("primary_city_id") @db.Uuid
@@ -222,6 +223,7 @@ model User {
   primaryCity             City?                    @relation(fields: [primaryCityId], references: [id], onDelete: SetNull)
   sessions                Session[]
   authTokens              AuthToken[]
+  identities              UserIdentity[]
   memberships             InstitutionMembership[]  @relation("MembershipUser")
   membershipsGranted      InstitutionMembership[]  @relation("MembershipGrantedBy")
   membershipsRevoked      InstitutionMembership[]  @relation("MembershipRevokedBy")
@@ -254,6 +256,36 @@ model User {
 
   @@index([primaryCityId])
   @@map("users")
+}
+
+/// An external sign-in linked to a user (Google today). Only the stable subject and the e-mail are kept.
+model UserIdentity {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  provider   String    @db.VarChar(20)
+  subject    String    @db.VarChar(255)
+  email      String    @db.VarChar(254)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject], map: "user_identities_provider_subject_uq")
+  @@index([userId], map: "user_identities_user_idx")
+  @@map("user_identities")
+}
+
+/// A Google sign-in waiting for the new user to choose a nickname and accept the terms (15 minutes).
+model OAuthSignup {
+  tokenHash String   @id @map("token_hash") @db.Char(64)
+  provider  String   @db.VarChar(20)
+  subject   String   @db.VarChar(255)
+  email     String   @db.VarChar(254)
+  nameHint  String?  @map("name_hint") @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@map("oauth_signups")
 }
 
 model Session {

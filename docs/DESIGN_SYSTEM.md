@@ -389,7 +389,7 @@ Two switches reduce motion: the OS setting (`prefers-reduced-motion: reduce`) an
 - **Report photos:** 4:3 crop in cards, original ratio in the lightbox. LQIP blur-up from the stored 16 px placeholder. Responsive `srcset` (400/800/1600 WebP).
 - **No photo:** the category media placeholder (category tint, large glyph, faint contour lines). Honest, consistent, and never a grey box.
 - **Illustrative photos** in demo data are always labelled „Ilustrativna fotografija".
-- **Onboarding illustrations** are drawn in code (SVG and UI pieces, palette colours only) and show how the app works. Each frame carries an „Ilustracija" tag; the names and numbers in it are examples, never data.
+- **Onboarding illustrations** are drawn in code (SVG and UI pieces, palette colours only) and show how the app works. The names and numbers in them are examples, never data. They carry no „Ilustracija" tag: the owner removed it on 2026-12-05, since the frames are plainly mock-ups of the app and not reports.
 - **No generic stock illustrations.** Empty states use icon compositions from our icon set.
 
 ### 8.2 Background effects (aurora and CSS 3D)
@@ -522,6 +522,7 @@ Sizes: `sm` 36 px (dense desktop only), `md` **48 px** (default), `lg` 56 px (mo
 | Navigation | One primary action per screen. „Prijavi problem" is always one tap away (the pill-nav „+" on phones, the header button on desktop). Back behaviour preserves scroll and filters (React Router scroll restoration + URL state). |
 | Permissions | Ask for location or camera **in context**, after a short explainer, never on page load. Handle denial gracefully (manual map selection). |
 | Truncation | Two-line titles with the full text available (detail page / `title` attribute where appropriate) |
+| Long unbroken text | An e-mail address shown on its own uses `EmailAddress` (breaks after „@", anywhere only as a last resort); a sentence that interpolates one gets `wrap-anywhere`. Unbreakable strings must never widen the layout (VA-25). |
 | Tables vs cards | Workspace: tables from 1024 px, compact rows below (a fixed-width table is cut off on phones). Citizen app: lists and cards. Analytics: chart plus table. |
 
 ---
@@ -581,7 +582,7 @@ The first screen for guests (owner's brief): how the app works in four illustrat
 |---|---|
 | Logo · stage: the step illustration (7:8 frame, radius 32 px, `shadow-xl`) with the 3D ring, orbs and pin around it, swipeable · eyebrow „Kako funkcioniše" · the current step's title (h1 style) and text · progress segments + pause button · „Započni" (primary, lg) and „Prijavi se" (secondary, lg), stacked · „Nemaš račun? Registruj se" | Two columns. Copy on the left: eyebrow, the `display-xl` headline „Bolji grad počinje **od tebe.**" (accent in `.text-gradient`), lead, all four steps as a list (the active one is a `.surface-card` with its text and a numbered gradient badge), progress, buttons side by side. The stage on the right, larger, with a glass cube added. |
 
-Steps (illustrations drawn in code, tagged „Ilustracija"):
+Steps (illustrations drawn in code, untagged since 2026-12-05):
 
 1. „Uslikaj problem": a camera viewfinder framing a pothole; the shutter pulses and the flash fires.
 2. „Označi tačnu lokaciju": a stylised map; the pin drops on the spot and an address chip slides up.
@@ -691,7 +692,7 @@ Used at every visual QA gate (`TESTING.md` §8). Any "yes" is a defect to fix.
 5. 3D or aurora where it does not add delight: on task screens (forms, wizard, map, lists, detail, workspace), more than one scene per screen, or shapes competing with the primary action?
 6. Any emoji used as icons, mixed icon stroke weights within one component, or unlabeled icon buttons?
 7. Any Lorem ipsum, English strings in the Bosnian UI, Title Case, or inconsistent terminology (glossary §1.3)?
-8. Any fabricated numbers, placeholder charts, a dead button or fake interaction (spec §37), or an illustration without its „Ilustracija" tag?
+8. Any fabricated numbers, placeholder charts, a dead button or fake interaction (spec §37), or an illustration that could pass for real data (real-looking names, counts or places)?
 9. Weak hierarchy: more than one primary button per region, KPI cards without one dominant number, headings that don't scan, everything centred, or a screen whose purpose isn't clear to a first-time visitor within ~5 seconds (spec §21)?
 10. Text below 4.5:1, focus rings or control borders below 3:1, text under 12 px outside the nav-label exception (§3), or lines longer than about 80 characters?
 11. Rainbow overload: badges or pills everywhere, category and status colours competing, bright accents used for text?

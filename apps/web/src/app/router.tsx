@@ -105,6 +105,7 @@ export const routes: RouteObject[] = [
             ],
           },
           { path: "nova-lozinka", lazy: () => import("@/features/auth/ResetPasswordPage") },
+          { path: "dovrsi-prijavu", lazy: () => import("@/features/auth/CompleteGoogleSignupPage") },
           { path: "potvrda-emaila", lazy: () => import("@/features/auth/VerifyEmailPage") },
         ],
       },

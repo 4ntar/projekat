@@ -260,7 +260,7 @@ export function adminRoutes(deps: AppDeps) {
       responses: { 204: { description: "Changed" }, ...problems(400, 401, 403, 404) },
       handler: async (ctx) => {
         const me = await db.user.findUniqueOrThrow({ where: { id: ctx.actor!.userId }, select: { passwordHash: true } });
-        if (!(await verifyPassword(me.passwordHash, ctx.body.password))) {
+        if (!me.passwordHash || !(await verifyPassword(me.passwordHash, ctx.body.password))) {
           throw badRequest("VALIDATION_FAILED", "Lozinka nije tačna.", [{ path: "password", code: "invalid", message: "Lozinka nije tačna." }]);
         }
         const inst = await db.institution.findUnique({ where: { id: ctx.params.institutionId }, select: { id: true, cityId: true, verification: true } });

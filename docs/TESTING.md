@@ -70,6 +70,12 @@ Each endpoint group has: happy path, schema validation (400), unauthenticated (4
 - A **completeness test** compares the router registry (from `defineRoute`) with the matrix. A new route without matrix rows fails CI.
 - Cross-city suite: a Tuzla officer tries every staff mutation on a Sarajevo report (expect 403) and every staff-only read (expect 404).
 
+**Status (2026-12-05):** not built yet. There is no `test/authz/matrix.ts` and no completeness test; authorization is covered per module (e.g. T-AUTHZ-ADMIN-*, the workspace and moderation suites, T-OAUTH-*) and end to end in `e2e/authz.spec.ts`. The permission matrix itself lives in `docs/API_DESIGN.md` §4.
+
+### 4.3a Google sign-in (`test/google-auth.int.test.ts`, `src/modules/auth/google-oidc.test.ts`)
+
+A local fake stands in for Google's token endpoint (`test/helpers/fake-google.ts`, PKCE checked like Google does). T-OAUTH-01 start (redirect parameters, scoped handshake cookie, 404 and `/meta` flag when not configured); 02 callback without the matching handshake, and cancelled consent; 03 new person: nickname step, passwordless verified account, identity row, audit, single-use pending sign-up; 04 the same e-mail as a password account links to it; 05 returning user and `next` handling (foreign targets ignored); 06 unverified Google e-mail and suspended account; 07 passwordless account rules (generic password sign-in error, no password change, deletion by typed word removes the identity); 11 such an account sets a password through the reset e-mail, as Settings tells it to, and Google keeps working. Unit: T-OAUTH-08 nickname suggestion; 09 ID-token checks (issuer, audience, nonce, expiry, unverified e-mail); 10 handshake round trip and same-site `next`.
+
 ### 4.4 Database constraint tests
 
 Direct SQL through the app role, asserting the DB rejects what the app should never send:
@@ -197,6 +203,7 @@ Setup: build web and API, migrate and seed `mojgrad_e2e`, start Mailpit and the 
 | `wizard-offline.spec.ts` (built, Phase 10) | T-PWA-04 local-draft label; offline the photo upload is disabled with its reason as accessible description |
 | `keyboard-reflow.spec.ts` (built, Phase 10) | T-KBD-01 skip link; T-KBD-02 radio-group filters (one tab stop, arrows); T-KBD-03 dialog focus trap and return on Escape; T-KBD-04 keyboard-only start of a report; T-REFLOW-01 no horizontal scrolling at 320 and 640 px; T-MOTION-01/02 OS and in-app reduced motion |
 | `visual-capture.spec.ts` (built, Phase 11) | §8 screenshot matrix (51 page states × 390/768/1440/1920, 320 overflow pass, offline shell) plus automated layout checks; desktop project only, it builds its own contexts per width |
+| `google-auth.spec.ts` (built) | T-OAUTH-E2E-01 a new person through the local fake Google (`e2e/support/fake-google.mjs`, port 4199): suggested nickname „Lejla T.", edited, account without a password (Settings shows the note); 02 an existing account's e-mail is linked and signs in. Desktop only. |
 | `demo-scenario.spec.ts` (built) | T-DEMO-01, the **17-step presentation scenario** (`USER_FLOWS.md` §5) across four browser contexts (citizen A on a phone with a new account, a guest on desktop, citizen B on a phone, the coordinator's officer on desktop) |
 
 **Status (Phase 11):** `pwa`, `wizard-offline`, `a11y` (T-A11Y-01/02) and `keyboard-reflow` specs exist and pass in the projects `desktop` (1440 × 900) and `mobile` (Pixel 7), both running the locally installed Google Chrome (`channel: "chrome"`, no browser download). WebKit is not configured yet. The stack is started by `playwright.config.ts`: API on :4100 against `mojgrad_e2e` (migrated and freshly seeded by `e2e/global-setup.ts`, guarded to `*_e2e` names), production build served by `vite preview` on :4174 with the blank test tile; every request to another host is aborted and fails the test (`e2e/support/test.ts`). `visual-capture` (Phase 11) runs in the `desktop` project only (`VISUAL_TAG=<tag> npx playwright test e2e/visual-capture.spec.ts --project=desktop`); its results are in `docs/VISUAL_AUDIT.md`.

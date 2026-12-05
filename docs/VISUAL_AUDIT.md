@@ -74,6 +74,7 @@ heuristics to Nielsen (H1–H10). Evidence: `docs/visual-audit/<page>@<width>.pn
 | VA-22 | low | admin users, admin audit @ 390 | The admin tables scroll sideways on phones; the role selector and the action column start off-screen. All controls stay reachable. | None yet (a stacked phone layout for the admin tables). | open (accepted) |
 | VA-23 | low | admin audit @ all | Entity IDs were shortened to their first 8 characters, which for UUIDv7 is the timestamp: entries a minute apart showed the same "ID" (seen in the final capture). | The last 8 characters (random part), full ID on hover. | fixed |
 | VA-24 | medium | admin audit @ 390, 768 | The table scrolls sideways there but holds no focusable control (pagination disabled on one page), so keyboard users could not scroll it (axe `scrollable-region-focusable`, WCAG 2.1.1; caught by the admin re-capture). | The scroller is a focusable, labelled region with a visible focus ring. | fixed |
+| VA-25 | medium | Google nickname step @ 390 | A 34-character e-mail address (no spaces, so no line break) pushed the auth layout to 391 px (caught by the 2026-12-05 guest capture). The demo addresses were just short enough to hide it on the other pages that show an e-mail. | `wrap-anywhere` on every displayed e-mail: Google step, profile, registration and password-reset confirmations, admin users and members. | fixed |
 
 ## Evidence
 
@@ -93,7 +94,7 @@ Visual review of every captured page at the four widths; "pass" means no "yes" l
 |---|---|---|
 | 1 | shadcn defaults, missing v2 signatures | Pass. Capsule buttons with a lip, white cards on the canvas and bold type throughout. The stock `components/ui/tabs.tsx` is unused. |
 | 2 | Identical card grids, cards in cards | Pass. Photo cards only for reports (feeds, my reports); institutions, notifications, news and the staff queue are lists or a table. |
-| 3 | Off-palette gradients, stock illustrations | Pass by visual check (not a code audit): CTA, brand and highlight gradients only; the onboarding illustration carries its "Ilustracija" tag. |
+| 3 | Off-palette gradients, stock illustrations | Pass by visual check (not a code audit): CTA, brand and highlight gradients only; the onboarding illustrations are drawn in code (their "Ilustracija" tag was removed on 2026-12-05 at the owner's request, DESIGN_SYSTEM §8.1). |
 | 4 | Glass outside floating chrome | Pass. Glass on the pill nav, sidebar, top bars, sticky footers, filter capsules and search fields; no glass content cards. |
 | 5 | 3D or aurora on task screens | Pass after VA-12. 3D stays on onboarding, auth (from 1024 px) and the home highlight cards; the soft aurora is the shell canvas (§8.2). |
 | 6 | Emoji icons, mixed strokes, unlabeled icon buttons | Pass. Lucide icons only; icon-only controls are named (axe clean), the phone workspace tabs also have tooltips. |

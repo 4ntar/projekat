@@ -28,6 +28,16 @@ export const registerBodySchema = z.strictObject({
 });
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 
+/** `POST /auth/google/signup`: the new Google user picks a nickname (the owner's choice), city and terms. */
+export const completeGoogleSignupBodySchema = registerBodySchema.pick({ displayName: true, primaryCitySlug: true, acceptTerms: true });
+export type CompleteGoogleSignupBody = z.infer<typeof completeGoogleSignupBodySchema>;
+
+/** `GET /auth/google/signup`: what the nickname step shows (the e-mail Google confirmed, a suggestion). */
+export const googleSignupInfoSchema = z
+  .strictObject({ data: z.strictObject({ email: z.string(), suggestedName: z.string() }) })
+  .meta({ id: "GoogleSignupInfo" });
+export type GoogleSignupInfo = z.infer<typeof googleSignupInfoSchema>["data"];
+
 export const loginBodySchema = z.strictObject({
   email,
   password: z.string().min(1, "Unesi lozinku.").max(LIMITS.password.max),
@@ -63,7 +73,8 @@ export const updateMeBodySchema = z.strictObject({
 export type UpdateMeBody = z.infer<typeof updateMeBodySchema>;
 
 export const deleteAccountBodySchema = z.strictObject({
-  password: z.string().min(1).max(LIMITS.password.max),
+  /** Required when the account has a password; Google-only accounts confirm with `confirm` alone. */
+  password: z.string().min(1).max(LIMITS.password.max).optional(),
   confirm: z.literal("OBRIŠI", { error: "Upiši OBRIŠI za potvrdu." }),
 });
 export type DeleteAccountBody = z.infer<typeof deleteAccountBodySchema>;
@@ -77,6 +88,8 @@ export const sessionUserSchema = z
     role: z.enum(USER_ROLES),
     emailVerified: z.boolean(),
     primaryCitySlug: z.string().nullable(),
+    /** False for accounts that only sign in with Google: no password form, no password step-ups. */
+    hasPassword: z.boolean(),
   })
   .meta({ id: "SessionUser" });
 

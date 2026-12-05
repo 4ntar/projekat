@@ -25,6 +25,13 @@ const geocoder = createGeocoder(config, { db, clock, logger });
 const app = createApp({ config, logger, db, clock, mailer, rateLimits, storage, geocoder });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT, env: config.NODE_ENV }, "MojGrad.ba API listening");
+  if (config.MAIL_DRIVER === "smtp") {
+    void mailer.verify().then((r) =>
+      r.ok
+        ? logger.info({ integration: "smtp", host: config.SMTP_HOST, from: config.MAIL_FROM }, "e-mail delivery ready")
+        : logger.warn({ integration: "smtp", host: config.SMTP_HOST, reason: r.reason }, "e-mail delivery NOT ready: check SMTP_HOST, SMTP_USER and SMTP_PASSWORD"),
+    );
+  }
 });
 
 let jobs: JobRunner | null = null;

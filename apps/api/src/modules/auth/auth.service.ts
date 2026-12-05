@@ -1,19 +1,36 @@
-import type { AuthTokenType, LoginBody, RegisterBody, SessionPayload } from "@mojgrad/shared";
+import type { AuthTokenType, CompleteGoogleSignupBody, GoogleSignupInfo, LoginBody, RegisterBody, SessionPayload } from "@mojgrad/shared";
 import { normalizeForSearch, RESERVED_DISPLAY_NAME_TERMS, TERMS_VERSION } from "@mojgrad/shared";
+import { parseCookie } from "cookie";
 import type { Request, Response } from "express";
 import type { AppDeps } from "../../app.ts";
-import { randomToken, sha256Hex } from "../../core/auth/crypto.ts";
+import { randomToken, safeEqual, sha256Hex } from "../../core/auth/crypto.ts";
 import { hashPassword, needsRehash, passwordPolicyError, verifyAgainstDummy, verifyPassword } from "../../core/auth/password.ts";
 import { clearSessionCookie, createSession, revokeAllSessions, setSessionCookie } from "../../core/auth/session.ts";
 import type { DbClient } from "../../core/db/database.ts";
-import { AppError, badRequest, conflict, forbidden, unauthenticated } from "../../core/errors/app-error.ts";
+import { AppError, badRequest, conflict, forbidden, notFound, unauthenticated } from "../../core/errors/app-error.ts";
 import { accountExistsEmail, passwordChangedEmail, passwordResetEmail, verificationEmail } from "../../core/mail/templates.ts";
 import { mediaUrl } from "../../core/storage/urls.ts";
 import { HOUR_MS, MINUTE_MS } from "../../core/time/clock.ts";
 import { recordAudit } from "../audit/audit.ts";
+import {
+  authorizationUrl,
+  decodeTransaction,
+  encodeTransaction,
+  exchangeCode,
+  GoogleSignInError,
+  newTransaction,
+  profileFromIdToken,
+  safeNext,
+  suggestNickname,
+  type GoogleProfile,
+} from "./google-oidc.ts";
 
 const VERIFICATION_TTL_MS = 24 * HOUR_MS;
 const RESET_TTL_MS = 30 * MINUTE_MS;
+const GOOGLE_HANDSHAKE_TTL_MS = 10 * MINUTE_MS;
+const GOOGLE_SIGNUP_TTL_MS = 15 * MINUTE_MS;
+/** Google cookies only travel to the Google routes. */
+const GOOGLE_COOKIE_PATH = "/api/v1/auth/google";
 
 export function displayNameError(displayName: string): string | null {
   const normalized = normalizeForSearch(displayName);
@@ -23,8 +40,13 @@ export function displayNameError(displayName: string): string | null {
 }
 
 export function createAuthService(deps: AppDeps) {
-  const { db, config, clock, mailer, rateLimits } = deps;
+  const { db, config, clock, mailer, rateLimits, logger } = deps;
   const link = (path: string) => `${config.APP_ORIGIN}${path}`;
+  // __Secure- (not __Host-): these cookies are scoped to the Google routes, and __Host- requires path=/.
+  const handshakeCookie = config.COOKIE_SECURE ? "__Secure-mg_oauth" : "mg_oauth";
+  const signupCookie = config.COOKIE_SECURE ? "__Secure-mg_google_signup" : "mg_google_signup";
+  const googleCookie = (maxAge?: number) => ({ httpOnly: true, secure: config.COOKIE_SECURE, sameSite: "lax" as const, path: GOOGLE_COOKIE_PATH, ...(maxAge ? { maxAge } : {}) });
+  const readCookie = (req: Request, name: string) => parseCookie(req.headers.cookie ?? "")[name];
 
   async function issueToken(tx: DbClient, userId: string, type: AuthTokenType, ttlMs: number): Promise<string> {
     const now = clock.now();
@@ -52,6 +74,7 @@ export function createAuthService(deps: AppDeps) {
         avatarKey: true,
         role: true,
         emailVerifiedAt: true,
+        passwordHash: true,
         primaryCity: { select: { slug: true } },
         memberships: {
           where: { revokedAt: null, institution: { isActive: true } },
@@ -68,6 +91,7 @@ export function createAuthService(deps: AppDeps) {
         role: user.role,
         emailVerified: !!user.emailVerifiedAt,
         primaryCitySlug: user.primaryCity?.slug ?? null,
+        hasPassword: user.passwordHash !== null,
       },
       memberships: user.memberships.map((m) => ({
         institutionSlug: m.institution.slug,
@@ -95,8 +119,140 @@ export function createAuthService(deps: AppDeps) {
     return sessionPayload(userId, session.csrfToken);
   }
 
+  /** Signs a verified Google profile in (linking it by e-mail) or parks it for the nickname step. Returns where to go. */
+  async function signInWithGoogle(req: Request, res: Response, profile: GoogleProfile, next: string | null): Promise<string> {
+    const now = clock.now();
+    const identity = await db.userIdentity.findUnique({ where: { provider_subject: { provider: "google", subject: profile.subject } }, select: { id: true, userId: true } });
+    let userId = identity?.userId;
+    if (identity) {
+      await db.userIdentity.update({ where: { id: identity.id }, data: { lastUsedAt: now } });
+    } else {
+      const existing = await db.user.findUnique({ where: { email: profile.email }, select: { id: true, status: true } });
+      if (!existing || existing.status === "DELETED") {
+        // A new person chooses the nickname first (owner's choice); the verified profile waits server-side.
+        await db.oAuthSignup.deleteMany({ where: { expiresAt: { lt: now } } });
+        const token = randomToken();
+        await db.oAuthSignup.create({
+          data: {
+            tokenHash: sha256Hex(token),
+            provider: "google",
+            subject: profile.subject,
+            email: profile.email,
+            nameHint: suggestNickname(profile),
+            expiresAt: new Date(now.getTime() + GOOGLE_SIGNUP_TTL_MS),
+          },
+        });
+        res.cookie(signupCookie, token, googleCookie(GOOGLE_SIGNUP_TTL_MS));
+        return `/dovrsi-prijavu${next ? `?next=${encodeURIComponent(next)}` : ""}`;
+      }
+      // Google confirmed this address, so it is the same person: one account per e-mail (owner's choice).
+      await db.$transaction(async (tx) => {
+        await tx.userIdentity.create({ data: { userId: existing.id, provider: "google", subject: profile.subject, email: profile.email, lastUsedAt: now } });
+        await tx.user.updateMany({ where: { id: existing.id, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
+        await recordAudit(tx, { action: "user.identity_linked", entityType: "user", entityId: existing.id, actorId: existing.id, metadata: { provider: "google" }, requestId: res.locals.requestId, ip: req.ip });
+      });
+      userId = existing.id;
+    }
+    if (!userId) throw new GoogleSignInError("token");
+    const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { status: true, suspendedUntil: true, primaryCity: { select: { slug: true } } } });
+    if (user.status === "DELETED") throw new GoogleSignInError("token");
+    if (user.status === "SUSPENDED" && (!user.suspendedUntil || user.suspendedUntil > now)) {
+      throw forbidden("Tvoj nalog je privremeno suspendovan.", "ACCOUNT_SUSPENDED");
+    }
+    await db.user.update({
+      where: { id: userId },
+      data: { lastLoginAt: now, ...(user.status === "SUSPENDED" ? { status: "ACTIVE", suspendedUntil: null, suspensionReason: null } : {}) },
+    });
+    await startSession(req, res, userId, true);
+    return next ?? (user.primaryCity ? `/${user.primaryCity.slug}` : "/gradovi");
+  }
+
+  async function pendingGoogleSignup(req: Request) {
+    const token = readCookie(req, signupCookie);
+    if (!token) return null;
+    const row = await db.oAuthSignup.findUnique({ where: { tokenHash: sha256Hex(token) } });
+    return row && row.expiresAt > clock.now() ? row : null;
+  }
+
   return {
     sessionPayload,
+
+    /** Starts Google sign-in: remembers the handshake in a 10-minute cookie and returns Google's URL. */
+    googleStart(res: Response, next: unknown): string {
+      const handshake = newTransaction(safeNext(next));
+      res.cookie(handshakeCookie, encodeTransaction(handshake), googleCookie(GOOGLE_HANDSHAKE_TTL_MS));
+      return authorizationUrl(config, handshake);
+    },
+
+    /** Google's redirect back. Never throws: every failure becomes a message on the sign-in page. */
+    async googleCallback(req: Request, res: Response, query: { code?: string | undefined; state?: string | undefined; error?: string | undefined }): Promise<string> {
+      const handshake = decodeTransaction(readCookie(req, handshakeCookie));
+      res.clearCookie(handshakeCookie, googleCookie());
+      if (query.error) return "/prijavi-se?greska=google-otkazano";
+      try {
+        if (!handshake || !query.code || !query.state || !safeEqual(query.state, handshake.state)) throw new GoogleSignInError("state");
+        await rateLimits.consume("loginAttemptsIp", req.ip ?? "unknown");
+        const idToken = await exchangeCode(config, query.code, handshake.verifier);
+        const profile = profileFromIdToken(config, idToken, handshake.nonce, clock.now());
+        return await signInWithGoogle(req, res, profile, handshake.next);
+      } catch (err) {
+        if (err instanceof AppError && err.code === "ACCOUNT_SUSPENDED") return "/prijavi-se?greska=suspendovan";
+        if (err instanceof GoogleSignInError && err.reason === "email_unverified") return "/prijavi-se?greska=google-email";
+        logger.warn(
+          { integration: "google", reason: err instanceof GoogleSignInError ? err.reason : err instanceof AppError ? err.code : "unexpected", detail: err instanceof GoogleSignInError ? err.detail : undefined },
+          "Google sign-in failed",
+        );
+        return "/prijavi-se?greska=google";
+      }
+    },
+
+    async googleSignupInfo(req: Request): Promise<GoogleSignupInfo | null> {
+      const row = await pendingGoogleSignup(req);
+      return row ? { email: row.email, suggestedName: row.nameHint ?? "Komšija" } : null;
+    },
+
+    /** The nickname step: creates the account (no password, e-mail verified by Google) and signs it in. */
+    async googleCompleteSignup(req: Request, res: Response, body: CompleteGoogleSignupBody): Promise<SessionPayload> {
+      const nameError = displayNameError(body.displayName);
+      if (nameError) throw badRequest("VALIDATION_FAILED", nameError, [{ path: "displayName", code: "reserved", message: nameError }]);
+      const expired = () => notFound("Prijava preko Google-a je istekla. Pokušaj ponovo.");
+      const row = await pendingGoogleSignup(req);
+      if (!row) throw expired();
+      const city = body.primaryCitySlug ? await db.city.findFirst({ where: { slug: body.primaryCitySlug, isActive: true }, select: { id: true } }) : null;
+      const now = clock.now();
+      const userId = await db.$transaction(async (tx) => {
+        // Single use, even with two tabs racing.
+        if ((await tx.oAuthSignup.deleteMany({ where: { tokenHash: row.tokenHash } })).count !== 1) throw expired();
+        const linked = await tx.userIdentity.findUnique({ where: { provider_subject: { provider: "google", subject: row.subject } }, select: { userId: true } });
+        if (linked) return linked.userId;
+        const existing = await tx.user.findUnique({ where: { email: row.email }, select: { id: true, status: true } });
+        if (existing && existing.status !== "DELETED") {
+          // Registered with a password meanwhile: link to that account instead.
+          await tx.userIdentity.create({ data: { userId: existing.id, provider: "google", subject: row.subject, email: row.email, lastUsedAt: now } });
+          await tx.user.updateMany({ where: { id: existing.id, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
+          await recordAudit(tx, { action: "user.identity_linked", entityType: "user", entityId: existing.id, actorId: existing.id, metadata: { provider: "google" }, requestId: res.locals.requestId, ip: req.ip });
+          return existing.id;
+        }
+        const created = await tx.user.create({
+          data: {
+            email: row.email,
+            passwordHash: null,
+            displayName: body.displayName,
+            primaryCityId: city?.id ?? null,
+            termsVersion: TERMS_VERSION,
+            termsAcceptedAt: now,
+            emailVerifiedAt: now,
+            lastLoginAt: now,
+          },
+          select: { id: true },
+        });
+        await tx.userIdentity.create({ data: { userId: created.id, provider: "google", subject: row.subject, email: row.email, lastUsedAt: now } });
+        await recordAudit(tx, { action: "user.registered", entityType: "user", entityId: created.id, actorId: created.id, metadata: { provider: "google" }, requestId: res.locals.requestId, ip: req.ip });
+        return created.id;
+      });
+      res.clearCookie(signupCookie, googleCookie());
+      return startSession(req, res, userId, true);
+    },
 
     async register(req: Request, res: Response, body: RegisterBody): Promise<{ status: 201 | 202; payload?: SessionPayload }> {
       const policy = passwordPolicyError(body.password, { email: body.email, displayName: body.displayName });
@@ -153,7 +309,8 @@ export function createAuthService(deps: AppDeps) {
         where: { email: body.email },
         select: { id: true, passwordHash: true, status: true, suspendedUntil: true },
       });
-      const ok = user && user.status !== "DELETED" ? await verifyPassword(user.passwordHash, body.password) : await verifyAgainstDummy(body.password);
+      // Google-only accounts have no password: same timing as a wrong one, same generic error.
+      const ok = user && user.status !== "DELETED" && user.passwordHash ? await verifyPassword(user.passwordHash, body.password) : await verifyAgainstDummy(body.password);
       if (!user || !ok) {
         await rateLimits.login.recordFailure(ip, body.email);
         throw unauthenticated("Neispravna e-mail adresa ili lozinka.", "INVALID_CREDENTIALS");
@@ -168,7 +325,7 @@ export function createAuthService(deps: AppDeps) {
         data: {
           lastLoginAt: now,
           ...(user.status === "SUSPENDED" ? { status: "ACTIVE", suspendedUntil: null, suspensionReason: null } : {}),
-          ...(needsRehash(user.passwordHash) ? { passwordHash: await hashPassword(body.password) } : {}),
+          ...(user.passwordHash && needsRehash(user.passwordHash) ? { passwordHash: await hashPassword(body.password) } : {}),
         },
       });
       return startSession(req, res, user.id, body.remember ?? false);

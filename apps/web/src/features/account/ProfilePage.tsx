@@ -2,6 +2,7 @@ import { BadgeCheck, Briefcase, ChevronRight, CircleHelp, FileText, Globe, KeyRo
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { EmailAddress } from "@/components/patterns/EmailAddress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useLogout } from "@/features/auth/auth-api";
@@ -42,7 +43,9 @@ export function Component() {
           <>
             <Avatar name={user.displayName} className="relative mx-auto size-24 text-[2.25rem] ring-4" />
             <p className="relative mt-4 text-h2 text-ink-900">{user.displayName}</p>
-            <p className="mt-1 text-body-sm text-ink-600">{user.email}</p>
+            <p className="mt-1 text-body-sm text-ink-600">
+              <EmailAddress email={user.email} />
+            </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {user.emailVerified ? (
                 <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-success-tint px-3 text-caption font-bold text-success-fg">

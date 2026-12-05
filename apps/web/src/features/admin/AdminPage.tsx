@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { FormAlert, FormField, PasswordInput, applyServerErrors } from "@/components/forms/FormField";
+import { EmailAddress } from "@/components/patterns/EmailAddress";
 import { ErrorState } from "@/components/patterns/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -181,7 +182,7 @@ function Users() {
                 <tr key={u.id}>
                   <td className="px-4 py-3">
                     <span className="block font-bold text-ink-900">{u.displayName}</span>
-                    <span className="block text-caption text-ink-600">{u.email}</span>
+                    <EmailAddress email={u.email} className="block text-caption text-ink-600" />
                     {u.memberships.map((m) => (
                       <span key={m.institutionName} className="mt-1 mr-1 inline-block rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700">
                         {m.institutionName}
@@ -263,7 +264,7 @@ function Members({ inst }: { inst: AdminInstitution }) {
             <span className="min-w-0 flex-1">
               <span className="block text-body-sm font-bold text-ink-900">{m.user.displayName}</span>
               <span className="block text-caption text-ink-600">
-                {m.user.email} · {t(`admin.memberRoles.${m.role}`)}
+                <EmailAddress email={m.user.email} /> · {t(`admin.memberRoles.${m.role}`)}
                 {m.department ? ` · ${m.department.name}` : ""}
               </span>
             </span>

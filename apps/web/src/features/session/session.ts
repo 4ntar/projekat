@@ -9,6 +9,8 @@ export interface SessionUser {
   role: UserRole;
   emailVerified: boolean;
   primaryCitySlug: string | null;
+  /** False for Google-only accounts: no password form, no password step. */
+  hasPassword: boolean;
 }
 
 export interface SessionMembership {

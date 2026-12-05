@@ -1,9 +1,8 @@
-// Illustrated mock-ups for the onboarding steps. They show how the app works; none of the
-// numbers or names are data (the card carries an "Ilustracija" tag for that reason).
+// Illustrated mock-ups for the onboarding steps. They show how the app works; none of the numbers
+// or names are data. No "Ilustracija" tag on the frames (owner decision 2026-12-05, DESIGN_SYSTEM §8.1).
 import * as m from "motion/react-m";
 import { Check, Heart, MapPin } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { AnimatedCount } from "@/components/patterns/AnimatedCount";
 import { useLessMotion } from "@/features/preferences/motion";
@@ -12,7 +11,6 @@ import { cn } from "@/lib/utils";
 const spring = { type: "spring", stiffness: 380, damping: 26 } as const;
 
 function Frame({ children, className, dark = false }: { children: ReactNode; className?: string; dark?: boolean }) {
-  const { t } = useTranslation();
   return (
     <div
       className={cn(
@@ -22,14 +20,6 @@ function Frame({ children, className, dark = false }: { children: ReactNode; cla
       )}
     >
       {children}
-      <span
-        className={cn(
-          "absolute right-3 bottom-3 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase",
-          dark ? "bg-white/10 text-white/70" : "bg-ink-100 text-ink-600",
-        )}
-      >
-        {t("onboarding.illustrative")}
-      </span>
     </div>
   );
 }

@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useCities } from "@/features/cities/cities";
 import { setReducedMotion, useReducedMotionPreference } from "@/features/preferences/motion";
-import { sessionQueryKey } from "@/features/session/session";
+import { sessionQueryKey, useSession } from "@/features/session/session";
 import { setCsrfToken } from "@/lib/api/client";
 import { InstallSection } from "@/pwa/InstallUi";
 import { formatRelative } from "@/lib/format";
@@ -103,6 +103,13 @@ function ProfileSection() {
 }
 
 function PasswordForm() {
+  const { t } = useTranslation();
+  const { user } = useSession();
+  if (user && !user.hasPassword) return <p className="rounded-2xl bg-ink-50 p-4 text-body-sm text-ink-700">{t("account.noPassword")}</p>;
+  return <PasswordChange />;
+}
+
+function PasswordChange() {
   const { t } = useTranslation();
   const change = useChangePassword();
   const [formError, setFormError] = useState<string | null>(null);
@@ -192,8 +199,11 @@ function DeleteAccount() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const del = useDeleteAccount();
+  const { user } = useSession();
+  // Google-only accounts confirm with the typed word alone (the API checks the same).
+  const hasPassword = user?.hasPassword !== false;
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm({ resolver: zodResolver(deleteAccountBodySchema), defaultValues: { password: "", confirm: "" as "OBRIŠI" } });
+  const form = useForm({ resolver: zodResolver(deleteAccountBodySchema), defaultValues: { ...(hasPassword ? { password: "" } : {}), confirm: "" as "OBRIŠI" } });
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     try {
@@ -225,9 +235,11 @@ function DeleteAccount() {
           </DialogHeader>
           <form onSubmit={onSubmit} noValidate className="mt-2 space-y-5">
             {formError && <FormAlert>{formError}</FormAlert>}
-            <FormField label={t("account.deletePasswordLabel")} error={errors.password?.message}>
-              {(control) => <PasswordInput {...control} {...form.register("password")} autoComplete="current-password" />}
-            </FormField>
+            {hasPassword && (
+              <FormField label={t("account.deletePasswordLabel")} error={errors.password?.message}>
+                {(control) => <PasswordInput {...control} {...form.register("password")} autoComplete="current-password" />}
+              </FormField>
+            )}
             <FormField label={t("account.deleteConfirmLabel")} error={errors.confirm?.message}>
               {(control) => <Input {...control} {...form.register("confirm")} autoComplete="off" spellCheck={false} />}
             </FormField>

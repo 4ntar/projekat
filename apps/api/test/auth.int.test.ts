@@ -310,7 +310,7 @@ describe("T-AUTH-03 sign-in", () => {
     const res = await login(browser(t.app, { ip, userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0" }), user.email, user.password);
     expect(res.status).toBe(200);
     const { data } = sessionResponseSchema.parse(res.body);
-    expect(data.user).toEqual({ id: user.id, displayName: user.displayName, avatarUrl: null, role: "CITIZEN", emailVerified: true, primaryCitySlug: null });
+    expect(data.user).toEqual({ id: user.id, displayName: user.displayName, avatarUrl: null, role: "CITIZEN", emailVerified: true, primaryCitySlug: null, hasPassword: true });
     expect(data.memberships).toEqual([]);
     expect(data.csrfToken).toMatch(/^[\w-]{43}$/);
 
