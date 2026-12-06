@@ -234,6 +234,13 @@ Built for the owner's Q7 answer, free hosting: Render's free plan and Neon's fre
   - An empty Docker build argument replaced the map defaults with an empty string, so `map-config.ts` now treats empty as unset.
   - T-NOTIF-E2E-01 read the bell's count before it had loaded (expected 1, got 3). The starting count now comes from the API.
   - With Render's free plan imitated locally (512 MB, 0.1 CPU), a start with nothing to do took 156 s. The Prisma CLI needed most of it to report "No pending migrations to apply", and the seed process needed 17 s to find the data. Every wake-up from sleep pays that. The start step now reads `_prisma_migrations` and the cities table itself and starts neither process when there is nothing to do; the same start then took 32 s. The skip rule copies how `prisma migrate deploy` 7.10.1 behaved against a throwaway database (a failed migration still reaches the CLI and stops the start with P3009).
+- **After the first push (2026-12-06):**
+  - With the owner's OK, the 13 local commits went to GitHub (`483c1a1..8a6f974`). CI failed there: "Lint, typecheck, unit" stopped at the typecheck and "API integration" at the tests, because `apps/api/src/core/storage/storage.ts` and `urls.ts` were missing. "Build" and "Docker image" wait for the first job, so they were skipped. Nothing was deployed (Render is not connected yet).
+  - Cause: the `.gitignore` rule `storage/`, meant for the runtime upload folder, also matched `apps/api/src/core/storage`, so those two files had never been committed. Local builds, the tests and the image built from the working folder had them; a clean checkout did not. The earlier check for ignored files missed them because it left out paths containing `/storage`. Fix (`8738e6a`): the rule is anchored to the root (`/storage/`) and both files are committed.
+  - Every CI step was then run on Linux from a `git archive` of the commit (`node:24-bookworm-slim`, Postgres 17 set up by the CI roles script, the CI environment variables). That found two failures the typecheck had hidden (`0f0a37f`):
+    - The OpenAPI drift step loaded `../../.env`, which CI does not have. The script now uses `--env-file-if-exists`.
+    - `npm audit --omit=dev --audit-level=high` reported a high advisory in `effect` 3.20.0, which `@prisma/config` 7.10.1 pins (GHSA-7589-6fvf-x4pw, fixed in 3.22.1). The root `package.json` overrides it to 3.22.6 (`SECURITY.md` §14). Prisma generate, the migrations and the integration tests run with it.
+  - Both fixes are committed locally and not pushed yet, so CI on GitHub is still red.
 - **Tests (2026-12-06):**
   - Lint and typecheck (incl. e2e) clean.
   - Unit 199: shared 115 (incl. T-DEPLOY-01), API 53 (incl. T-DEPLOY-03/04, T-MAIL-02/03, T-ABUSE-05), web 31.
@@ -244,8 +251,10 @@ Built for the owner's Q7 answer, free hosting: Render's free plan and Neon's fre
   - By hand, against a throwaway local Postgres 17 with a non-superuser owner: the production bundles' first start (role, 4 migrations, demo seed, 7 s), the smoke script, only `mojgrad_app` connected, an idempotent second start (3 s), the restore drill (`OPERATIONS.md` §6.3) and `npm run demo:reset` with its three refusals.
   - `npm run build` passes.
   - The Docker image, built from the pinned base image (308 s, 943 MB) and run locally through the steps of the CI `docker` job, also with Render's free plan imitated: all checks passed. Numbers and details in `TESTING.md` §4.3e and `OPERATIONS.md` §2.
+  - The CI steps on Linux from a `git archive` of `0f0a37f`: npm ci, Prisma generate, lint, typecheck, unit, OpenAPI (no drift), integration (224 in 18 files), build and the audit (0 vulnerabilities) all passed.
+  - The image built from a `git archive` of `0f0a37f`, as Render builds it: smoke script green on the first start (7.8 s) and after a restart (1.4 s, demo seed skipped), only `mojgrad_app` connected, health check healthy.
 - **Not built or not verified:**
-  - The CI `docker` job on GitHub's runner, which runs after a push.
+  - CI on GitHub with the fixes (not pushed yet). The `docker` job has not run on GitHub's runner yet.
   - Everything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1.5), including the proxy hop count and the real start and wake-up times.
   - The manual rehearsal on the presentation machine, and anything on a real phone.
   - Lighthouse was not re-run.

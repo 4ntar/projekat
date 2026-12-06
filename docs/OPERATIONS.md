@@ -63,7 +63,7 @@ In the existing OAuth client (README, "Sign in with Google"), add the authorised
 6. **A report with a photo**: the photo shows (it is served from the database), the map shows tiles with the OpenStreetMap attribution, and the address search finds a street.
 7. **First backup** (§6.1).
 
-Checked so far (2026-12-06, `TESTING.md` §4.3e): the Docker image, built from the pinned base image and run locally through the steps of the CI `docker` job against Postgres 17 with a non-superuser owner role (as on Neon), once as is and once with Render's free-plan memory and CPU imitated (§10). Also the restore drill (§6.3) and `npm run demo:reset`. Not checked until the first real deploy: the CI `docker` job on GitHub (it runs after a push), Render's proxy hop count (§4), the Neon connection string with `channel_binding=require`, role creation on Neon, Brevo's API from Render's addresses, and the real start and wake-up times on Render.
+Checked so far (2026-12-06, `TESTING.md` §4.3e): the Docker image, built from the pinned base image and run locally through the steps of the CI `docker` job against Postgres 17 with a non-superuser owner role (as on Neon), once as is and once with Render's free-plan memory and CPU imitated (§10). Also the restore drill (§6.3) and `npm run demo:reset`, and every CI step on Linux from a clean checkout, with the image built from `git archive` (§7). Not checked until the first real deploy: the CI `docker` job on GitHub (it runs after a push), Render's proxy hop count (§4), the Neon connection string with `channel_binding=require`, role creation on Neon, Brevo's API from Render's addresses, and the real start and wake-up times on Render.
 
 ---
 
@@ -219,7 +219,8 @@ docker inspect --format "{{index .RepoDigests 0}}" node:24-bookworm-slim
 ```
 
   The second command prints `node@sha256:…`. Put the new digest after `@sha256:` in the Dockerfile's `ARG NODE_IMAGE` line, update the date and Node version in the comment above it, and let the CI `docker` job build and smoke-test the image before Render deploys it.
-- npm dependencies stay within the version pins in `CLAUDE.md` and `ARCHITECTURE.md` §5 (for example Prisma 7.10.1, TypeScript 6.0.3, ESLint 9, Leaflet 1.9.4). Run `npm audit --omit=dev` and `npm outdated` monthly. Every update goes through CI, including the Docker job, before it is deployed.
+- npm dependencies stay within the version pins in `CLAUDE.md` and `ARCHITECTURE.md` §5 (for example Prisma 7.10.1, TypeScript 6.0.3, ESLint 9, Leaflet 1.9.4). Run `npm audit --omit=dev` and `npm outdated` monthly. Every update goes through CI, including the Docker job, before it is deployed. One override is in place: `effect` 3.22.6 for Prisma's `@prisma/config` (`SECURITY.md` §14). At each Prisma update, check whether it can go.
+- Render builds from the repository, not from your working folder. To build exactly what is committed, in Git Bash: `git archive --format=tar HEAD | docker build -t mojgrad -`. A build from the folder (`docker build .`) also picks up files that git ignores; that once hid two source files that were never committed (`PROGRESS.md`, Phase 13).
 
 ---
 

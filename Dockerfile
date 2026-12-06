@@ -1,6 +1,8 @@
 # Production image (ADR 024, docs/OPERATIONS.md). One Node process serves the API, the uploaded media
 # and the built web app on one origin. Render builds it from render.yaml; locally:
 #   docker build -t mojgrad .
+# Only the committed files, as Render builds it (Git Bash):
+#   git archive --format=tar HEAD | docker build -t mojgrad -
 #
 #   build    every dependency; builds the API bundles (server, prepare, seed) and the web app
 #   runtime  the API's production dependencies, the bundles, the migrations and the start script

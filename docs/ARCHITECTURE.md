@@ -235,7 +235,7 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | Package | Latest seen | Pin | Why / notes |
 |---|---|---|---|
 | express | 5.3.0 | ^5.3 | Rejected promises reach the error handler natively. path-to-regexp v8 syntax. |
-| prisma, @prisma/client, @prisma/adapter-pg | **8.0.0-rc.36** tagged `latest` / 7.10.1 | **7.10.1 (exact, all three)** | Prisma 7: `prisma-client` generator with an explicit `output`, `prisma.config.ts` holds connection and seed settings, **a driver adapter is required**, env vars are not auto-loaded, ESM only, `migrate dev` no longer seeds or generates. Since Phase 13 the `prisma` CLI is a production dependency: the container runs `prisma migrate deploy` when it starts and a migration is pending (ADR 024). |
+| prisma, @prisma/client, @prisma/adapter-pg | **8.0.0-rc.36** tagged `latest` / 7.10.1 | **7.10.1 (exact, all three)** | Prisma 7: `prisma-client` generator with an explicit `output`, `prisma.config.ts` holds connection and seed settings, **a driver adapter is required**, env vars are not auto-loaded, ESM only, `migrate dev` no longer seeds or generates. Since Phase 13 the `prisma` CLI is a production dependency: the container runs `prisma migrate deploy` when it starts and a migration is pending (ADR 024). The root `package.json` overrides Prisma's dependency `effect` to 3.22.6: `@prisma/config` 7.10.1 pins 3.20.0, which has a high advisory (`SECURITY.md` §14). |
 | pg | 8.23.1 | ^8.23 | Driver for the adapter. Configure pool timeouts explicitly (Prisma 7 inherits pg's no-timeout default). |
 | zod | 4.6.7 | ^4.6 | Validation plus the OpenAPI source |
 | argon2 | 0.45.2 | ^0.45 | Argon2id with PHC strings and `needsRehash`. Fallback: `@node-rs/argon2` 2.2.2. |

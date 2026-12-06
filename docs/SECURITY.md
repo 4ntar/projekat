@@ -329,7 +329,7 @@ There is no inline script: Vite's modulepreload polyfill is off, the service wor
 - All secrets come from the environment and are validated at boot (an empty value counts as unset). `.env` is git-ignored. `.env.example` lists every variable with safe placeholders.
 - Hosted demo: secrets are Render environment variables, entered in the dashboard (`sync: false` in `render.yaml`) and never baked into the image (`.dockerignore` keeps `.env*` out of the build context). Render generates `MOJGRAD_APP_PASSWORD`; nobody types or sees it in normal operation. The start script passes the owner's connection string and the passwords only to the prepare step: the API process gets the runtime role's URL and nothing else (the CI `docker` job checks the API's environment).
 - `VITE_*` variables are **public** (embedded in the bundle). Never put secrets there. Tile keys must be domain-restricted.
-- Secret scanning: GitHub secret scanning and push protection once the repository is on GitHub. `gitleaks` in CI is not set up.
+- Secret scanning: GitHub secret scanning and push protection. The repository is on GitHub since 2026-12-06; whether both are switched on is visible only to the owner, in the repository's security settings, and has not been confirmed. `gitleaks` in CI is not set up.
 - Rotation runbook: `OPERATIONS.md` §8 (database owner, runtime role, Brevo, Google, demo password, and ending every session).
 
 ---
@@ -395,7 +395,7 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 ## 14. Supply chain and build
 
 - `npm ci` with a committed lockfile. Critical packages pinned exactly (Prisma trio, TypeScript). Renovate PRs are grouped and run the full CI.
-- `npm audit --omit=dev --audit-level=high` blocks merges unless the advisory is reviewed and allow-listed with an expiry date.
+- `npm audit --omit=dev --audit-level=high` blocks merges unless the advisory is reviewed and allow-listed with an expiry date. When a fixed version exists only outside a dependency's own pin, the root `package.json` overrides it within the same major version, after the affected tool is tested. Since 2026-12-06: `effect` 3.22.6 instead of the 3.20.0 that `@prisma/config` 7.10.1 pins (GHSA-7589-6fvf-x4pw, high, fixed in 3.22.1). An override goes once the dependency itself requires a fixed version.
 - GitHub Actions: third-party actions pinned by **commit SHA**; top-level `permissions: contents: read`; `pull_request` (not `pull_request_target`) for untrusted code; OIDC instead of long-lived cloud keys where possible.
 - Docker (`Dockerfile`): official `node:24-bookworm-slim`, pinned by digest and moved forward for security releases (`OPERATIONS.md` §7); multi-stage build with `npm ci --omit=dev` in the runtime stage and dependency install scripts off (`--ignore-scripts`, as in development); the app runs as the non-root `node` user and its files are root-owned, so it cannot change them (a read-only root filesystem is not configured on Render); `HEALTHCHECK`; no secrets in layers or build arguments (only the public `VITE_*` values are build arguments); source maps and the test tile are removed from the image.
 
