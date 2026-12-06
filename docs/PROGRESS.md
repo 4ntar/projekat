@@ -240,7 +240,7 @@ Built for the owner's Q7 answer, free hosting: Render's free plan and Neon's fre
   - Every CI step was then run on Linux from a `git archive` of the commit (`node:24-bookworm-slim`, Postgres 17 set up by the CI roles script, the CI environment variables). That found two failures the typecheck had hidden (`0f0a37f`):
     - The OpenAPI drift step loaded `../../.env`, which CI does not have. The script now uses `--env-file-if-exists`.
     - `npm audit --omit=dev --audit-level=high` reported a high advisory in `effect` 3.20.0, which `@prisma/config` 7.10.1 pins (GHSA-7589-6fvf-x4pw, fixed in 3.22.1). The root `package.json` overrides it to 3.22.6 (`SECURITY.md` §14). Prisma generate, the migrations and the integration tests run with it.
-  - Both fixes are committed locally and not pushed yet, so CI on GitHub is still red.
+  - With the owner's OK, the fixes went to GitHub (`8a6f974..b1fc329`). CI passed there: all four jobs, including the first run of the `docker` job on GitHub's runner (build, start, smoke test, restart).
 - **Tests (2026-12-06):**
   - Lint and typecheck (incl. e2e) clean.
   - Unit 199: shared 115 (incl. T-DEPLOY-01), API 53 (incl. T-DEPLOY-03/04, T-MAIL-02/03, T-ABUSE-05), web 31.
@@ -253,8 +253,8 @@ Built for the owner's Q7 answer, free hosting: Render's free plan and Neon's fre
   - The Docker image, built from the pinned base image (308 s, 943 MB) and run locally through the steps of the CI `docker` job, also with Render's free plan imitated: all checks passed. Numbers and details in `TESTING.md` §4.3e and `OPERATIONS.md` §2.
   - The CI steps on Linux from a `git archive` of `0f0a37f`: npm ci, Prisma generate, lint, typecheck, unit, OpenAPI (no drift), integration (224 in 18 files), build and the audit (0 vulnerabilities) all passed.
   - The image built from a `git archive` of `0f0a37f`, as Render builds it: smoke script green on the first start (7.8 s) and after a restart (1.4 s, demo seed skipped), only `mojgrad_app` connected, health check healthy.
+  - CI on GitHub for `b1fc329`: "Lint, typecheck, unit" (46 s), "API integration" (81 s), "Build" (35 s) and "Docker image" (81 s), all passed.
 - **Not built or not verified:**
-  - CI on GitHub with the fixes (not pushed yet). The `docker` job has not run on GitHub's runner yet.
   - Everything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1.5), including the proxy hop count and the real start and wake-up times.
   - The manual rehearsal on the presentation machine, and anything on a real phone.
   - Lighthouse was not re-run.

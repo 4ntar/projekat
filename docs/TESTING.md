@@ -105,7 +105,7 @@ Facts inserted straight into the database, the list read through the public prof
 
 **E2E under the production CSP.** `vite preview` sends the same headers as the hosted app, and the auto fixture `cspViolations` (`e2e/support/test.ts`) fails any test in which the browser reports a Content Security Policy violation.
 
-**Container.** The CI job `docker` builds the image and runs it against a fresh Postgres 17 with a Neon-like owner role; `scripts/docker-smoke.sh` checks the web app, its headers, the API and the demo data, then the job checks the connected roles, the API's environment and a restart (`ARCHITECTURE.md` §14). It runs on GitHub's runner after the job "Lint, typecheck, unit" passes; the first push (2026-12-06) did not reach it, because that job failed (`PROGRESS.md` Phase 13).
+**Container.** The CI job `docker` builds the image and runs it against a fresh Postgres 17 with a Neon-like owner role; `scripts/docker-smoke.sh` checks the web app, its headers, the API and the demo data, then the job checks the connected roles, the API's environment and a restart (`ARCHITECTURE.md` §14). It runs on GitHub's runner after the job "Lint, typecheck, unit" passes. It first passed there on 2026-12-06 (`b1fc329`); the push before did not reach it, because that job failed (`PROGRESS.md` Phase 13).
 
 **Checked by hand on 2026-12-06** (local machine, Windows, Docker Desktop 4.92), each time against a throwaway Postgres 17 container (for the bundles and the image with a non-superuser owner role, as on Neon):
 
@@ -116,7 +116,7 @@ Facts inserted straight into the database, the list read through the public prof
 - **The CI steps on Linux from a clean checkout**, after the first push turned CI red on GitHub: a `git archive` of the commit in `node:24-bookworm-slim`, Postgres 17 set up by the same roles script as the CI `integration` job, the CI environment variables. On `0f0a37f`, npm ci, Prisma generate, lint, typecheck, unit, OpenAPI (no drift), integration (224 in 18 files), build and `npm audit --omit=dev --audit-level=high` (0 vulnerabilities) all passed.
 - **The image built from `git archive`**, as Render builds it (a build from the working folder also takes files that git ignores): smoke script green on the first start (7.8 s) and after a restart (1.4 s, the log shows the skipped demo seed), only `mojgrad_app` connected, health check healthy.
 
-Not verified: CI on GitHub's runner with these fixes (not pushed yet), and anything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1 lists the checks after the first deploy).
+Not verified: anything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1 lists the checks after the first deploy).
 
 ### 4.4 Database constraint tests
 
