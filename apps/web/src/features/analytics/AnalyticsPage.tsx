@@ -1,6 +1,6 @@
 import type { AnalyticsRange, AnalyticsTimeseries, CategoryGroup, StatusMix } from "@mojgrad/shared";
 import { ArrowDownRight, ArrowUpRight, BarChart3, ChevronDown, Minus, Table2 } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { lazy, Suspense, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router";
 import { Area, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -12,7 +12,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCityDetail } from "@/features/cities/cities";
 import { formatDurationHours, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AnalyticsCard as Card } from "./AnalyticsCard";
 import { useAnalyticsAreas, useAnalyticsCategories, useAnalyticsStatuses, useAnalyticsSummary, useAnalyticsTimeseries } from "./analytics-api";
+
+// Last card on the page and the route is over its size budget (docs/PERFORMANCE.md §1): its own chunk.
+const Hotspots = lazy(() => import("./Hotspots").then((m) => ({ default: m.Hotspots })));
 
 const RANGES: Exclude<AnalyticsRange, "custom">[] = ["7d", "30d", "90d", "365d"];
 // Validated with the dataviz palette checker (CVD + contrast); see docs/DESIGN_SYSTEM.md §2.4.
@@ -33,25 +37,6 @@ const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "
 function bucketLabel(bucket: string, interval: AnalyticsTimeseries["interval"]) {
   const [, m, d] = bucket.split("-").map(Number) as [number, number, number];
   return interval === "month" ? MONTHS[m - 1] : `${d}. ${m}.`;
-}
-
-function Card({ title, takeaway, children, className, action }: { title: string; takeaway?: string; children: ReactNode; className?: string; action?: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className={cn("surface-card p-5 sm:p-6", className)}>
-      {/* Wraps at 320 px: the title and the table toggle together are wider than a phone at 400 % zoom. */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id={id} className="text-h3 text-ink-900">
-            {title}
-          </h2>
-          {takeaway && <p className="mt-1 text-body-sm text-ink-700">{takeaway}</p>}
-        </div>
-        {action}
-      </div>
-      <div className="mt-5">{children}</div>
-    </section>
-  );
 }
 
 function TableToggle({ table, onToggle }: { table: boolean; onToggle: () => void }) {
@@ -363,6 +348,10 @@ export function Component() {
               </ol>
             )}
           </Card>
+
+          <Suspense fallback={<Skeleton className="h-64 rounded-[28px] lg:col-span-3" />}>
+            <Hotspots className="lg:col-span-3" citySlug={citySlug} range={range} />
+          </Suspense>
         </div>
       )}
 
@@ -372,7 +361,7 @@ export function Component() {
           <ChevronDown className="size-5 text-ink-500 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
         <ul className="mt-4 space-y-2 text-body-sm text-ink-700">
-          {(["cohort", "resolved", "rate", "median", "trend", "time"] as const).map((key) => (
+          {(["cohort", "resolved", "rate", "median", "trend", "density", "time"] as const).map((key) => (
             <li key={key} className="flex gap-2">
               <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-500" aria-hidden="true" />
               {t(`analytics.methodology.${key}`)}

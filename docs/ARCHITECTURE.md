@@ -48,7 +48,7 @@
 | 9 | Report creation wizard, images, drafts, edit rules | `reports`, `media` | P0 |
 | 9 | Similar-report detection | `reports` (similarity query) | P1 (a cheap version ships with the wizard in P0) |
 | 10 | Lifecycle, history, assignment, resolution feedback, reopen | `lifecycle` | P0 |
-| 11 | Interactive map, bbox queries, clustering, filters | `reports` (map query) + web `map` feature | P0 (heatmap P2) |
+| 11 | Interactive map, bbox queries, clustering, filters | `reports` (map query) + web `map` feature | P0 (heat map built in Phase 12.2) |
 | 12 | Voting, priority scores | `votes`, `reports` | P0 |
 | 13 | Community feed, search, resolved showcase | `reports` | P0 |
 | 14 | Comments, replies, official responses | `comments` | P0 |
@@ -220,7 +220,7 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | leaflet | 1.9.4 | 1.9.4 | 2.0 is still **beta.5**. react-leaflet 5 declares `leaflet ^1.9`. |
 | react-leaflet | 5.0.0 | ^5 | Peer react ^19. v6 is a beta. |
 | react-leaflet-cluster | 4.1.3 | ^4 | Declares react-leaflet ^5. Wraps `leaflet.markercluster` ^1.5.3 (spiderfy, `zoomToShowLayer`). |
-| leaflet.heat | 1.0.1 | ^1 (P2) | README says it works with Leaflet 1.9 and 2.0. Only for the optional heatmap. The density grid is server-side (§10.3). |
+| leaflet.heat | 1.0.1 | not installed | Not needed: the Phase 12.2 heat map draws the server-side density grid (§10.3) as plain Leaflet rectangles with a numeric legend, so no blur layer and no new dependency. |
 | sonner | 2.0.8 | ^2 | Toasts (shadcn convention) |
 | vite-plugin-pwa | 2.0.0 | ^2 | Peer includes Vite 8. Workbox 7.4. |
 | idb-keyval | 6.3.0 | ^6 | IndexedDB for drafts with photo blobs (localStorage cannot hold them) |
@@ -671,7 +671,7 @@ The period P = [from, to) is in the city's time zone. Cohort = reports *created*
 | Top categories | count(cohort) by category |
 | Most active areas | count(cohort) by the most specific administrative unit, with "Neodređeno" for unassigned |
 | Time series | created per bucket (by `createdAt`) and resolved per bucket (by `resolvedAt`); day/week/month buckets in city time |
-| Geographic concentration | count per grid cell (~300 m), computed server-side, with a text table alternative |
+| Geographic concentration (heat map, Phase 12.2) | Visible, non-deleted reports with status ≠ DUPLICATE, counted per grid cell of about 300 × 300 m: row = `floor(lat / (300 / 111 320))`, column = `floor(lng / (row step / cos(city centre latitude)))`, so a cell is the same size anywhere in one city. Uses the map's status and category filters and a period on `createdAt` (or all time). Legend classes come from the counts themselves (`densityBreaks` in `packages/shared/density.ts`: at most 5, every count in exactly one class). The cell's area is the administrative unit with most of its reports. Server-side, at most 2000 cells (busiest first) with totals computed before the cap, and a text table alternative. „Mjesta s najviše prijava" lists cells of the selected period that have at least 2 reports. |
 | Trend indicator | change vs the previous period of equal length, shown as "nedovoljno podataka" if the previous N < 5 |
 | Avg age of unresolved (staff) | mean(now − createdAt) over Active |
 | Awaiting first response (staff) | SUBMITTED, `firstResponseAt` null, age > 3 days |

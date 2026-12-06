@@ -204,7 +204,7 @@ Status hues come from the palette plus the functional green, amber and orange, s
 ### 2.4 Data visualisation palette
 
 - **Categorical** (up to 8 series, `--chart-1` … `--chart-8`): Brand 500, Iris 400, Aqua 500, Coral 400, Amber 500, Green 500, Brand 800, Ink 400. Every chart also uses direct labels or patterns, so colour is never the only key. Lines, points and thin strokes use the series that reach ≥ 3:1 on white (chart-1, 2, 3, 6 and 7: 3.18–10.47:1). Chart-4, 5 and 8 (2.31–2.59:1) only fill bars, areas or donut segments that carry a direct label.
-- **Sequential** (density grid): Brand 100 → Brand 900 in 6 steps, with a legend and numeric labels.
+- **Sequential** (heat map, Phase 12.2): one hue in five steps, Brand 200, 400, 600, 800 and 950, filled at 0.7 opacity so streets stay readable under the cells. Over white that gives OKLab lightness 0.92, 0.80, 0.68, 0.57 and 0.47, with adjacent steps 11.2–14.1 apart (OKLab ΔE × 100, computed from the tokens). The lightest step is only 1.27:1 on white, so every cell has a 1 px Brand 700 outline (7.41:1), which carries the 3:1 non-text contrast (WCAG 1.4.11). Fewer than five legend classes take evenly spread steps (one class: Brand 600; two: 200 and 950; three: 200, 600, 950; four: 200, 400, 800, 950). The legend always shows the numbers each step stands for, and the table holds the same counts, so colour is never the only key. A selected cell gets a white 7 px halo under a 3 px Ink 950 outline.
 - **Created vs resolved**: a Brand 600 line over a soft Brand gradient area (created) vs a Green 600 dashed line (resolved). Both lines are ≥ 5.2:1 on white.
 - **Category rings** (§12.6): each category's ink (`cat-*`) on its tint track.
 
@@ -538,6 +538,8 @@ In the SubPilot spirit: one dominant number per card, generous white space, the 
 
 - Mobile: full-bleed map below the top bar, a „Filteri" button with an active-count badge, a quick status toggle, right-side controls (locate, reset, layers), and a BottomSheet (peek: „47 prijava u ovom području" · half: list · full: list). Tapping a marker shows MapPreview in the sheet.
 - Desktop: sidebar · list panel (filters, sort, virtualised Row cards, count) · map. The selected marker and row are highlighted together. Hover on a row highlights its marker.
+- **Built today (Phase 12.2 included):** a full-bleed map with the filters floating on top: a „Prikaz mape" segmented switch („Markeri" / „Toplotna mapa", `?prikaz=toplotna`), the status switch, the category select and the live count. The list panel, the snap-point sheet and the viewport in the URL are not built (PROGRESS, „Remaining E2E specs").
+- **Heat map mode:** the markers give way to cells of about 300 × 300 m in the §2.4 sequential ramp, under the same filters. The bottom panel („Toplotna mapa") explains the cells, shows the numeric legend, and opens a table („Tabela") of the 20 busiest cells: area, address and most common category, the count with its swatch, and „Prikaži polje N na mapi", which fits the map to that cell and selects it (below 1024 px the table closes first so the cell is not hidden under it). Tapping a cell selects it too. The detail line names the count, the area, the address and the most common category, or „različite kategorije" when no category repeats. More than 2000 cells: the busiest 2000 are drawn with a note to narrow the filters.
 
 ### 12.3 Report detail (`/prijave/:number`)
 
@@ -561,7 +563,7 @@ Charts sit in white cards on the canvas, each led by one big bold number or a on
 - **Line chart**, created vs resolved (§2.4): a Brand 600 line over a soft Brand gradient area and a Green 600 dashed line. Hover or tap shows a tooltip with the date and both values, with a vertical guide. The tooltip is an enhancement; the table toggle holds the same numbers.
 - **Category breakdown**: one row per category with a circular percentage ring (its share of reports in the range: the category ink on its tint track, the percentage in the centre), next to the category name and count, so the ring is never the only carrier.
 - **Donut**: status mix with direct labels and the total in the centre.
-- Areas ranking (horizontal bars) · density grid map · methodology accordion.
+- Areas ranking (horizontal bars) · **„Mjesta s najviše prijava"** (Phase 12.2): up to five heat map cells of the selected period with at least two reports each, as numbered tiles (count, area, address, most common category) with „Otvori toplotnu mapu". It is a ranked list instead of a small map, so the analytics route never loads Leaflet. A note says the heat map itself counts all reports to date · methodology accordion.
 
 Every chart has a table toggle and a sufficiency message.
 

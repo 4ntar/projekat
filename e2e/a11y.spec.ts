@@ -47,6 +47,7 @@ test("T-A11Y-01 public pages have no serious axe violations", async ({ page, req
     "/sarajevo/prijave",
     "/sarajevo/rijeseno",
     "/sarajevo/mapa",
+    "/sarajevo/mapa?prikaz=toplotna",
     "/sarajevo/analitika",
     "/sarajevo/vijesti",
     "/sarajevo/institucije",

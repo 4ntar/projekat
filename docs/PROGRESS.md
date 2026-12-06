@@ -159,3 +159,30 @@ The owner approved the Phase 12 mini-plans on 2026-12-06 without answering Q12�
 - **Performance:** entry + home route 222.0 kB gzip (budget 200 kB; 217.7 kB at the end of Phase 10, PERFORMANCE §1). The home section loads as its own 0.9 kB chunk; imported directly it put the home route at 226.0 kB. The entry JS grew from 192.5 to 196.0 kB since Phase 10 over three changes that were not measured one by one; the initiative strings are at most about 2.5 kB of it. Analytics 132.4 kB (over by 2.4 kB, Recharts).
 - **Tests (2026-12-06):** lint and typecheck (incl. e2e) clean; unit 165 (shared 97, API 37, web 31); integration 203 (14 files, incl. T-INIT-01..11). E2E, every functional spec on both projects: 62 passed, 34 skipped by design, 0 failed (4.0 min), including `initiatives.spec.ts` (T-INIT-E2E-01..05, desktop) and the initiative list, detail and form added to `a11y.spec.ts` (axe: nothing at any impact) and to T-REFLOW-01. Visual capture: full matrix 21/21 with 0 defects in 244 checked states (61 page states), then the citizen role twice more after VA-32 and VA-33 (4/4 each, 0 defects). The home section without active initiatives was checked by hand on the e2e stack at 390 px (VA-30).
 - **Not built or not verified:** the background jobs of ARCHITECTURE §7.4 other than the media purge (no counter reconciliation, no reminders); per-type notification settings (none exist yet); the initiatives E2E runs on desktop only (the phone uses the same components, and the capture covers 390 px); the seed has no initiative photos (the form test uploads one); Lighthouse was not re-run; no real phone.
+
+## Phase 12.2: Problem heat map (done 2026-12-06)
+
+Built from the approved mini-plan (IMPLEMENTATION_PLAN, Phase 12 mini-plans, 12.2, with its deliberate differences).
+
+- **Map:** `/:citySlug/mapa` has a „Prikaz mape" switch („Markeri" / „Toplotna mapa", `?prikaz=toplotna`, kept on reload). The heat map counts visible reports without duplicates in cells of about 300 × 300 m, under the same status and category filters as the markers, in five steps of one purple hue with an outline (DESIGN_SYSTEM §2.4). The panel at the bottom explains the cells and shows a legend whose classes come from the counts themselves (at most five, contiguous, ending at the busiest cell). „Tabela" lists the 20 busiest cells (area, address, most common category or „različite kategorije", count). „Prikaži polje N na mapi" or a tap on a cell selects it and fits the map to it; below 1024 px the table closes first so the cell stays in view. The count pill shows the reports the heat map counts, and marker requests stop while it is shown. More than 2000 cells: the busiest 2000 are drawn with a note to narrow the filters.
+- **Analytics:** „Grad u brojkama" gets „Mjesta s najviše prijava": up to five cells of the selected period with at least two reports each (one report is not a concentration), with area, address and most common category, a link to the heat map, and a note that the map counts all reports to date. The methodology section has the definition (ARCHITECTURE §10.3).
+- **API and data:** `GET /analytics/cities/{citySlug}/density`, public and cached like the other analytics (API_DESIGN §5.11). One SQL query groups the reports per cell, picks the most common category, unit and address, and computes the totals with window functions before the 2000-cell cap. The grid and legend rules live in `packages/shared/src/density.ts` and are used by the API, the web app and the tests. No migration, no new dependency (no `leaflet.heat`), no reverse geocoding: a cell's area is the administrative unit with most of its reports, and its address is the most common address text, which report cards already show. OpenAPI regenerated: 86 paths.
+- **Found and fixed while building and reviewing:**
+  - Leaflet applies `pathOptions` through `setStyle`, which ignores `className`, so the cells first drew without their shade classes. The class is now a constructor prop, with the shade in the key.
+  - A cell with four reports in four categories read „najčešće X (1)"; it now says „različite kategorije".
+  - Several hotspot tiles showed the same municipality name; the address tells them apart.
+  - Single-report cells were listed as hotspots; the list now needs at least two reports per cell.
+  - VA-34, older than this phase: from 1024 px up the map card's rounded corner clipped the end of the tile attribution. It is now an inset pill, as in the wizard (VA-11).
+- **Performance:** map route 87.7 kB gzip (budget 90 kB; +3.5 kB). Entry + home 222.5 kB (+0.5 kB, budget 200 kB). Analytics 133.0 kB (+0.6 kB, budget 130 kB; Recharts). The hotspot card loads as its own 1.3 kB chunk and never pulls in Leaflet (PERFORMANCE §1).
+- **Tests (2026-12-06):**
+  - Lint and typecheck (incl. e2e) clean.
+  - Unit 172 (shared 104, incl. T-HEAT-01/02; API 37; web 31). Integration 207 in 15 files, incl. T-HEAT-03..06 against PostgreSQL.
+  - One run of the whole Playwright suite on both projects: 86 passed (65 functional, 21 visual capture), 56 skipped by design, 0 failed (11.6 min). This includes T-HEAT-E2E-01 (both projects) and 02 (desktop), the heat map in `a11y.spec.ts` (axe: nothing at any impact) and T-REFLOW-01.
+  - Visual capture: 21/21 passed, 256 checked states (64 page states, incl. map-heat, map-heat-table and map-heat-selected), 0 defects. After VA-34 the guest role was re-captured at 1440 and 1920 (2/2, 70 states, 0 defects), and the map specs were re-run (7 passed, 1 skipped by design).
+  - `npm run build` passes.
+- **Not built or not verified:**
+  - The map page has no period filter, so its heat map counts all time, like the markers. The viewport is still not in the URL.
+  - The grid is planar (`floor` on degrees), without PostGIS (ARCHITECTURE §12).
+  - The 2000-cell message is not reachable with seed data; only T-HEAT-05 covers the cap.
+  - T-HEAT-E2E-02 runs on desktop only.
+  - Lighthouse was not re-run, and nothing was checked on a real phone.

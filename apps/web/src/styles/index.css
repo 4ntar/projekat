@@ -577,3 +577,42 @@ html[data-motion="reduced"] *::after {
   border-radius: 9999px;
   padding: 1px 8px;
 }
+/* The map page is a rounded card only from lg up (VA-34); on phones it is full-bleed and the pill nav sits
+   just above the corner, so the attribution stays flush there. */
+@media (width >= 64rem) {
+  .map-inset-lg .leaflet-container .leaflet-control-attribution {
+    margin: 0 12px 10px 0;
+    border-radius: 9999px;
+    padding: 1px 8px;
+  }
+}
+
+/* Problem heat map cells (Phase 12.2): SVG paths filled from the sequential brand ramp, five shades
+   10–12 OKLab lightness points apart at the 0.7 fill opacity (docs/DESIGN_SYSTEM.md §2.4). CSS fill/stroke override the colours
+   Leaflet writes as attributes; the opacities stay Leaflet's. The darker outline keeps even the
+   lightest cell visible on the map. */
+.leaflet-container path.mg-heat {
+  stroke: var(--color-brand-700);
+}
+.leaflet-container path.mg-heat-0 {
+  fill: var(--color-brand-200);
+}
+.leaflet-container path.mg-heat-1 {
+  fill: var(--color-brand-400);
+}
+.leaflet-container path.mg-heat-2 {
+  fill: var(--color-brand-600);
+}
+.leaflet-container path.mg-heat-3 {
+  fill: var(--color-brand-800);
+}
+.leaflet-container path.mg-heat-4 {
+  fill: var(--color-brand-950);
+}
+/* The selected cell: a white halo under a dark outline, visible on light and dark cells alike. */
+.leaflet-container path.mg-heat-halo {
+  stroke: var(--color-white);
+}
+.leaflet-container path.mg-heat-outline {
+  stroke: var(--color-ink-950);
+}

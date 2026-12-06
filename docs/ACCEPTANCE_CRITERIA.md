@@ -115,7 +115,7 @@ Status: **proposed** (2026-11-29). Criteria are testable. "Verified by" points a
 | AC-MAP-07 | Desktop: split view (list left, map right). Clicking a list item focuses its marker. Clicking a marker highlights and scrolls to its list item. | E2E desktop |
 | AC-MAP-08 | Markers are keyboard-focusable with descriptive labels. „Prikaži kao listu" provides an equivalent accessible view. | a11y E2E |
 | AC-MAP-09 | Tile attribution is always visible. Tests use local tiles only. | Visual + network-isolation check |
-| AC-MAP-10 (P2) | Optional heatmap/density layer with a numeric legend and a table alternative | P2 tests |
+| AC-MAP-10 (built in Phase 12.2) | Heat map mode („Toplotna mapa", `?prikaz=toplotna`): visible reports without duplicates counted in cells of about 300 × 300 m under the map's status and category filters, one sequential hue with a numeric legend derived from the counts, a table of the busiest cells that can select a cell on the map, and the cap of 2000 cells with a message. „Grad u brojkama" lists the period's busiest cells (at least 2 reports) with a link to the heat map. | T-HEAT-01..06; E2E T-HEAT-E2E-01, 02; axe and reflow on `/sarajevo/mapa?prikaz=toplotna`; visual capture (map-heat states, `VISUAL_AUDIT.md`) |
 
 ### 3.6 Voting and priority (P0)
 
@@ -291,7 +291,7 @@ Each page below must pass: real data or real interactions · loading, empty and 
 | 4 | Forgot / reset password | Neutral responses. Token removed from the URL. |
 | 5 | City selection | 11 cities with thumbnails and active counts. Keyboard navigable. |
 | 6 | Personalised home | Grammatical hero. Pulse. Nearby (with permission) or latest. Priorities. Map preview. Positive impact. News. |
-| 7 | Interactive map | AC-MAP-01..09 |
+| 7 | Interactive map | AC-MAP-01..09 (AC-MAP-10 heat map, Phase 12.2) |
 | 8 | Community feed | AC-FEED-01..03 |
 | 9 | Report details | Gallery, timeline, support, comments, permissions-driven actions, author view of hidden content |
 | 10 | Create report | AC-REP-01..11 |

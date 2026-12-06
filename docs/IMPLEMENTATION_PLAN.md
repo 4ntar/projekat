@@ -235,6 +235,14 @@ The owner picked three items (ARCHITECTURE §16 Q11). Order: initiatives first (
 - *API:* `GET /analytics/density` with the map's filters (city, category, status, period). It counts visible, non-duplicate reports per grid cell of about 300 m (`floor(lat / cell)` grouping, PostGIS-ready per §12) and returns cell bounds and counts; the number of cells is capped and the result cached like the other analytics.
 - *Web:* a „Markeri / Toplotna mapa" switch on the map page draws the cells as rectangles in one sequential hue (light to dark) with a numeric legend of the class breaks. No leaflet.heat: blurred blobs have no readable scale, and AC-MAP-10 asks for numbers. The text alternative is a table of the busiest cells with their report count, main category and the administrative unit most of their reports belong to (no reverse geocoding, so Nominatim is not touched). A smaller version goes into „Grad u brojkama".
 - *Tests:* T-HEAT-01… (counts equal a direct DB count on a fixture, hidden and duplicate reports excluded, filters, the cell cap), an e2e check that the layer, legend and table appear and agree, visual capture with the local test tiles, axe.
+- **Status: built 2026-12-06.** Differences from this plan:
+  - The endpoint is `GET /analytics/cities/{citySlug}/density`, scoped by city in the path like the other public analytics.
+  - The cell size is fixed (about 300 m, no parameter). The longitude step uses the city centre's latitude, so cells are close to square everywhere in one city.
+  - At most 2000 cells come back, busiest first, the same cap as the map's markers. The totals are counted before the cap, and the page says when cells are left out.
+  - On the map page the heat map counts all reports to date (`range=all`), like the markers, which have no period filter either. The analytics card uses the selected period and says so.
+  - The „smaller version" in „Grad u brojkama" is a ranked list of up to five cells with at least 2 reports each, with a link to the heat map, not a small map. The analytics route never loads Leaflet, and one report is not a concentration.
+  - Each cell also carries its most common address text (already public on report cards). Many cells share one municipality name, and the name alone did not tell them apart.
+  - A cell where no category repeats says „različite kategorije" instead of naming one category with count 1.
 
 **12.3 Badges and recognition (S–M).** Spec §8: unobtrusive recognition of constructive contribution, never for volume alone.
 

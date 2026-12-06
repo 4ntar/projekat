@@ -4751,6 +4751,156 @@
         ],
         "additionalProperties": false
       },
+      "AnalyticsDensity": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "7d",
+                  "30d",
+                  "90d",
+                  "365d",
+                  "custom",
+                  "all"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "preset"
+            ],
+            "additionalProperties": false
+          },
+          "cellMeters": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cellCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DensityCell"
+            },
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "period",
+          "cellMeters",
+          "total",
+          "cellCount",
+          "truncated",
+          "cells"
+        ],
+        "additionalProperties": false
+      },
+      "DensityCell": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^-?\\d+:-?\\d+$"
+          },
+          "south": {
+            "type": "number"
+          },
+          "west": {
+            "type": "number"
+          },
+          "north": {
+            "type": "number"
+          },
+          "east": {
+            "type": "number"
+          },
+          "count": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "topCategory": {
+            "type": "object",
+            "properties": {
+              "category": {
+                "$ref": "#/components/schemas/CategoryRef"
+              },
+              "count": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "category",
+              "count"
+            ],
+            "additionalProperties": false
+          },
+          "unit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "south",
+          "west",
+          "north",
+          "east",
+          "count",
+          "topCategory",
+          "unit",
+          "address"
+        ],
+        "additionalProperties": false
+      },
       "Notification": {
         "type": "object",
         "properties": {
@@ -13046,6 +13196,120 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/AnalyticsStatusMix"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (Problem Details with field errors)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics/cities/{citySlug}/density": {
+      "get": {
+        "summary": "Reports per grid cell of about 300 m (problem heat map)",
+        "description": "Visible reports without duplicates, created in the period (range=all: every report), counted per cell of a fixed grid of about 300 × 300 m. Takes the map's status and category filters. Busiest cells first, at most 2000: truncated says when more exist, while total and cellCount cover every cell. Each cell has its bounds, its main category, the administrative unit most of its reports belong to and the address its reporters gave most often.",
+        "tags": [
+          "Analytics"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "required": true,
+            "name": "citySlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "365d",
+                "custom",
+                "all"
+              ],
+              "default": "30d"
+            },
+            "required": false,
+            "name": "range",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Density grid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsDensity"
                     }
                   },
                   "required": [

@@ -1,9 +1,9 @@
 import "leaflet/dist/leaflet.css";
 import "react-leaflet-cluster/dist/assets/MarkerCluster.css";
-import type { MapPoint, ReportStatus } from "@mojgrad/shared";
+import { densityBreaks, type DensityCell, type MapPoint, type ReportStatus } from "@mojgrad/shared";
 import L from "leaflet";
-import { Layers, Loader2, Plus, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Grid2x2, Layers, Loader2, MapPin, Plus, X } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
@@ -16,11 +16,17 @@ import { StatusPill } from "@/components/patterns/StatusPill";
 import { Button } from "@/components/ui/button";
 import { fieldControlClasses } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDensity } from "@/features/analytics/analytics-api";
 import { useCategories, useCityDetail } from "@/features/cities/cities";
 import { useReport } from "@/features/reports/reports-api";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { HeatCells, HeatPanel } from "./heat";
 import { useMapPoints, type MapBounds } from "./map-api";
+
+type MapMode = "markers" | "heat";
+/** `?prikaz=toplotna` opens the heat map; markers are the default and need no parameter. */
+const HEAT_PARAM = "toplotna";
 
 const STATUS_GROUPS: Record<string, ReportStatus[]> = {
   open: ["SUBMITTED", "UNDER_REVIEW", "VERIFIED", "REOPENED"],
@@ -116,13 +122,47 @@ export function Component() {
   const [params, setParams] = useSearchParams();
   const [bounds, setBounds] = useState<MapBounds | null>(null);
   const [selected, setSelected] = useState<MapPoint | null>(null);
+  const [cellId, setCellId] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ cell: DensityCell } | null>(null);
+  const [map, setMap] = useState<L.Map | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const mode: MapMode = params.get("prikaz") === HEAT_PARAM ? "heat" : "markers";
   const statusKey = params.get("status") ?? "";
   const categorySlug = params.get("kategorija") ?? "";
   const filters = useMemo(
     () => ({ status: statusKey ? STATUS_GROUPS[statusKey] : undefined, category: categorySlug ? [categorySlug] : undefined }),
     [statusKey, categorySlug],
   );
-  const points = useMapPoints(citySlug, bounds ?? (city.data ? city.data.bbox : null), filters);
+  // Only the visible mode loads: no bounds means no marker request.
+  const points = useMapPoints(citySlug, mode === "markers" ? (bounds ?? (city.data ? city.data.bbox : null)) : null, filters);
+  // The heat map counts every report so far (range "all"), with the same filters as the markers.
+  const density = useDensity(citySlug, { range: "all", ...filters }, mode === "heat");
+  const cells = useMemo(() => density.data?.cells ?? [], [density.data]);
+  const classes = useMemo(() => densityBreaks(cells.map((x) => x.count)), [cells]);
+  const selectedCell = cells.find((x) => x.id === cellId) ?? null;
+
+  // Brings a cell picked in the table into the part of the map that the controls and the panel leave free.
+  useLayoutEffect(() => {
+    if (!focusRequest || !map) return;
+    const { cell } = focusRequest;
+    const box = map.getContainer().getBoundingClientRect();
+    const top = topRef.current ? topRef.current.getBoundingClientRect().bottom - box.top : 0;
+    const bottom = panelRef.current ? box.bottom - panelRef.current.getBoundingClientRect().top : 0;
+    map.fitBounds(
+      [
+        [cell.south, cell.west],
+        [cell.north, cell.east],
+      ],
+      {
+        // Close enough to read the streets, far enough to keep the neighbouring cells in view.
+        maxZoom: 15,
+        paddingTopLeft: [24, Math.max(24, top + 16)],
+        paddingBottomRight: [24, Math.max(24, bottom + 16)],
+        animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      },
+    );
+  }, [focusRequest, map]);
 
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
@@ -130,17 +170,19 @@ export function Component() {
     else next.delete(key);
     setParams(next, { replace: true });
     setSelected(null);
+    setCellId(null);
   };
 
   if (city.isError) return <ErrorState className="mt-16" error={city.error} onRetry={() => void city.refetch()} />;
   const c = city.data;
   const list = points.data?.points ?? [];
+  const active = mode === "heat" ? density : points;
 
   return (
     <div className="relative h-full w-full overflow-hidden lg:pr-4 lg:pb-4">
       <title>{`${t("map.title", { city: c?.localizedNames.bs.loc ?? "" })} · MojGrad.ba`}</title>
       <h1 className="sr-only">{t("map.title", { city: c?.localizedNames.bs.loc ?? "" })}</h1>
-      <div className="relative isolate size-full overflow-hidden bg-ink-100 lg:rounded-[32px] lg:shadow-card lg:ring-1 lg:ring-ink-900/5">
+      <div className="map-inset-lg relative isolate size-full overflow-hidden bg-ink-100 lg:rounded-[32px] lg:shadow-card lg:ring-1 lg:ring-ink-900/5">
         {c ? (
           <MapContainer
             center={[c.center.lat, c.center.lng]}
@@ -150,38 +192,70 @@ export function Component() {
             maxBounds={bboxBounds(c.bbox, 0.08)}
             zoomControl={false}
             className="size-full"
+            ref={setMap}
           >
             <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={MAX_ZOOM} />
             <BoundsTracker onChange={setBounds} />
-            <MarkerClusterGroup chunkedLoading showCoverageOnHover={false} maxClusterRadius={48} iconCreateFunction={clusterIcon}>
-              {list.map((p) => (
-                <Marker
-                  key={p.id}
-                  position={[p.lat, p.lng]}
-                  icon={markerIcon(p.status, selected?.id === p.id)}
-                  title={p.title}
-                  alt={p.title}
-                  eventHandlers={{
-                    click: () => setSelected(p),
-                    // Leaflet makes markers focusable role="button" but forwards Enter/Space only as key
-                    // events, never as a click: activate them here (WCAG 2.1.1).
-                    keydown: (e: L.LeafletKeyboardEvent) => {
-                      if (e.originalEvent.key === "Enter" || e.originalEvent.key === " ") {
-                        e.originalEvent.preventDefault();
-                        setSelected(p);
-                      }
-                    },
-                  }}
-                />
-              ))}
-            </MarkerClusterGroup>
+            {mode === "heat" ? (
+              <HeatCells cells={cells} classes={classes} selected={selectedCell} onSelect={(cell) => setCellId(cell.id)} />
+            ) : (
+              <MarkerClusterGroup chunkedLoading showCoverageOnHover={false} maxClusterRadius={48} iconCreateFunction={clusterIcon}>
+                {list.map((p) => (
+                  <Marker
+                    key={p.id}
+                    position={[p.lat, p.lng]}
+                    icon={markerIcon(p.status, selected?.id === p.id)}
+                    title={p.title}
+                    alt={p.title}
+                    eventHandlers={{
+                      click: () => setSelected(p),
+                      // Leaflet makes markers focusable role="button" but forwards Enter/Space only as key
+                      // events, never as a click: activate them here (WCAG 2.1.1).
+                      keydown: (e: L.LeafletKeyboardEvent) => {
+                        if (e.originalEvent.key === "Enter" || e.originalEvent.key === " ") {
+                          e.originalEvent.preventDefault();
+                          setSelected(p);
+                        }
+                      },
+                    }}
+                  />
+                ))}
+              </MarkerClusterGroup>
+            )}
           </MapContainer>
         ) : (
           <Skeleton className="size-full rounded-none" />
         )}
 
-        {/* floating filters */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex flex-wrap items-center gap-2">
+        {/* floating view switch and filters */}
+        <div ref={topRef} className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex flex-wrap items-center gap-2">
+          <Segmented
+            size="sm"
+            className="pointer-events-auto shadow-md"
+            label={t("map.mode.label")}
+            value={mode}
+            options={[
+              {
+                value: "markers" as const,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="size-4" aria-hidden="true" />
+                    {t("map.mode.markers")}
+                  </span>
+                ),
+              },
+              {
+                value: "heat" as const,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Grid2x2 className="size-4" aria-hidden="true" />
+                    {t("map.mode.heat")}
+                  </span>
+                ),
+              },
+            ]}
+            onChange={(m) => setParam("prikaz", m === "heat" ? HEAT_PARAM : null)}
+          />
           <Segmented
             size="sm"
             className="pointer-events-auto shadow-md"
@@ -210,24 +284,51 @@ export function Component() {
             </select>
           </span>
           <span className="glass pointer-events-auto ml-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-caption font-bold text-ink-800 shadow-md" aria-live="polite">
-            {points.isFetching && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
-            {t("map.count", { count: points.data?.total ?? 0 })}
+            {active.isFetching && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+            {t("map.count", { count: (mode === "heat" ? density.data?.total : points.data?.total) ?? 0 })}
           </span>
+          {/* In the flow under the controls, so it never covers them when they wrap on phones. */}
+          {(mode === "heat" ? density.data?.truncated : points.data?.truncated) && (
+            <p className="flex basis-full justify-center">
+              <span className="glass pointer-events-auto rounded-full px-4 py-2 text-center text-caption font-bold text-ink-800 shadow-md">
+                {mode === "heat"
+                  ? t("map.heat.truncated", { shown: formatNumber(cells.length), total: formatNumber(density.data?.cellCount ?? 0) })
+                  : t("map.truncated")}
+              </span>
+            </p>
+          )}
         </div>
-        {points.data?.truncated && (
-          <p className="glass absolute top-16 left-1/2 z-[500] -translate-x-1/2 rounded-full px-4 py-2 text-caption font-bold text-ink-800 shadow-md">{t("map.truncated")}</p>
-        )}
 
-        {/* selection preview + report-here action, above the pill nav on phones */}
+        {/* bottom slot, above the pill nav on phones: the marker preview and the report action, or the heat map panel */}
         <div className="pointer-events-none absolute inset-x-3 bottom-[calc(var(--app-bottomnav-h)+0.5rem)] z-[500] mx-auto flex max-w-md flex-col gap-3 lg:bottom-4">
-          {selected && <Preview point={selected} onClose={() => setSelected(null)} />}
-          {!selected && (
-            <Button asChild size="lg" className="pointer-events-auto self-center shadow-glow">
-              <Link to="/prijavi" data-key-action>
-                <Plus aria-hidden="true" strokeWidth={2.75} />
-                {t("actions.reportProblem")}
-              </Link>
-            </Button>
+          {mode === "heat" ? (
+            <div ref={panelRef} className="pointer-events-auto">
+              <HeatPanel
+                data={density.data}
+                error={density.error}
+                isError={density.isError && !density.data}
+                onRetry={() => void density.refetch()}
+                classes={classes}
+                selected={selectedCell}
+                onFocus={(cell) => {
+                  setCellId(cell.id);
+                  setFocusRequest({ cell });
+                }}
+                onClearSelection={() => setCellId(null)}
+              />
+            </div>
+          ) : (
+            <>
+              {selected && <Preview point={selected} onClose={() => setSelected(null)} />}
+              {!selected && (
+                <Button asChild size="lg" className="pointer-events-auto self-center shadow-glow">
+                  <Link to="/prijavi" data-key-action>
+                    <Plus aria-hidden="true" strokeWidth={2.75} />
+                    {t("actions.reportProblem")}
+                  </Link>
+                </Button>
+              )}
+            </>
           )}
         </div>
       </div>

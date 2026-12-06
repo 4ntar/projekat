@@ -1,4 +1,4 @@
-# Visual and usability audit (Phase 11, extended for Phase 12.1)
+# Visual and usability audit (Phase 11, extended for Phases 12.1 and 12.2)
 
 Protocol: `docs/TESTING.md` §8. Rubric: `docs/DESIGN_SYSTEM.md` §15 (16 anti-generic points) plus
 Nielsen's 10 usability heuristics. Started 2026-12-01.
@@ -36,6 +36,8 @@ profile, my reports, settings, the report wizard (all six steps and success), wo
 queue, report sheet, reopen requests, announcements and the announcement editor, moderation, admin
 (overview, users, institutions, audit). Since Phase 12.1 also initiatives: the list (active, past, empty
 filter), the detail as guest, citizen and staff, the organiser's panel, and the start and edit forms.
+Since Phase 12.2 also the heat map: the default view, the table open, and a cell picked from the table
+(selected, map fitted to it); the analytics capture includes „Mjesta s najviše prijava".
 
 Not captured, because the state does not exist in the product (yet): edit report (no edit screen; the
 API supports edits while SUBMITTED), saved reports list, workspace analytics, stale news (no external
@@ -86,6 +88,7 @@ heuristics to Nielsen (H1–H10). Evidence: `docs/visual-audit/<page>@<width>.pn
 | VA-31 | low | initiative detail (organiser, staff) @ 1440, 1920 | Found in review: the side column was sticky for everyone. With the organiser's panel it is about 880 px tall before anyone has signed up (capture at 1440), more than the 812 px left under the header in a 1440 × 900 window, so a sticky column keeps its lower part (participants, share) out of view until the main column ends. | Sticky only while the column is short (guests and citizens); with the organiser's or the staff panel it scrolls with the page. | fixed |
 | VA-32 | low | initiative organiser panel, initiative start and edit forms @ all | From the informational list of controls under 24 px: the „Važno" checkbox was a native 20 px box (squeezed to 17 px wide by its label on phones) instead of the shared 24 px checkbox (VA-13), and the back link above the form was 22 px tall without the design system's focus ring. | The shared `Checkbox`; the back link is a tertiary button (36 px), as on the forgot-password page. | fixed |
 | VA-33 | low | initiative start form @ all | „Nije obavezno" followed the „Fotografije" label directly, while every other optional field shows it at the right end of its label row (H4). | The same label row as the other fields. | fixed |
+| VA-34 | medium | map, map heat states @ 1440, 1920 | Found in the Phase 12.2 review, older than it (the Phase 12.1 capture shows the same): from lg up the map page is a card with 32 px corners, and the radius clipped the end of the tile attribution („Testne pločic…"; with OpenStreetMap tiles the end of „contributors"). The attribution must stay visible (CLAUDE.md rule 5, ARCHITECTURE G-15); VA-11 had fixed only the wizard's map. | The same inset pill as VA-11 from 64 rem up (`map-inset-lg`); on phones the map is full-bleed and the attribution stays flush in the corner. Checked on the dev server at 1440 px: the pill sits 12 px from the right and 10 px from the bottom and shows „Leaflet | © OpenStreetMap contributors" in full. The report detail's mini map was checked as well: its own attribution link is not clipped. | fixed |
 
 ## Evidence
 
@@ -113,10 +116,10 @@ Visual review of every captured page at the four widths; "pass" means no "yes" l
 | 8 | Fabricated numbers, dead buttons, fake interaction | Pass. Numbers come from the e2e database; demo content is labelled (banner, "Simulacija", demo news note; demo initiatives carry „Demo" and their simulated endorsements „Simulacija"); analytics shows its denominators and withholds medians below 5 (VA-18 adds the missing definition). The one dead button found in Phase 12.1 (VA-29) is gone. |
 | 9 | Weak hierarchy | Pass. One primary action per region; KPI tiles lead with one number; page purpose is stated in each lead. |
 | 10 | Contrast, small text, long lines | Pass. axe clean at 768 and 1920 (`a11y.spec.ts` covers 1440 and Pixel 7); reading pages cap line length. |
-| 11 | Rainbow overload | Pass. Status pills and category tints coexist on cards; filtered feeds get colourful but stay legible. |
+| 11 | Rainbow overload | Pass. Status pills and category tints coexist on cards; filtered feeds get colourful but stay legible. The heat map uses a single hue, light to dark. |
 | 12 | Desktop emptiness at 1440/1920 | Pass. Content containers cap width; news, activity, legal pages and settings are centred reading columns and the wizard a centred focus column, by design. |
 | 13 | Layout shift, spinners, missing states | Pass with VA-15 open (offline lists without cache stay skeletons). Empty and error states captured: empty feed, no notifications, empty moderation queue, empty initiative filter, 403, 404. |
-| 14 | Default Leaflet markers, missing attribution | Pass after VA-11. Brand pins and clusters; attribution visible on every map. |
+| 14 | Default Leaflet markers, missing attribution | Pass after VA-11 and VA-34. Brand pins and clusters; the heat map's cells are one purple hue with an outline and a numeric legend (DESIGN_SYSTEM §2.4); attribution visible on every map, including the map page's rounded corner since VA-34. |
 | 15 | Overflow, touch targets, covered focus | Pass. No overflow at 320 or 390, key targets ≥ 44 px, and the 24-step focus walk on the key pages (city home, feed, report detail, login) never lands under a sticky bar. |
 | 16 | Motion that delays or ignores reduced motion | Pass after VA-01 and VA-10. |
 
@@ -133,6 +136,8 @@ Heuristics (Nielsen) that produced findings: H1 visibility of system status (VA-
 | Phase 12.1, first run (2026-12-06) | 245 | 249 | 21 | 12 of 21 tests passed. Every defect was on the new initiative pages: 16 axe results (`definition-list` and `dlitem` on the detail at 768 and 1920 for all four viewers, VA-26) and 5 overflows at 320 (VA-27, VA-28). |
 | Phase 12.1, after the fixes (2026-12-06) | 245 | 244 | 0 | Full matrix, 21 of 21 tests passed (7.5 min), 61 page states. Under 24 px the report lists the same inline links as the previous row, the breadcrumb „Sarajevo" on the detail pages (as on report detail), and the „Važno" checkbox and the form's back link, which led to VA-32. |
 | Phase 12.1, citizen re-captures (2026-12-06) | 64, 64 | 64, 64 | 0, 0 | After VA-32 and again after VA-33: the citizen role at all four widths, 4 of 4 tests passed both times (2.0 and 2.1 min). The checkbox and the back link left the under-24 px list. Only the citizen sees those pages, so the other roles were not re-captured. |
+| Phase 12.2 (2026-12-06) | 257 | 256 | 0 | Full matrix, 21 of 21 tests passed (7.4 min, inside one run of the whole suite), 64 page states (new: map-heat, map-heat-table, map-heat-selected; the analytics capture now includes „Mjesta s najviše prijava"). Under 24 px the report lists the same inline links as after Phase 12.1, none on the heat map or the analytics card. VA-34 came from reviewing these screenshots, not from a check. |
+| Phase 12.2, guest re-capture after VA-34 (2026-12-06) | 70 | 70 | 0 | Guest at 1440 and 1920, the widths where the map page is a rounded card: 2 of 2 passed (2.5 min, together with the map specs). The attribution shows in full as an inset pill. The other roles do not open the map in the capture, so they were not re-captured. |
 
 ## Limitations
 

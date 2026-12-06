@@ -1,5 +1,7 @@
 // Public city analytics (docs/API_DESIGN.md §5.11, §6.7; KPI definitions in ARCHITECTURE.md §10.3).
 import { z } from "zod";
+import { DENSITY_CELL_CAP } from "../density";
+import { reportFeedQuerySchema } from "./report-contracts";
 import { categoryRefSchema } from "./reports";
 
 export const ANALYTICS_RANGES = ["7d", "30d", "90d", "365d", "custom"] as const;
@@ -92,3 +94,49 @@ export const statusMixSchema = z
   })
   .meta({ id: "AnalyticsStatusMix" });
 export type StatusMix = z.infer<typeof statusMixSchema>;
+
+/** Heat map periods: the analytics ranges plus `all` (every report, as the map shows them). */
+export const DENSITY_RANGES = [...ANALYTICS_RANGES, "all"] as const;
+export type DensityRange = (typeof DENSITY_RANGES)[number];
+
+/** `GET /analytics/cities/:citySlug/density`: the map's status and category filters plus a period. */
+export const densityQuerySchema = reportFeedQuerySchema
+  .pick({ status: true, category: true, from: true, to: true })
+  .extend({ range: z.enum(DENSITY_RANGES).default("30d") })
+  .refine((q) => q.range !== "custom" || (q.from && q.to && q.from <= q.to), { message: "Za prilagođeni period pošalji ispravne datume od i do.", path: ["from"] });
+export type DensityQuery = z.input<typeof densityQuerySchema>;
+
+export const densityCellSchema = z
+  .strictObject({
+    /** Grid row and column ("row:column"), stable for a city. */
+    id: z.string().regex(/^-?\d+:-?\d+$/),
+    south: z.number(),
+    west: z.number(),
+    north: z.number(),
+    east: z.number(),
+    count: z.int().positive(),
+    /** The most frequent category in the cell and how many of its reports have it (a tie shows one of them). */
+    topCategory: z.strictObject({ category: categoryRefSchema, count: z.int().positive() }),
+    /** The administrative unit most of the cell's reports belong to; null when none of them has one. */
+    unit: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),
+    /** The address the cell's reporters gave most often (shown on their report cards): a hint where the cell is. */
+    address: z.string().nullable(),
+  })
+  .meta({ id: "DensityCell" });
+export type DensityCell = z.infer<typeof densityCellSchema>;
+
+export const densitySchema = z
+  .strictObject({
+    /** from/to are null for `all`. */
+    period: z.strictObject({ from: z.string().nullable(), to: z.string().nullable(), preset: z.enum(DENSITY_RANGES) }),
+    cellMeters: z.int().positive(),
+    /** Reports counted, in all cells (also those beyond the cap). */
+    total: z.int().min(0),
+    /** Cells with at least one report, also those beyond the cap. */
+    cellCount: z.int().min(0),
+    truncated: z.boolean(),
+    /** Busiest first. */
+    cells: z.array(densityCellSchema).max(DENSITY_CELL_CAP),
+  })
+  .meta({ id: "AnalyticsDensity" });
+export type AnalyticsDensity = z.infer<typeof densitySchema>;

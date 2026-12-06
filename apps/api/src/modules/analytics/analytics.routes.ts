@@ -5,6 +5,10 @@ import {
   analyticsSummarySchema,
   areaBreakdownSchema,
   categoryBreakdownSchema,
+  DENSITY_CELL_CAP,
+  DENSITY_CELL_METERS,
+  densityQuerySchema,
+  densitySchema,
   KPI_MIN_N,
   statusMixSchema,
   timeseriesQuerySchema,
@@ -16,6 +20,7 @@ import type { AppDeps } from "../../app.ts";
 import { notFound } from "../../core/errors/app-error.ts";
 import { defineRoute } from "../../core/http/define-route.ts";
 import { envelope, problems } from "../../core/http/responses.ts";
+import { cellBounds, queryDensity } from "./density.ts";
 import { bucketStarts, defaultInterval, resolvePeriod, type Period } from "./period.ts";
 
 export const METHODOLOGY_VERSION = "2026-11";
@@ -34,6 +39,8 @@ const STATUS_GROUP: Record<ReportStatus, "open" | "progress" | "resolved" | "clo
   DUPLICATE: "closed",
 };
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
 const nullableNum = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 const periodOut = (p: Period) => ({ from: p.from.toISOString(), to: p.to.toISOString(), preset: p.preset });
@@ -43,9 +50,21 @@ export function analyticsRoutes(deps: AppDeps) {
   const { db, clock } = deps;
 
   async function cityOf(slug: string) {
-    const city = await db.city.findFirst({ where: { slug, isActive: true }, select: { id: true, timezone: true } });
+    const city = await db.city.findFirst({ where: { slug, isActive: true }, select: { id: true, timezone: true, centerLat: true } });
     if (!city) throw notFound("Grad nije pronađen.");
     return city;
+  }
+
+  /** Category slugs or ids, as the map sends them. "none" when none of them exists (then nothing matches). */
+  async function categoryIdsOf(entries: string[] | undefined): Promise<string[] | null | "none"> {
+    if (!entries?.length) return null;
+    const ids = entries.filter((e) => UUID_PATTERN.test(e));
+    const slugs = entries.filter((e) => !UUID_PATTERN.test(e));
+    const rows = await db.category.findMany({
+      where: { OR: [...(ids.length ? [{ id: { in: ids } }] : []), ...(slugs.length ? [{ slug: { in: slugs } }] : [])] },
+      select: { id: true },
+    });
+    return rows.length ? rows.map((r) => r.id) : "none";
   }
   const cache = (res: { setHeader(name: string, value: string): unknown }) => res.setHeader("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
 
@@ -254,6 +273,67 @@ export function analyticsRoutes(deps: AppDeps) {
               period: periodOut(p),
               total,
               items: (["open", "resolved", "progress", "closed"] as const).map((group) => ({ group, count: groups[group], share: total ? groups[group] / total : 0 })),
+            },
+          },
+        };
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/analytics/cities/{citySlug}/density",
+      summary: "Reports per grid cell of about 300 m (problem heat map)",
+      description:
+        "Visible reports without duplicates, created in the period (range=all: every report), counted per cell of a fixed grid of about 300 × 300 m. " +
+        "Takes the map's status and category filters. Busiest cells first, at most 2000: truncated says when more exist, while total and cellCount cover every cell. " +
+        "Each cell has its bounds, its main category, the administrative unit most of its reports belong to and the address its reporters gave most often.",
+      tags: ["Analytics"],
+      auth: "public",
+      request: { params: cityParams, query: densityQuerySchema },
+      responses: { 200: { description: "Density grid", schema: envelope(densitySchema) }, ...problems(400, 404) },
+      handler: async ({ params, query, res }) => {
+        const city = await cityOf(params.citySlug);
+        const p = query.range === "all" ? null : resolvePeriod({ range: query.range, from: query.from, to: query.to }, clock.now(), city.timezone);
+        const period = p ? periodOut(p) : { from: null, to: null, preset: "all" as const };
+        const categoryIds = await categoryIdsOf(query.category);
+        cache(res);
+        if (categoryIds === "none") return { body: { data: { period, cellMeters: DENSITY_CELL_METERS, total: 0, cellCount: 0, truncated: false, cells: [] } } };
+        const { rows, cellCount, total } = await queryDensity(db, {
+          cityId: city.id,
+          centerLat: city.centerLat,
+          from: p?.from ?? null,
+          to: p?.to ?? null,
+          statuses: query.status?.length ? [...new Set(query.status)] : null,
+          categoryIds,
+          cap: DENSITY_CELL_CAP,
+        });
+        const [categories, units] = await Promise.all([
+          db.category.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.topCategoryId))] } }, select: { id: true, slug: true, name: true, iconKey: true, group: true } }),
+          db.administrativeUnit.findMany({ where: { id: { in: [...new Set(rows.flatMap((r) => (r.unitId ? [r.unitId] : [])))] } }, select: { id: true, name: true } }),
+        ]);
+        const categoryById = new Map(categories.map((c) => [c.id, c]));
+        const unitById = new Map(units.map((u) => [u.id, u]));
+        return {
+          body: {
+            data: {
+              period,
+              cellMeters: DENSITY_CELL_METERS,
+              total,
+              cellCount,
+              truncated: cellCount > rows.length,
+              cells: rows.flatMap((r) => {
+                const category = categoryById.get(r.topCategoryId);
+                if (!category) return [];
+                return [
+                  {
+                    id: `${r.row}:${r.col}`,
+                    ...cellBounds(r.row, r.col, city.centerLat),
+                    count: r.count,
+                    topCategory: { category, count: r.topCategoryCount },
+                    unit: r.unitId ? (unitById.get(r.unitId) ?? null) : null,
+                    address: r.address,
+                  },
+                ];
+              }),
             },
           },
         };
