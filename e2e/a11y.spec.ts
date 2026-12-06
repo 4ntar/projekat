@@ -79,7 +79,10 @@ for (const [role, paths] of Object.entries(ROLE_PAGES) as [keyof typeof ROLE_PAG
   test(`T-A11Y-02 ${role} pages have no serious axe violations`, async ({ page }) => {
     await signIn(page, ACCOUNTS[role]);
     const findings: Finding[] = [];
-    for (const path of paths) await scan(page, path, findings);
+    // The citizen's public profile with recognitions (Phase 12.3): its id is known only after signing in.
+    const extra: string[] = [];
+    if (role === "citizen") extra.push(`/korisnici/${(await (await page.request.get("/api/v1/auth/session")).json()).data.user.id as string}`);
+    for (const path of [...paths, ...extra]) await scan(page, path, findings);
     expectNoSerious(findings);
   });
 }

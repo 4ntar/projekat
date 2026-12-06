@@ -60,6 +60,7 @@ Status: **proposed** (2026-11-29). Criteria are testable. "Verified by" points a
 | AC-PROF-03 | A user with `isProfilePublic=false` returns `404` on the public profile | Integration |
 | AC-PROF-04 | Deleting the account (password + „OBRIŠI") anonymises it per `DATABASE_DESIGN.md` §9. The user is signed out everywhere. Their reports show „Bivši korisnik". | T-ACC-DEL-01 |
 | AC-PROF-05 | Display names that match reserved institutional terms are rejected | T-MASS-04 |
+| AC-PROF-06 | (P2, Phase 12.3) Given facts in the database, then both profiles show the same recognitions computed by ARCHITECTURE §10.4, each with an icon, its name and „Kako se dobija". Only reports under the person's name count (anonymous ones neither earn nor cost), hidden reports never earn, rejected and duplicate reports never earn, and no recognition is given for the number of reports alone. The public profile shows them only while it is public (404 otherwise, at once, not cached); the owner always sees them. No points, ranking or notifications. **Built and verified 2026-12-06.** | T-REC-01..03, T-REC-E2E-01/02 |
 
 ### 3.2 Cities, units and home (P0)
 
@@ -301,7 +302,7 @@ Each page below must pass: real data or real interactions · loading, empty and 
 | 14 | Resolved issues | Before/after where available. Time to resolution. Institution chip. |
 | 15 | Local news | AC-NEWS-01..05 |
 | 16 | Notifications (Aktivnosti) | AC-NOTIF-03. Praćeno tab. |
-| 17 | User profile | AC-PROF-01..03 |
+| 17 | User profile | AC-PROF-01..03, AC-PROF-06 (recognitions, Phase 12.3) |
 | 18 | My reports | All own reports, including hidden ones with the reason. Status filter. |
 | 19 | Saved reports | Unsave inline. Empty state. |
 | 20 | Account settings | Profile, security and sessions, notifications, privacy, deletion |

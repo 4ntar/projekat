@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { REPORT_STATUSES, type ReportStatus } from "./enums";
 import {
+  ACCEPTED_STATUSES,
   allowedTransitions,
   canTransition,
   isActive,
   isTerminal,
+  PROGRESS_ORDER,
+  REFUSED_STATUSES,
   transitionRequirements,
 } from "./lifecycle";
 
@@ -72,5 +75,16 @@ describe("report lifecycle (T-LIFE-UNIT)", () => {
       expect(isTerminal(s) || isActive(s)).toBe(true);
     }
     expect(allowedTransitions("RESOLVED")).toEqual(["REOPENED"]);
+  });
+
+  it("splits statuses into accepted, refused and awaiting review, with no overlap (recognitions)", () => {
+    const accepted = new Set<ReportStatus>(ACCEPTED_STATUSES);
+    const refused = new Set<ReportStatus>(REFUSED_STATUSES);
+    const waiting = REPORT_STATUSES.filter((s) => !accepted.has(s) && !refused.has(s));
+    expect(waiting).toEqual(["SUBMITTED", "UNDER_REVIEW"]);
+    expect(ACCEPTED_STATUSES.filter((s) => refused.has(s))).toEqual([]);
+    // Accepted statuses are all on the public timeline's path; the refused ones are its branch states.
+    for (const s of ACCEPTED_STATUSES) expect(PROGRESS_ORDER[s]).not.toBeNull();
+    for (const s of REFUSED_STATUSES) expect(PROGRESS_ORDER[s]).toBeNull();
   });
 });

@@ -332,6 +332,66 @@
         ],
         "additionalProperties": false
       },
+      "MyRecognitions": {
+        "type": "object",
+        "properties": {
+          "recognitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recognition"
+            }
+          }
+        },
+        "required": [
+          "recognitions"
+        ],
+        "additionalProperties": false
+      },
+      "Recognition": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "FIRST_STEP",
+              "RESOLVED_WITH_YOU",
+              "RELIABLE_SOURCE",
+              "VERIFIER",
+              "ORGANIZER"
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  5
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  20
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "level"
+        ],
+        "additionalProperties": false
+      },
       "PublicProfile": {
         "type": "object",
         "properties": {
@@ -393,6 +453,12 @@
               "supportedInitiativesCount"
             ],
             "additionalProperties": false
+          },
+          "recognitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recognition"
+            }
           }
         },
         "required": [
@@ -401,7 +467,8 @@
           "avatarUrl",
           "primaryCity",
           "joinedAt",
-          "stats"
+          "stats",
+          "recognitions"
         ],
         "additionalProperties": false
       },
@@ -7222,9 +7289,53 @@
         }
       }
     },
+    "/users/me/recognitions": {
+      "get": {
+        "summary": "Own recognitions (the list the public profile shows, also while the profile is private)",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recognitions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MyRecognitions"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users/{userId}": {
       "get": {
-        "summary": "Public profile (404 when private or deleted)",
+        "summary": "Public profile with recognitions (404 when private or deleted)",
         "tags": [
           "Users"
         ],

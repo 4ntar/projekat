@@ -186,3 +186,25 @@ Built from the approved mini-plan (IMPLEMENTATION_PLAN, Phase 12 mini-plans, 12.
   - The 2000-cell message is not reachable with seed data; only T-HEAT-05 covers the cap.
   - T-HEAT-E2E-02 runs on desktop only.
   - Lighthouse was not re-run, and nothing was checked on a real phone.
+
+## Phase 12.3: Recognitions (done 2026-12-06)
+
+Built from the approved mini-plan (IMPLEMENTATION_PLAN, Phase 12 mini-plans, 12.3, with its deliberate differences), with the defaults for Q14 and Q15 (ARCHITECTURE §16).
+
+- **Profiles:** „Priznanja" on `/profil` and on the public profile `/korisnici/:userId` (only while it is public). Each recognition shows an icon, its name and „Kako se dobija". There are five: „Prvi korak", „Riješeno uz tvoju pomoć" (levels 1, 5 and 20; levels 5 and 20 show „5+" and „20+"), „Pouzdan izvor", „Provjerivač" and „Organizator". The own profile says which reports count and has „Sva priznanja i kako se dobijaju" with all five rules, so the ones not earned yet are explained without a progress checklist. No points, no leaderboard, no notifications (Q15), no volunteer badge (Q14). The public-profile switch's hint now says that others also see your recognitions.
+- **Rules and data:** the rules and thresholds live in `packages/shared/src/recognitions.ts` (used by the API and the tests), and `lifecycle.ts` gains two status groups (accepted, refused); ARCHITECTURE §10.4 lists them. The facts come from one SQL query per profile (`apps/api/src/modules/users/profile-facts.ts`), which also gives the public profile its three numbers (0.28 ms execution on the demo data). Only reports published under the person's name count; anonymous ones neither earn nor cost. Hidden reports never earn, and refused ones count against even when hidden. No migration, no new table, no new dependency, no cache.
+- **API:** `GET /users/me/recognitions` (the own list, also while the profile is private; `private, no-store`) and `recognitions` on `GET /users/{userId}` (now `private, no-cache`, so a profile made private is not shown from a cache). OpenAPI regenerated: 87 paths.
+- **Found and fixed while building and reviewing:**
+  - A multi-value `z.literal()` reached OpenAPI with its first value only, so the level is a union of three literals.
+  - VA-35: axe `definition-list` and `dlitem` on the open list of all recognitions, the same mistake as VA-26. The capture opens the list; `a11y.spec.ts` scans the profile with it closed, where axe skips its content.
+- **Performance:** entry + home 223.1 kB (+0.6 kB, mainly the Bosnian strings; budget 200 kB). Map 87.7 kB and CSS 30.8 kB unchanged; analytics 132.9 kB, a route this phase did not touch. The recognitions section is a 1.9 kB chunk shared by both profile pages (PERFORMANCE §1).
+- **Tests (2026-12-06):**
+  - Lint and typecheck (incl. e2e) clean.
+  - Unit 180 (shared 112, incl. T-REC-01 and the status groups; API 37; web 31). Integration 216 in 16 files, incl. T-REC-02 and T-REC-03 against PostgreSQL.
+  - One run of the whole Playwright suite on both projects: 90 passed (69 functional, 21 visual capture), 56 skipped by design, 0 failed (14.6 min). This includes T-REC-E2E-01 and 02 on both projects and the citizen's public profile in `a11y.spec.ts` (axe: nothing at any impact).
+  - Visual capture: the first run (citizen and staff) found VA-35 (6 of 8 tests passed, 4 axe results). After the fix the citizen re-capture passed 4 of 4 (72 states, 0 defects), and the full matrix in the suite run passed 21 of 21 (268 checked states, 67 page states, incl. profile-recognitions-all, public-profile and profile-staff; 0 defects).
+  - `npm run build` passes.
+- **Not built or not verified:**
+  - Links from author names to public profiles (IMPLEMENTATION_PLAN 12.3).
+  - No demo user has „Provjerivač" (at most one accepted resolution feedback each) or the 20+ level of „Riješeno uz tvoju pomoć", so those states are covered only by the unit and integration tests. The e2e data has nobody at level 5 either, so the captures show no level pill; the „5+" pill was checked by hand on the dev server (desktop and 390 px).
+  - Lighthouse was not re-run, and nothing was checked on a real phone.

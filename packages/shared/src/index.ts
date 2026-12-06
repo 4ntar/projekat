@@ -4,6 +4,7 @@ export * from "./initiatives";
 export * from "./search";
 export * from "./scoring";
 export * from "./density";
+export * from "./recognitions";
 export * from "./constants";
 export * from "./audit";
 export * from "./errors";

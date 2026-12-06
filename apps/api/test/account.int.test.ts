@@ -295,6 +295,11 @@ describe("GET /users/{userId}", () => {
       primaryCity: { slug: city.slug, name: "Zenica" },
       joinedAt: expect.any(String),
       stats: { reportsCount: 2, resolvedReportsCount: 1, supportedInitiativesCount: 0 },
+      // The resolved report is accepted and resolved; the anonymous and hidden ones earn nothing (T-REC-02).
+      recognitions: [
+        { key: "FIRST_STEP", level: null },
+        { key: "RESOLVED_WITH_YOU", level: 1 },
+      ],
     });
     expect(JSON.stringify(res.body)).not.toContain(user.email);
   });

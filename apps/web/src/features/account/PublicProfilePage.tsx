@@ -8,6 +8,7 @@ import { Avatar } from "@/layouts/TopBars";
 import { isApiError } from "@/lib/api/client";
 import { formatDate, formatNumber } from "@/lib/format";
 import { usePublicProfile } from "./account-api";
+import { RecognitionsSection } from "./Recognitions";
 
 export function Component() {
   const { t } = useTranslation();
@@ -67,6 +68,7 @@ export function Component() {
           </div>
         )}
       </section>
+      <RecognitionsSection perspective="public" recognitions={p?.recognitions} />
     </div>
   );
 }

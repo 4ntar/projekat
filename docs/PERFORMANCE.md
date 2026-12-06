@@ -13,18 +13,18 @@ rule 5: no OpenStreetMap tiles in automated measurements).
 `node apps/web/scripts/bundle-report.mjs` (gzip level 9, from the Vite build manifest; a route's
 "extra" is what it adds on top of the entry).
 
-| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | Now (2026-12-06, after Phase 12.2) | Budget | Status |
-|---|---:|---:|---:|---:|---:|---|
-| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | **222.5 kB** (entry 196.6 JS + 24.2 CSS) | 200 kB | over by 22.5 kB (11.3 %) |
-| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 90 kB | within |
-| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 130 kB | over by 3.0 kB (2.3 %) |
-| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 35 kB | within |
+| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | Now (2026-12-06, after Phase 12.3) | Budget | Status |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | **223.1 kB** (entry 197.1 JS + 24.2 CSS) | 200 kB | over by 23.1 kB (11.6 %) |
+| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 90 kB | within |
+| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 130 kB | over by 2.9 kB (2.2 %) |
+| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 35 kB | within |
 
 Since Phase 10 the entry JS grew from 192.5 to 196.0 kB over the Google sign-in, the new logo and
 Phase 12.1; the phases were not measured one by one. Phase 12.1's part of the entry is mainly its
 Bosnian strings (the added catalogue lines compress to about 2.5 kB on their own, an upper estimate).
 The home page's initiatives section loads as its own 0.9 kB chunk: imported directly it put the home
-route at 226.0 kB. Vite's "chunks larger than 500 kB" warning is about the entry chunk (619 kB minified after Phase 12.2).
+route at 226.0 kB. Vite's "chunks larger than 500 kB" warning is about the entry chunk (620 kB minified after Phase 12.3).
 
 Phase 12.2 (heat map) adds 3.5 kB to the map route (heat cells, panel, table and the shared grid helpers),
 0.6 kB of JS and 0.3 kB of CSS to the entry (mainly its Bosnian strings and the heat map and attribution
@@ -32,6 +32,11 @@ rules in `index.css`), and 0.6 kB to the analytics route, which was not broken d
 „Mjesta s najviše prijava" card loads as its own 1.3 kB chunk after the analytics page, so it is not
 in the route's figure; its labels live in a module without Leaflet, so the analytics route never loads
 the map library.
+
+Phase 12.3 (recognitions) adds 0.5 kB of JS to the entry, mainly its Bosnian strings (the added catalogue
+lines compress to about 0.8 kB on their own, an upper estimate), and nothing to the budgeted routes: the map route and the CSS are unchanged, and the analytics route reads 0.1 kB less, a
+route this phase did not touch (the difference was not traced). The recognitions section loads as a 1.9 kB
+chunk shared by the own and the public profile, which are not budget items.
 
 What moved the entry from 270 kB to 192.5 kB:
 

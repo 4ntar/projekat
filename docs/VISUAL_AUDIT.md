@@ -1,4 +1,4 @@
-# Visual and usability audit (Phase 11, extended for Phases 12.1 and 12.2)
+# Visual and usability audit (Phase 11, extended for Phases 12.1, 12.2 and 12.3)
 
 Protocol: `docs/TESTING.md` §8. Rubric: `docs/DESIGN_SYSTEM.md` §15 (16 anti-generic points) plus
 Nielsen's 10 usability heuristics. Started 2026-12-01.
@@ -37,7 +37,9 @@ queue, report sheet, reopen requests, announcements and the announcement editor,
 (overview, users, institutions, audit). Since Phase 12.1 also initiatives: the list (active, past, empty
 filter), the detail as guest, citizen and staff, the organiser's panel, and the start and edit forms.
 Since Phase 12.2 also the heat map: the default view, the table open, and a cell picked from the table
-(selected, map fitted to it); the analytics capture includes „Mjesta s najviše prijava".
+(selected, map fitted to it); the analytics capture includes „Mjesta s najviše prijava". Since Phase 12.3
+also recognitions: the citizen's profile now shows „Priznanja", plus the list of all recognitions open,
+the citizen's public profile, and a profile without recognitions (the staff account).
 
 Not captured, because the state does not exist in the product (yet): edit report (no edit screen; the
 API supports edits while SUBMITTED), saved reports list, workspace analytics, stale news (no external
@@ -45,7 +47,8 @@ feeds, owner decision Q4), a hidden report seen by its author (no hidden seed da
 on a resolved report (the seed has no photos), map with a selected marker (selection is not in the URL;
 the list/marker sync is covered by the map's own behaviour, not by a capture), the home section without
 active initiatives (every seeded city has one; checked by hand, VA-30), an initiative with photos (the
-seed has none; the e2e form test uploads one).
+seed has none; the e2e form test uploads one), a recognition with a level mark (nobody in the e2e data
+has five resolved reports; the „5+" pill was checked by hand on the dev server).
 
 ## Findings
 
@@ -89,6 +92,7 @@ heuristics to Nielsen (H1–H10). Evidence: `docs/visual-audit/<page>@<width>.pn
 | VA-32 | low | initiative organiser panel, initiative start and edit forms @ all | From the informational list of controls under 24 px: the „Važno" checkbox was a native 20 px box (squeezed to 17 px wide by its label on phones) instead of the shared 24 px checkbox (VA-13), and the back link above the form was 22 px tall without the design system's focus ring. | The shared `Checkbox`; the back link is a tertiary button (36 px), as on the forgot-password page. | fixed |
 | VA-33 | low | initiative start form @ all | „Nije obavezno" followed the „Fotografije" label directly, while every other optional field shows it at the right end of its label row (H4). | The same label row as the other fields. | fixed |
 | VA-34 | medium | map, map heat states @ 1440, 1920 | Found in the Phase 12.2 review, older than it (the Phase 12.1 capture shows the same): from lg up the map page is a card with 32 px corners, and the radius clipped the end of the tile attribution („Testne pločic…"; with OpenStreetMap tiles the end of „contributors"). The attribution must stay visible (CLAUDE.md rule 5, ARCHITECTURE G-15); VA-11 had fixed only the wizard's map. | The same inset pill as VA-11 from 64 rem up (`map-inset-lg`); on phones the map is full-bleed and the attribution stays flush in the corner. Checked on the dev server at 1440 px: the pill sits 12 px from the right and 10 px from the bottom and shows „Leaflet | © OpenStreetMap contributors" in full. The report detail's mini map was checked as well: its own attribution link is not clipped. | fixed |
+| VA-35 | medium | profile with „Sva priznanja i kako se dobijaju" open (citizen) @ 768, 1920 | axe `definition-list` and `dlitem` (serious, WCAG 1.3.1), the same mistake as VA-26: each recognition's term and description sat in an extra wrapper next to the icon, so they were not a term–description pair of the list (first Phase 12.3 capture). `a11y.spec.ts` scans the profile with the disclosure closed, where axe skips its content, so only the capture, which opens it, could see this. | Every recognition is a `div` holding only its `dt` and `dd`; the decorative icon sits inside the `dt`, and the description is indented to the name. | fixed |
 
 ## Evidence
 
@@ -118,7 +122,7 @@ Visual review of every captured page at the four widths; "pass" means no "yes" l
 | 10 | Contrast, small text, long lines | Pass. axe clean at 768 and 1920 (`a11y.spec.ts` covers 1440 and Pixel 7); reading pages cap line length. |
 | 11 | Rainbow overload | Pass. Status pills and category tints coexist on cards; filtered feeds get colourful but stay legible. The heat map uses a single hue, light to dark. |
 | 12 | Desktop emptiness at 1440/1920 | Pass. Content containers cap width; news, activity, legal pages and settings are centred reading columns and the wizard a centred focus column, by design. |
-| 13 | Layout shift, spinners, missing states | Pass with VA-15 open (offline lists without cache stay skeletons). Empty and error states captured: empty feed, no notifications, empty moderation queue, empty initiative filter, 403, 404. |
+| 13 | Layout shift, spinners, missing states | Pass with VA-15 open (offline lists without cache stay skeletons). Empty and error states captured: empty feed, no notifications, empty moderation queue, empty initiative filter, a profile without recognitions (staff account), 403, 404. |
 | 14 | Default Leaflet markers, missing attribution | Pass after VA-11 and VA-34. Brand pins and clusters; the heat map's cells are one purple hue with an outline and a numeric legend (DESIGN_SYSTEM §2.4); attribution visible on every map, including the map page's rounded corner since VA-34. |
 | 15 | Overflow, touch targets, covered focus | Pass. No overflow at 320 or 390, key targets ≥ 44 px, and the 24-step focus walk on the key pages (city home, feed, report detail, login) never lands under a sticky bar. |
 | 16 | Motion that delays or ignores reduced motion | Pass after VA-01 and VA-10. |
@@ -138,6 +142,9 @@ Heuristics (Nielsen) that produced findings: H1 visibility of system status (VA-
 | Phase 12.1, citizen re-captures (2026-12-06) | 64, 64 | 64, 64 | 0, 0 | After VA-32 and again after VA-33: the citizen role at all four widths, 4 of 4 tests passed both times (2.0 and 2.1 min). The checkbox and the back link left the under-24 px list. Only the citizen sees those pages, so the other roles were not re-captured. |
 | Phase 12.2 (2026-12-06) | 257 | 256 | 0 | Full matrix, 21 of 21 tests passed (7.4 min, inside one run of the whole suite), 64 page states (new: map-heat, map-heat-table, map-heat-selected; the analytics capture now includes „Mjesta s najviše prijava"). Under 24 px the report lists the same inline links as after Phase 12.1, none on the heat map or the analytics card. VA-34 came from reviewing these screenshots, not from a check. |
 | Phase 12.2, guest re-capture after VA-34 (2026-12-06) | 70 | 70 | 0 | Guest at 1440 and 1920, the widths where the map page is a rounded card: 2 of 2 passed (2.5 min, together with the map specs). The attribution shows in full as an inset pill. The other roles do not open the map in the capture, so they were not re-captured. |
+| Phase 12.3, first run (2026-12-06) | 104 | 104 | 4 | Citizen and staff at all four widths, the roles whose pages changed (new: profile-recognitions-all, public-profile, profile-staff; the citizen's profile now shows „Priznanja"): 6 of 8 tests passed (4.2 min). All 4 defects were axe `definition-list` and `dlitem` on the open list of all recognitions at 768 and 1920 (VA-35). |
+| Phase 12.3, citizen re-capture after VA-35 (2026-12-06) | 72 | 72 | 0 | Citizen at all four widths: 4 of 4 passed (2.7 min). Under 24 px the report lists the same inline links as after Phase 12.1, plus the city link on the public profile (82 × 22; older than this phase, captured for the first time). Nothing else interactive lies within its 24 px circle, so it meets WCAG 2.5.8 through the spacing exception. The 390 screenshots of the open list show the sticky bar and the skip link mid-page because the click scrolled the page (the capture artifact described under Method). |
+| Phase 12.3, full matrix (2026-12-06) | 269 | 268 | 0 | All roles: 21 of 21 tests passed (9.4 min, inside one run of the whole suite), 67 page states (new: profile-recognitions-all, public-profile, profile-staff). Under 24 px the report lists the same inline links as the citizen re-capture; the institution profile's „Sarajevo" link has the same 82 × 22 size as the public profile's. |
 
 ## Limitations
 

@@ -7,7 +7,7 @@ was **not** verified.
 
 | Check | How | Scope |
 |---|---|---|
-| axe-core WCAG 2.2 A/AA rules | `e2e/a11y.spec.ts` (T-A11Y-01/02), `@axe-core/playwright` in Chrome | 22 public pages + citizen (6), staff (4), moderator (1), admin (1) pages (initiative list, detail and form since Phase 12.1, the heat map since Phase 12.2), each on desktop (1440 px) and mobile (Pixel 7). Serious/critical fail the run; moderate/minor are printed. Result: **0 findings of any impact.** |
+| axe-core WCAG 2.2 A/AA rules | `e2e/a11y.spec.ts` (T-A11Y-01/02), `@axe-core/playwright` in Chrome | 22 public pages + citizen (7), staff (4), moderator (1), admin (1) pages (initiative list, detail and form since Phase 12.1, the heat map since Phase 12.2, the citizen's public profile with recognitions since Phase 12.3), each on desktop (1440 px) and mobile (Pixel 7). Serious/critical fail the run; moderate/minor are printed. Result: **0 findings of any impact.** |
 | Lighthouse accessibility | `lhci collect` (docs/PERFORMANCE.md §3) | 5 key pages: **100** each |
 | Keyboard paths | `e2e/keyboard-reflow.spec.ts` T-KBD-01…04 | skip link → main; filter radio groups (one tab stop, arrows/Home/End); dialog focus trap and return on Escape; starting a report keyboard-only (heading takes focus on each step) |
 | Reflow (1.4.10) | T-REFLOW-01 | 17 pages (incl. the initiative list and detail since Phase 12.1 and the heat map since Phase 12.2) at 320 px (= 400 % zoom of 1280) and 640 px (= 200 %): no horizontal scrolling |

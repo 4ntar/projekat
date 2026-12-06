@@ -704,6 +704,7 @@ Partial indexes and `NULLS NOT DISTINCT` may become expressible in Prisma's sche
 | Staff queue | `WHERE city_id=$1 AND status = ANY(active) ORDER BY priority_expr DESC` with offset pagination and a total | `reports_city_status_created`. The priority expression is computed per row on the filtered set. |
 | My vote state on a page | `WHERE user_id=$1 AND report_id = ANY($ids)` | PK `(report_id, user_id)` |
 | Unread count | `WHERE user_id=$1 AND read_at IS NULL` | partial unread index |
+| Profile stats and recognition facts (Phase 12.3) | one row: `count(*) FILTER (…)` over `reports WHERE author_id=$1 AND NOT is_anonymous_public`, plus scalar subqueries over `resolution_feedback` (accepted, on visible reports), `citizen_initiatives` (completed, organised) and `initiative_supports` | `reports_author_id_client_submission_id_key` (leading `author_id`). The three small tables are scanned: 0.28 ms execution on the demo data (`EXPLAIN ANALYZE`, 2026-12-06). Add `user_id` / `organizer_id` indexes when those tables grow past what a scan handles quickly. No new table (ARCHITECTURE §10.4). |
 
 **N+1 avoidance:** list endpoints fetch reports, then batch the related data in fixed extra queries (first image per report, my votes, saved flags, category and city from in-memory caches). Never per-row queries. Integration tests assert a fixed query count for the feed, using the Prisma query log in test.
 

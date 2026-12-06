@@ -249,6 +249,15 @@ The owner picked three items (ARCHITECTURE §16 Q11). Order: initiatives first (
 - *Rules from DB facts only* (no points, no leaderboard): „Prvi korak" (the first report the service accepted: VERIFIED or later), „Riješeno uz tvoju pomoć" at 1, 5 and 20 of your reports resolved, „Pouzdan izvor" (at least 5 reports, at most 1 in 5 rejected or marked duplicate), „Provjerivač" (resolution feedback on 3 resolved reports), and after 12.1 „Organizator" (organised a completed initiative). Rejected, duplicate and hidden reports never count. A volunteer badge would need attendance confirmation, which 12.1 does not build (Q14).
 - *How:* computed on read with one SQL query per profile and a short cache; no new table and no notifications in this version. Shown on the public profile (only while it is public) and on your own profile, each with an icon, a label and „Kako se dobija".
 - *Tests:* T-REC-01… for every threshold and exclusion, the privacy rule and the profile UI.
+- **Status: built 2026-12-06.** Rules in ARCHITECTURE §10.4. Differences from this plan:
+  - No cache. The facts are one query per profile that uses the index on the report's author (0.28 ms execution on the demo data, `EXPLAIN ANALYZE` on 2026-12-06), and an HTTP cache would keep a profile visible after its owner makes it private. The public profile is sent `private, no-cache` instead, so a browser revalidates it on every view.
+  - The own list comes from a new route, `GET /users/me/recognitions`, because the public profile answers 404 while the profile is private. The public profile carries `recognitions`, and its three stats now come from the same query.
+  - Anonymous reports neither earn nor cost a recognition. Only reports under the person's name count, so both profiles show the same list and a recognition never hints at an anonymous report.
+  - „Pouzdan izvor" compares refused reports with all reviewed ones (accepted + refused); reports still waiting for review count for neither. A refused report counts even when hidden, so hiding one never improves the share.
+  - „Provjerivač" counts feedback the service accepted: a confirmation at once, a "not resolved" when staff uphold it. Declined and pending ones do not count, and each report counts once.
+  - Level 1 of „Riješeno uz tvoju pomoć" has no mark; levels 5 and 20 show „5+" and „20+".
+  - The own profile also has a disclosure „Sva priznanja i kako se dobijaju" with all five rules, so the ones not earned yet are explained without a progress checklist.
+  - Not built: links from author names to public profiles. A public profile is reached from the owner's „Pogledaj javni profil" or by its address; the author reference carries no visibility flag, so such links could lead to „Profil nije dostupan".
 
 Open questions for these plans are Q12–Q15 in ARCHITECTURE §16; the defaults apply if the owner approves without answering them.
 

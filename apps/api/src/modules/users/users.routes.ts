@@ -1,7 +1,9 @@
 import {
   changePasswordBodySchema,
   deleteAccountBodySchema,
+  earnedRecognitions,
   meSchema,
+  myRecognitionsSchema,
   publicProfileSchema,
   sessionInfoSchema,
   updateMeBodySchema,
@@ -19,6 +21,7 @@ import { passwordChangedEmail } from "../../core/mail/templates.ts";
 import { mediaUrl } from "../../core/storage/urls.ts";
 import { recordAudit } from "../audit/audit.ts";
 import { displayNameError } from "../auth/auth.service.ts";
+import { loadProfileFacts } from "./profile-facts.ts";
 
 const TAGS = ["Users"];
 
@@ -244,13 +247,28 @@ export function usersRoutes(deps: AppDeps) {
     }),
     defineRoute({
       method: "get",
+      path: "/users/me/recognitions",
+      summary: "Own recognitions (the list the public profile shows, also while the profile is private)",
+      tags: TAGS,
+      auth: "user",
+      responses: { 200: { description: "Recognitions", schema: envelope(myRecognitionsSchema) }, ...problems(401) },
+      handler: async ({ actor, res }) => {
+        res.setHeader("Cache-Control", "private, no-store");
+        const { recognition } = await loadProfileFacts(db, me(actor).userId);
+        return { body: { data: { recognitions: earnedRecognitions(recognition) } } };
+      },
+    }),
+    defineRoute({
+      method: "get",
       path: "/users/{userId}",
-      summary: "Public profile (404 when private or deleted)",
+      summary: "Public profile with recognitions (404 when private or deleted)",
       tags: TAGS,
       auth: "public",
       request: { params: z.object({ userId: z.uuid() }) },
       responses: { 200: { description: "Public profile", schema: envelope(publicProfileSchema) }, ...problems(404) },
-      handler: async ({ params }) => {
+      handler: async ({ params, res }) => {
+        // Revalidated on every view: a profile made private must disappear at once, so no cache keeps it.
+        res.setHeader("Cache-Control", "private, no-cache");
         const u = await db.user.findUnique({
           where: { id: params.userId },
           select: {
@@ -265,12 +283,7 @@ export function usersRoutes(deps: AppDeps) {
         });
         if (!u || u.status === "DELETED" || !u.isProfilePublic) throw notFound("Profil nije dostupan.");
         // Anonymous reports never count towards (or appear on) a public profile (AC-PROF-02).
-        const visible = { authorId: u.id, isAnonymousPublic: false, contentState: "VISIBLE" as const };
-        const [reportsCount, resolvedReportsCount, supportedInitiativesCount] = await Promise.all([
-          db.report.count({ where: visible }),
-          db.report.count({ where: { ...visible, status: "RESOLVED" } }),
-          db.initiativeSupport.count({ where: { userId: u.id, initiative: { contentState: "VISIBLE" } } }),
-        ]);
+        const { stats, recognition } = await loadProfileFacts(db, u.id);
         return {
           body: {
             data: {
@@ -279,7 +292,8 @@ export function usersRoutes(deps: AppDeps) {
               avatarUrl: u.avatarKey ? mediaUrl(config, u.avatarKey, "256.webp") : null,
               primaryCity: u.primaryCity,
               joinedAt: u.createdAt.toISOString(),
-              stats: { reportsCount, resolvedReportsCount, supportedInitiativesCount },
+              stats,
+              recognitions: earnedRecognitions(recognition),
             },
           },
         };

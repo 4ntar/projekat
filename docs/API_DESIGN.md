@@ -101,6 +101,8 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | Action | Guest | Citizen | Author | Staff (same city) | Staff (other city) | Inst. admin | Moderator | Super admin |
 |---|---|---|---|---|---|---|---|---|
 | Read public reports, map, feed, cities, analytics, news, institutions | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Read a public profile with its recognitions | ○ while the profile is public | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| Read own recognitions (`/users/me/recognitions`) | — | ✓ own, also while private | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own |
 | Sign in or sign up with Google (`/auth/google/*`) | ✓ | — | — | — | — | — | — | — |
 | Read a HIDDEN report | — | — | ✓ (with reason) | ✓ | — | ○ same city | ✓ | ✓ |
 | Create report | — | ✓ (rate-limited, stricter if e-mail unverified) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -192,8 +194,9 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 | GET | `/me/saved` | S | Saved reports, cursor | P0 |
 | GET | `/me/following` | S | Followed reports, cursor | P0 |
 | GET | `/me/activity` | S | Own activity timeline (reports, comments, feedback, initiative actions), cursor | P1 |
+| GET | `/me/recognitions` | S | `{ recognitions: Recognition[] }`: the list the public profile shows, also while the profile is private (Phase 12.3, ARCHITECTURE §10.4). `Cache-Control: private, no-store`. | P2 |
 | DELETE | `/me` | S | `{ password, confirm: "OBRIŠI" }` → `202`. Anonymises the account (`DATABASE_DESIGN.md` §9). | P1 |
-| GET | `/:userId` | — | Public profile: displayName, avatar, primary city, joinedAt, stats `{ reportsCount, resolvedReportsCount, supportedInitiativesCount }` (visible initiatives the person supports, since Phase 12.1), recognitions (P2). 404 if not public or deleted. | P0 |
+| GET | `/:userId` | — | Public profile: displayName, avatar, primary city, joinedAt, stats `{ reportsCount, resolvedReportsCount, supportedInitiativesCount }` (visible initiatives the person supports, since Phase 12.1), `recognitions: Recognition[]` (Phase 12.3). Stats and recognition facts come from one query. 404 if not public or deleted. `Cache-Control: private, no-cache`: revalidated on every view, so a profile made private disappears at once. | P0 |
 | GET | `/:userId/reports` | — | Public, **non-anonymous** reports only, cursor | P0 |
 
 ### 5.4 Cities and geography
@@ -477,6 +480,15 @@ type InstitutionRef = { slug: string; name: string; logoUrl: string | null; veri
   };
   sufficiency: { cohortSize: number; sufficient: boolean } }
 ```
+
+### 6.8 `Recognition` (Phase 12.3)
+
+```ts
+{ key: "FIRST_STEP" | "RESOLVED_WITH_YOU" | "RELIABLE_SOURCE" | "VERIFIER" | "ORGANIZER";  // display order
+  level: 1 | 5 | 20 | null }   // only RESOLVED_WITH_YOU has a level: the highest one reached
+```
+
+Only what was earned is listed, never the counts behind it. Rules: ARCHITECTURE §10.4, `packages/shared/recognitions.ts`.
 
 ---
 

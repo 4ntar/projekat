@@ -1,4 +1,4 @@
-import type { ChangePasswordBody, DeleteAccountBody, Me, PublicProfile, SessionInfo, UpdateMeBody } from "@mojgrad/shared";
+import type { ChangePasswordBody, DeleteAccountBody, Me, MyRecognitions, PublicProfile, SessionInfo, UpdateMeBody } from "@mojgrad/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sessionQueryKey } from "@/features/session/session";
 import { api } from "@/lib/api/client";
@@ -26,6 +26,14 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (body: ChangePasswordBody) => api<void>("/users/me/password", { method: "PUT", body }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: sessionsKey }),
+  });
+}
+
+/** Own recognitions (Phase 12.3): the list the public profile shows, also while the profile is private. */
+export function useMyRecognitions() {
+  return useQuery({
+    queryKey: ["me", "recognitions"],
+    queryFn: () => api<{ data: MyRecognitions }>("/users/me/recognitions").then((r) => r.data.recognitions),
   });
 }
 

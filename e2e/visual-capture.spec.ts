@@ -56,7 +56,7 @@ interface Result {
 
 // Top-level i18n namespaces (apps/web/src/i18n/bs.ts): a visible "nav.home" means a missing key.
 const I18N_KEY =
-  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|sources|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
+  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|sources|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
 const RAW_TEXT = /\{\{|\bundefined\b|\bNaN\b|\[object Object\]|Lorem ipsum/g;
 
 const SHOTS: Record<Role, Shot[]> = {
@@ -131,6 +131,19 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "home-citizen", path: () => "/sarajevo" },
     { id: "notifications", path: () => "/aktivnosti" },
     { id: "profile", path: () => "/profil" },
+    {
+      // Phase 12.3: every recognition and its rule (the disclosure open), then the public view of the same profile.
+      id: "profile-recognitions",
+      flow: async (page, capture) => {
+        await page.goto("/profil");
+        await page.getByText("Sva priznanja i kako se dobijaju").click();
+        await expect(page.getByRole("term").first()).toBeVisible();
+        await capture("profile-recognitions-all");
+        await page.getByRole("link", { name: "Pogledaj javni profil" }).click();
+        await expect(page.getByRole("region", { name: "Priznanja" })).toBeVisible();
+        await capture("public-profile");
+      },
+    },
     { id: "my-reports", path: () => "/moje-prijave" },
     { id: "settings", path: () => "/postavke" },
     { id: "initiative-new", path: () => "/sarajevo/inicijative/nova" },
@@ -211,6 +224,8 @@ const SHOTS: Record<Role, Shot[]> = {
   staff: [
     { id: "ws-overview", path: () => "/radni-prostor" },
     { id: "ws-queue", path: () => "/radni-prostor/prijave" },
+    // An account without recognitions: the empty state of the profile's „Priznanja" section.
+    { id: "profile-staff", path: () => "/profil" },
     { id: "initiative-detail-staff", path: (d) => `/inicijative/${d.initiative}` },
     {
       id: "ws-report-sheet",

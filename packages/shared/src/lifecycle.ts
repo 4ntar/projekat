@@ -17,6 +17,12 @@ export const ACTIVE_STATUSES = [
 /** "U procesu rješavanja" in every KPI. */
 export const IN_PROGRESS_STATUSES = ["PLANNED", "IN_PROGRESS"] as const satisfies readonly ReportStatus[];
 
+/** The service accepted the report: verified or any later step, reopened included (recognitions, Phase 12.3). */
+export const ACCEPTED_STATUSES = ["VERIFIED", "PLANNED", "IN_PROGRESS", "RESOLVED", "REOPENED"] as const satisfies readonly ReportStatus[];
+
+/** The service refused the report. The two statuses that are neither accepted nor refused are still waiting for review. */
+export const REFUSED_STATUSES = ["REJECTED", "DUPLICATE"] as const satisfies readonly ReportStatus[];
+
 const TRANSITIONS: Readonly<Record<ReportStatus, readonly ReportStatus[]>> = {
   SUBMITTED: ["UNDER_REVIEW", "VERIFIED", "REJECTED", "DUPLICATE"],
   UNDER_REVIEW: ["VERIFIED", "REJECTED", "DUPLICATE"],

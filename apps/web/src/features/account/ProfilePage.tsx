@@ -9,7 +9,8 @@ import { useLogout } from "@/features/auth/auth-api";
 import { useSession } from "@/features/session/session";
 import { Avatar } from "@/layouts/TopBars";
 import { formatDate } from "@/lib/format";
-import { useMe } from "./account-api";
+import { useMe, useMyRecognitions } from "./account-api";
+import { RecognitionsSection } from "./Recognitions";
 
 function MenuRow({ to, icon, label, tone = "bg-ink-100 text-ink-700" }: { to: string; icon: ReactNode; label: string; tone?: string }) {
   return (
@@ -29,6 +30,7 @@ function MenuRow({ to, icon, label, tone = "bg-ink-100 text-ink-700" }: { to: st
 export function Component() {
   const { t } = useTranslation();
   const me = useMe();
+  const recognitions = useMyRecognitions();
   const logout = useLogout();
   const { isModerator, isSuperAdmin, isStaff } = useSession();
   const user = me.data;
@@ -76,6 +78,13 @@ export function Component() {
           </div>
         )}
       </section>
+
+      <RecognitionsSection
+        perspective="own"
+        recognitions={recognitions.data}
+        error={recognitions.isError ? recognitions.error : undefined}
+        onRetry={() => void recognitions.refetch()}
+      />
 
       <nav aria-label={t("account.profileTitle")} className="surface-card mt-4 overflow-hidden">
         <ul className="divide-y divide-ink-100">

@@ -41,7 +41,7 @@
 
 | Spec § | Capability | Backend module(s) | Priority |
 |---|---|---|---|
-| 8 | Registration, login, sessions, verification, reset, profile | `auth`, `users` | P0 (email verification and reset: P0 when a mail provider is configured, Mailpit in dev) |
+| 8 | Registration, login, sessions, verification, reset, profile | `auth`, `users` | P0 (email verification and reset: P0 when a mail provider is configured, Mailpit in dev; recognitions on profiles built in Phase 12.3, §10.4) |
 | 4 | Cities, administrative units, city profile | `cities`, `admin-units` | P0 |
 | A | Institution profiles, departments, staff memberships | `institutions` | P0 (core), P1 (self-management by the institution's admin) |
 | 9 | Categories | `categories` | P0 |
@@ -408,7 +408,7 @@ Middleware order (top to bottom):
 | Module | Responsibility | Depends on | Pri. |
 |---|---|---|---|
 | `auth` | Register, login, logout, session, CSRF token, verification, reset, sign-in with Google (OIDC, §11.4) | users, mail, audit | P0 |
-| `users` | Profile, settings, sessions list, notification preferences, deletion, public profile, stats | cities, media | P0 |
+| `users` | Profile, settings, sessions list, notification preferences, deletion, public profile, stats, recognitions (Phase 12.3) | cities, media | P0 |
 | `cities` | Cities, city profile, grammar forms | — | P0 |
 | `admin-units` | Administrative unit hierarchy, point-to-unit suggestion | cities | P0 |
 | `institutions` | Institutions, departments, memberships, public profile stats, announcements (P1) | cities, admin-units, categories, audit | P0 |
@@ -680,6 +680,22 @@ The period P = [from, to) is in the city's time zone. Cohort = reports *created*
 
 City Health Index (P2): a transparent weighted composite (resolution rate, median first response, median resolution time, reopen rate, backlog trend), named "Indeks uspješnosti rješavanja prijava". It shows its methodology, its data sufficiency, and why it changed. It never claims to measure quality of life.
 
+### 10.4 Recognitions (Phase 12.3)
+
+Unobtrusive recognition of constructive contribution (spec §8), computed on read from these facts and never stored: no points, no ranking, no notifications (Q14, Q15). The rules live in `packages/shared/recognitions.ts`; the API reads the facts in one query per profile (`apps/api/src/modules/users/profile-facts.ts`).
+
+Only reports published under the person's name count: anonymous reports never reach a profile (AC-PROF-02), so they neither earn nor cost a recognition. Hidden reports never earn one. "Accepted" = `ACCEPTED_STATUSES` (VERIFIED, PLANNED, IN_PROGRESS, RESOLVED, REOPENED); "refused" = `REFUSED_STATUSES` (REJECTED, DUPLICATE); SUBMITTED and UNDER_REVIEW count for nothing yet.
+
+| Recognition | Earned when |
+|---|---|
+| „Prvi korak" | at least 1 visible accepted report |
+| „Riješeno uz tvoju pomoć" | 1, 5 or 20 visible reports resolved now (three levels; the highest reached is shown) |
+| „Pouzdan izvor" | at least 5 visible accepted reports, and refused × 5 ≤ accepted + refused. Refused reports count even when hidden, so hiding one never improves the share. |
+| „Provjerivač" | the person's resolution feedback is ACCEPTED on at least 3 different visible reports: a confirmation counts at once, a "not resolved" when staff uphold it; a declined or pending one does not count |
+| „Organizator" | at least 1 visible initiative the person organised is COMPLETED |
+
+The public profile shows the list only while it is public; the person always sees it on their own profile. Only the keys (and the resolved level) leave the server, never the counts behind them.
+
 ---
 
 ## 11. External integrations
@@ -855,5 +871,5 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | Q11 | Which optional innovations (Phase 12)? | Answered 2026-12-05: initiatives and volunteering, a problem heat map, badges and recognition. Each gets a mini-plan and a checkpoint before it is built. |
 | Q12 | Who may mark an initiative as officially endorsed? (`IMPLEMENTATION_PLAN.md`, Phase 12 mini-plans) | Default applied 2026-12-06 (the owner approved the work without answering): staff of an institution in that city, for their own institution, and the Super Admin. Built that way in 12.1; only the endorsing institution or a Super Admin may change or withdraw an endorsement. |
 | Q13 | Are the names of an initiative's participants visible to everyone? | Default applied 2026-12-06: no. Everyone sees the count, the organiser sees display names (never e-mails). Built that way in 12.1. |
-| Q14 | Badge list and thresholds (12.3), and a volunteer badge (needs attendance confirmation by the organiser)? | Default applied 2026-12-06: the list in the mini-plan, without a volunteer badge (12.3 not built yet) |
-| Q15 | A notification when a badge is earned? | Default applied 2026-12-06: none; the badge just appears on the profile (12.3 not built yet) |
+| Q14 | Badge list and thresholds (12.3), and a volunteer badge (needs attendance confirmation by the organiser)? | Default applied 2026-12-06: the list in the mini-plan, without a volunteer badge. Built that way in 12.3 (definitions in §10.4). |
+| Q15 | A notification when a badge is earned? | Default applied 2026-12-06: none; the badge just appears on the profile. Built that way in 12.3. |
