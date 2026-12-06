@@ -13,6 +13,7 @@
 **/.eslintcache
 apps/api/src/generated
 apps/api/storage
+apps/api/storage-e2e
 storage
 artifacts
 playwright-report

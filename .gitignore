@@ -15,8 +15,8 @@ apps/api/src/generated/
 .env.*
 !.env.example
 
-# runtime data
-storage/
+# runtime data (a leading slash: a bare storage/ would also hide apps/api/src/core/storage)
+/storage/
 apps/api/storage/
 apps/api/storage-e2e/
 artifacts/
