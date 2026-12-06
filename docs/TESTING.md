@@ -234,7 +234,7 @@ Runs on `desktop-chromium` (officer) and `mobile-chromium` (citizens) contexts i
 | News API unavailable | T-NEWS-01..05 |
 | Mobile report creation | E2E `report-create.spec.ts` on `mobile-chromium` and `mobile-webkit` |
 
-Additional security tests: T-CSRF-01..05 (missing token, wrong token, wrong Origin, missing Origin plus cross-site Fetch-Metadata, token from another session), T-SESSION-01..06 (idle expiry, absolute expiry, privileged timeouts, revocation on password or role change, fixation), T-MASS-01..04, T-XSS-01..03, T-ABUSE-01..04 (rate limits, duplicate content).
+Additional security tests: T-CSRF-01..05 (missing token, wrong token, wrong Origin, missing Origin plus cross-site Fetch-Metadata, token from another session), T-CSRF-06 (integration: with `NODE_ENV=development` sign-in works from `127.0.0.1`, `192.168.x.x` and `10.x.x.x` origins with Gmail, Yahoo and organisation addresses; a foreign origin and the strict test configuration still get 403), T-CSRF-07 (unit: which origins count as local; `172.15`/`172.32`, `nip.io` names, `localhost.evil.example` and non-http schemes do not), T-SESSION-01..06 (idle expiry, absolute expiry, privileged timeouts, revocation on password or role change, fixation), T-MASS-01..04, T-XSS-01..03, T-ABUSE-01..04 (rate limits, duplicate content).
 
 ---
 

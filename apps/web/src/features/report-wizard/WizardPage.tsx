@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check, HardDrive, Send, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { ArchMark } from "@/components/brand/Logo";
+import { BrandMark } from "@/components/brand/Logo";
 import { Aurora } from "@/components/effects/Aurora";
 import { insideBbox } from "@/components/map/map-config";
 import { FormAlert, applyServerErrors } from "@/components/forms/FormField";
@@ -207,7 +207,7 @@ export function Component() {
               ))}
             </div>
           )}
-          {created !== null && <ArchMark className="ml-auto size-8" />}
+          {created !== null && <BrandMark className="ml-auto size-8" />}
         </div>
       </header>
 
@@ -216,7 +216,7 @@ export function Component() {
       ) : pendingRestore ? (
         <div className="mx-auto mt-16 w-full max-w-md px-4">
           <div className="surface-card relative overflow-hidden p-7 text-center">
-            {/* No 3D in the wizard (DESIGN_SYSTEM §8.2): the same static badge as the empty states. */}
+            {/* The same static badge as the empty states. */}
             <span className="relative mx-auto flex size-16 items-center justify-center rounded-full bg-brand-50 text-brand-700" aria-hidden="true">
               <span className="absolute inset-[-6px] rounded-full border border-dashed border-current opacity-25" />
               <HardDrive className="size-7" strokeWidth={1.6} />

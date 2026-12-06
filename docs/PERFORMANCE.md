@@ -87,6 +87,7 @@ What was fixed:
   for **~290 ms on landing and ~500 ms on home**, and hiding the Aurora, the 3D shapes or the glass blur
   changes that only within run-to-run noise. Real phones rasterize on a hardware GPU; the honest
   statement is that the lab TBT target is not met and the cause is first-frame raster work, not script.
+  (The 3D shapes were removed on 2026-12-06, ADR 022; these numbers were not re-measured since.)
 - *Map LCP (5.2 s).* The LCP element is a map tile, which can only load after the map chunk
   (Leaflet), the city and the map initialise. BP 96: Lighthouse asks for higher-resolution tiles on
   high-DPR screens; requesting retina tiles would quadruple the load on the tile provider.

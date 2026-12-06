@@ -15,16 +15,17 @@ const DEFS = `<defs>
     <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
   </linearGradient>
 </defs>`;
-const PIN = `<path fill="#fff" fill-rule="evenodd" d="M16 27.6c-1.1 0-8.9-9-8.9-15a8.9 8.9 0 0 1 17.8 0c0 6-7.8 15-8.9 15ZM12.4 16.6v-3.3a3.6 3.6 0 0 1 7.2 0v3.3Z"/>`;
+// The swoosh mark: SWOOSH_PATH and SPARKLE_PATH in components/brand/Logo.tsx (keep them identical).
+const MARK = `<path fill="#fff" fill-rule="evenodd" d="M4 17.2C7.6 22.6 12.6 24.6 17.6 23.4C23.6 22 27.4 15.6 27.8 5.4C21.6 6.4 17.4 9.6 15.6 14.6C14.6 17.4 13.2 19.4 10.6 19.8C8.4 20.1 6.2 19.2 4 17.2ZM16.6 20.6C19.4 16.4 22.4 12 25.6 8C21.6 11.2 18.6 15.4 16.6 20.6Z"/><path fill="#fff" d="M9 6Q9.61 8.79 12.4 9.4Q9.61 10.01 9 12.8Q8.39 10.01 5.6 9.4Q8.39 8.79 9 6Z"/>`;
 
 /** Rounded tile with transparent corners: favicon and "any" manifest icons. */
 const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${DEFS}
-  <rect width="32" height="32" rx="9" fill="url(#t)"/><rect width="32" height="32" rx="9" fill="url(#s)"/>${PIN}</svg>`;
+  <rect width="32" height="32" rx="9" fill="url(#t)"/><rect width="32" height="32" rx="9" fill="url(#s)"/>${MARK}</svg>`;
 
-/** Full-bleed square; the platform applies its own mask. `scale` keeps the pin inside the safe zone. */
+/** Full-bleed square; the platform applies its own mask. `scale` keeps the mark inside the safe zone. */
 const fullBleed = (scale) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${DEFS}
   <rect width="32" height="32" fill="url(#t)"/><rect width="32" height="32" fill="url(#s)"/>
-  <g transform="translate(16 16) scale(${scale}) translate(-16 -15.65)">${PIN}</g></svg>`;
+  <g transform="translate(16 16) scale(${scale}) translate(-15.9 -15)">${MARK}</g></svg>`;
 
 const png = (svg, size) => sharp(Buffer.from(svg), { density: 72 * (size / 32) }).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
 
@@ -32,7 +33,7 @@ await mkdir(new URL("test-tiles/", PUBLIC), { recursive: true });
 await writeFile(new URL("favicon.svg", PUBLIC), `${tile.replace(/\n\s*/g, "")}\n`);
 await writeFile(new URL("pwa-192x192.png", PUBLIC), await png(tile, 192));
 await writeFile(new URL("pwa-512x512.png", PUBLIC), await png(tile, 512));
-// Maskable safe zone: a centred circle of 80 % diameter. At 0.72 the pin's bounding box diagonal is ~70 %.
+// Maskable safe zone: a centred circle of 80 % diameter. At 0.72 the mark's bounding box diagonal is ~69 %.
 await writeFile(new URL("maskable-512x512.png", PUBLIC), await png(fullBleed(0.72), 512));
 await writeFile(new URL("apple-touch-icon.png", PUBLIC), await png(fullBleed(0.86), 180));
 // The Aurora swirl (components/effects/Aurora.tsx), pre-blurred once here instead of a CSS blur(72px)

@@ -4,9 +4,8 @@ import { ArrowRight, Pause, Play } from "lucide-react";
 import { useCallback, useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate } from "react-router";
-import { ArchMark, Logo } from "@/components/brand/Logo";
+import { BrandMark, Logo } from "@/components/brand/Logo";
 import { Aurora } from "@/components/effects/Aurora";
-import { GlassCube, Orb, Pin3D, Ring3D } from "@/components/effects/Scene3D";
 import { Button } from "@/components/ui/button";
 import { homePathFor } from "@/features/cities/city-preference";
 import { useSession } from "@/features/session/session";
@@ -76,17 +75,13 @@ function Onboarding() {
           onPointerLeave={() => setHovering(false)}
           className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-14"
         >
-          {/* Stage: the step illustration, with the 3D scene orbiting around it */}
+          {/* Stage: the step illustration (the 3D shapes around it were removed on 2026-12-06) */}
           <div
             className="relative mx-auto mt-2 w-[min(72vw,320px,31.5dvh)] touch-pan-y select-none sm:w-[min(340px,36dvh)] lg:order-2 lg:w-[min(400px,48dvh)] xl:w-[min(430px,50dvh)]"
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
             aria-hidden="true"
           >
-            <Ring3D className="absolute top-[2%] -left-[26%] size-[44%] opacity-90" />
-            <Orb className="absolute -top-[6%] -right-[15%] size-[22%]" tone="aqua" />
-            <Orb className="absolute bottom-[6%] -left-[15%] size-[14%] [animation-delay:-4s]" tone="coral" />
-            <GlassCube className="absolute -right-[12%] bottom-[12%] hidden sm:block" size={64} />
             <div className="relative aspect-[7/8] w-full">
               <AnimatePresence mode="wait" initial={false}>
                 <m.div
@@ -101,7 +96,6 @@ function Onboarding() {
                 </m.div>
               </AnimatePresence>
             </div>
-            <Pin3D className="absolute -top-[14%] -right-[2%] h-[22%] w-[16%] drop-shadow-[0_14px_18px_rgb(61_19_107/0.35)] lg:-top-[12%] lg:h-[26%] lg:w-[19%]" />
           </div>
 
           {/* Copy, progress and actions */}
@@ -229,7 +223,7 @@ function Splash() {
   return (
     <div className="relative isolate flex min-h-dvh items-center justify-center">
       <Aurora intensity="vivid" />
-      <ArchMark className="size-16 animate-pulse-soft" />
+      <BrandMark className="size-16 animate-pulse-soft" />
     </div>
   );
 }

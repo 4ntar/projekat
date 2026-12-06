@@ -3,11 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Link, Outlet } from "react-router";
 import { Logo } from "@/components/brand/Logo";
 import { Aurora } from "@/components/effects/Aurora";
-import { HeroScene } from "@/components/effects/Scene3D";
 import { OfflineBanner } from "@/components/patterns/OfflineBanner";
 import { SkipLink } from "./SkipLink";
 
-/** Focused auth layout: form card on the right; on desktop a glass brand panel with the 3D scene. */
+/** Focused auth layout: form card on the right; on desktop a glass brand panel (no 3D since 2026-12-06). */
 export function AuthLayout() {
   const { t } = useTranslation();
   const points = [
@@ -24,7 +23,6 @@ export function AuthLayout() {
           <Link to="/" className="relative w-fit rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
             <Logo />
           </Link>
-          <HeroScene className="mx-auto aspect-square w-full max-w-[22rem]" />
           <div className="relative">
             <p className="text-display text-ink-900">{t("app.slogan")}</p>
             <ul className="mt-6 space-y-3">

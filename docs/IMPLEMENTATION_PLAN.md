@@ -208,6 +208,34 @@ Run the complete protocol in `TESTING.md` §8: capture **every major page at 390
 
 Each P2 item gets its own mini-plan, acceptance criteria and checkpoint before starting.
 
+#### Phase 12 mini-plans (written 2026-12-06, waiting for the owner's checkpoint)
+
+The owner picked three items (ARCHITECTURE §16 Q11). Order: initiatives first (the largest; badges build on it), then the heat map, then badges. Each ships on its own with tests, a visual capture of its pages, docs and a local commit, and none starts before the owner approves its plan. No new dependency is planned.
+
+**12.1 Initiatives and volunteering (L).** Spec §17, J15, AC-INIT-01/02.
+
+- *Already there:* the tables and enums from the first migration (`citizen_initiatives`, `initiative_images`, `initiative_supports`, `initiative_participants`, `initiative_updates`, `InitiativeCategory`, `InitiativeStatus`, the `INITIATIVE_UPDATED` notification type, flags on initiatives), the endpoint list (API_DESIGN §5.17) and the routes (ARCHITECTURE §8.2). No new table is expected.
+- *API:* an `initiatives` module: list (city, status, category, cursor), detail, create (verified e-mail, rate-limited, photos through the existing upload pipeline), organiser edits and status changes (OPEN → SCHEDULED → COMPLETED or CANCELLED), support and participation with row locks and counter deltas like votes (plus the nightly reconciliation), organiser updates (an important one notifies supporters and participants once), endorsement by staff of an institution in that city or a Super Admin, flags through the existing moderation queue. Authorization-matrix rows and OpenAPI for every route.
+- *Web:* `/:city/inicijative` (list with filters), `/inicijative/:id` (organiser, date, place with a map preview, photos, goal, counts, „Podržavam" and „Prijavi učešće", updates, „Nije službeno odobreno" or the endorsement badge), `/inicijative/nova` (a form reusing the wizard's photo and location parts; address search on submit only), the home „Inicijative" section and pulse tile, the profile count „Podržane inicijative" (G-29), the notification type and its setting.
+- *Privacy:* participants are public as a count only; the organiser sees their display names, never e-mails.
+- *Demo seed:* 2–4 initiatives per larger city, labelled as demo and „Nije službeno odobreno", one with a simulated endorsement (DATABASE_DESIGN, seed).
+- *Tests:* T-INIT-01… (validation and the verified-e-mail rule, idempotent support and participation under concurrency, organiser-only edits and updates, one notification per important update, endorsement only by staff of that city, hidden initiatives leave every list, the profile count), `e2e/initiatives.spec.ts` (create → another person supports and signs up → update → notification), visual capture and axe for the three pages.
+- *Not in scope:* messages between participants, calendar export, initiatives as markers on the main map, attendance confirmation.
+
+**12.2 Problem heat map (M).** Spec §11 („Opcionalni heatmap prikaz"), AC-MAP-10, ARCHITECTURE §10.3.
+
+- *API:* `GET /analytics/density` with the map's filters (city, category, status, period). It counts visible, non-duplicate reports per grid cell of about 300 m (`floor(lat / cell)` grouping, PostGIS-ready per §12) and returns cell bounds and counts; the number of cells is capped and the result cached like the other analytics.
+- *Web:* a „Markeri / Toplotna mapa" switch on the map page draws the cells as rectangles in one sequential hue (light to dark) with a numeric legend of the class breaks. No leaflet.heat: blurred blobs have no readable scale, and AC-MAP-10 asks for numbers. The text alternative is a table of the busiest cells with their report count, main category and the administrative unit most of their reports belong to (no reverse geocoding, so Nominatim is not touched). A smaller version goes into „Grad u brojkama".
+- *Tests:* T-HEAT-01… (counts equal a direct DB count on a fixture, hidden and duplicate reports excluded, filters, the cell cap), an e2e check that the layer, legend and table appear and agree, visual capture with the local test tiles, axe.
+
+**12.3 Badges and recognition (S–M).** Spec §8: unobtrusive recognition of constructive contribution, never for volume alone.
+
+- *Rules from DB facts only* (no points, no leaderboard): „Prvi korak" (the first report the service accepted: VERIFIED or later), „Riješeno uz tvoju pomoć" at 1, 5 and 20 of your reports resolved, „Pouzdan izvor" (at least 5 reports, at most 1 in 5 rejected or marked duplicate), „Provjerivač" (resolution feedback on 3 resolved reports), and after 12.1 „Organizator" (organised a completed initiative). Rejected, duplicate and hidden reports never count. A volunteer badge would need attendance confirmation, which 12.1 does not build (Q14).
+- *How:* computed on read with one SQL query per profile and a short cache; no new table and no notifications in this version. Shown on the public profile (only while it is public) and on your own profile, each with an icon, a label and „Kako se dobija".
+- *Tests:* T-REC-01… for every threshold and exclusion, the privacy rule and the profile UI.
+
+Open questions for these plans are Q12–Q15 in ARCHITECTURE §16; the defaults apply if the owner approves without answering them.
+
 ### Phase 13: Deployment, documentation, presentation readiness (M)
 
 | Area | Deliverables |

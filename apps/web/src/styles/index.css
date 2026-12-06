@@ -258,11 +258,6 @@
   --animate-aurora: aurora-spin 48s linear infinite;
   --animate-aurora-reverse: aurora-spin 64s linear infinite reverse;
   --animate-drift: drift 18s ease-in-out infinite alternate;
-  --animate-float: float-y 7s ease-in-out infinite;
-  --animate-float-slow: float-y 11s ease-in-out infinite;
-  --animate-spin-y: spin-y 14s linear infinite;
-  --animate-tumble: tumble 26s linear infinite;
-  --animate-orbit: aurora-spin 30s linear infinite;
   --animate-pop: pop 480ms var(--ease-spring) both;
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   --animate-flash: flash 3.4s ease-out infinite;
@@ -287,28 +282,6 @@
     }
     to {
       transform: translate3d(8%, 6%, 0) scale(1.12);
-    }
-  }
-  @keyframes float-y {
-    0%,
-    100% {
-      transform: translate3d(0, -10px, 0);
-    }
-    50% {
-      transform: translate3d(0, 10px, 0);
-    }
-  }
-  @keyframes spin-y {
-    to {
-      transform: rotateY(360deg);
-    }
-  }
-  @keyframes tumble {
-    from {
-      transform: rotateX(-22deg) rotateY(0deg) rotateZ(8deg);
-    }
-    to {
-      transform: rotateX(-22deg) rotateY(360deg) rotateZ(8deg);
     }
   }
   @keyframes pop {
@@ -553,12 +526,6 @@
   /* Spinners appear only after 300ms, so fast actions never flash (DESIGN_SYSTEM §7) */
   .reveal-delayed {
     animation: reveal 150ms ease-out 300ms both;
-  }
-  .preserve-3d {
-    transform-style: preserve-3d;
-  }
-  .backface-hidden {
-    backface-visibility: hidden;
   }
 }
 

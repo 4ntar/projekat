@@ -1,14 +1,31 @@
 import { useTranslation } from "react-i18next";
-import { usePlatformMeta } from "@/features/meta/meta";
+import { usePlatformMeta, usePlatformMetaLoaded } from "@/features/meta/meta";
 import { buildUrl } from "@/lib/api/client";
 
 /**
  * "Nastavi s Google-om" plus an "ili" divider, shown only when the API has a Google client configured.
  * A plain link: sign-in is a full-page trip to Google and back (docs/SECURITY.md §3.7).
+ * Development builds say why the button is missing instead: no Google client in `.env`, or an address other
+ * than localhost (Google allows plain http only on localhost and no raw IP addresses; README, SECURITY §4).
  */
 export function GoogleSignIn({ next }: { next: string | null }) {
   const { t } = useTranslation();
   const { googleSignIn } = usePlatformMeta();
+  const loaded = usePlatformMetaLoaded();
+  if (import.meta.env.DEV && loaded) {
+    const hint = !googleSignIn
+      ? t("auth.google.dev.notConfigured")
+      : window.location.hostname !== "localhost"
+        ? t("auth.google.dev.localhostOnly")
+        : null;
+    if (hint) {
+      return (
+        <p role="note" className="mb-6 rounded-2xl border border-dashed border-ink-300 p-4 text-body-sm text-ink-700 wrap-anywhere">
+          {hint}
+        </p>
+      );
+    }
+  }
   if (!googleSignIn) return null;
   return (
     <div className="mb-6">

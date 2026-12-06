@@ -38,6 +38,8 @@ Useful URLs in development:
 
 PostgreSQL runs on host port **5433**, so it doesn't clash with other local Postgres instances on 5432.
 
+**On a phone (same Wi-Fi):** let Vite listen on the network (`npx vite --host` in `apps/web`, or `server.host` in `apps/web/vite.config.ts`) and open `http://<PC address>:5173`. Sign-in with e-mail and password works there in development (the origin check accepts local-network addresses only when `NODE_ENV=development`, `docs/SECURITY.md` §4). Plain http on a network address is not a secure context, so the browser blocks location and the installable app there, links in e-mails point to `APP_ORIGIN` (localhost), and Google sign-in needs localhost (below). All of that works once the app is hosted on https.
+
 ### E-mail to real inboxes (Brevo)
 
 Out of the box every e-mail (verification, password reset) lands in Mailpit at http://localhost:8025 and nowhere else. To deliver to real addresses, use Brevo's free SMTP (300 e-mails/day):
@@ -57,6 +59,8 @@ Without your own domain (SPF/DKIM records), some providers may file the first me
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, then **APIs & Services → OAuth consent screen**: user type *External*, app name *MojGrad.ba*, your support e-mail; scopes `openid`, `email`, `profile`. While the app is in *Testing*, add the Google accounts that may sign in as test users.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type *Web application*. Authorized redirect URI: `http://localhost:5173/api/v1/auth/google/callback` (for a hosted copy: `<APP_ORIGIN>/api/v1/auth/google/callback`).
 3. Put the client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (never commit them) and restart `npm run dev`.
+
+In development, use Google at **http://localhost:5173**. Google allows plain http only for `localhost` and accepts no raw IP addresses in redirect URIs, so it cannot work through `127.0.0.1` or a network address (a phone on the same Wi-Fi); on phones it works once the app runs on an https domain (Phase 13). In development builds the sign-in page says so, or says that the client is not configured yet, where the button would be.
 
 A new person picks a nickname after Google (suggested from their name, e.g. "Amra K."); the same e-mail as an existing account signs in to that account. How it works and what is stored: `docs/SECURITY.md` §3.7.
 

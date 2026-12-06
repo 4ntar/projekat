@@ -3,7 +3,7 @@ import { CATEGORY_CATALOG, REPORT_STATUSES, type ReportCard } from "@mojgrad/sha
 import { CircleCheckBig, Inbox, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArchMark, Logo } from "@/components/brand/Logo";
+import { BrandMark, Logo } from "@/components/brand/Logo";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { ConfirmDialog } from "@/components/patterns/ConfirmDialog";
@@ -111,7 +111,7 @@ export function UiGalleryPage() {
           <div className="rounded-lg bg-ink-900 p-4">
             <Logo inverse />
           </div>
-          <ArchMark className="size-12" />
+          <BrandMark className="size-12" />
         </div>
       </section>
 

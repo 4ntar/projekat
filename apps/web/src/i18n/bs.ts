@@ -55,6 +55,12 @@ export const bs = {
     google: {
       button: "Nastavi s Google-om",
       or: "ili",
+      dev: {
+        notConfigured:
+          "Samo u razvoju: dugme za prijavu preko Google-a pojavi se kad u .env upišeš GOOGLE_CLIENT_ID i GOOGLE_CLIENT_SECRET i ponovo pokreneš npm run dev (uputstvo je u README-u).",
+        localhostOnly:
+          "Samo u razvoju: prijava preko Google-a radi na adresi http://localhost:5173. Google ne prihvata IP adrese, pa će na telefonu raditi kad aplikacija bude objavljena na https adresi.",
+      },
       errors: {
         google: "Prijava preko Google-a nije uspjela. Pokušaj ponovo.",
         "google-otkazano": "Prijava preko Google-a je otkazana.",
@@ -231,7 +237,7 @@ export const bs = {
     deviceSignedOut: "Uređaj je odjavljen.",
     othersSignedOut: "Ostali uređaji su odjavljeni.",
     reduceMotion: "Smanji animacije",
-    reduceMotionHint: "Zaustavlja pokretne pozadine, 3D efekte i automatske prijelaze.",
+    reduceMotionHint: "Zaustavlja pokretne pozadine i automatske prijelaze.",
     deleteTitle: "Obriši račun",
     deleteText: "Tvoji lični podaci se brišu, a prijave ostaju javne bez tvog imena, da služba može završiti posao. Ovo se ne može poništiti.",
     deleteButton: "Obriši račun",

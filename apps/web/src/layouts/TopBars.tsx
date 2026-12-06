@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { Bell, ChevronDown, MapPin, Plus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { ArchMark } from "@/components/brand/Logo";
+import { BrandMark } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { useCurrentCitySlug } from "@/features/cities/city-preference";
 import { useSession } from "@/features/session/session";
@@ -51,7 +51,7 @@ export function MobileHeader({ cityName, unread = 0 }: { cityName: string | null
   return (
     <header className="glass sticky top-0 z-30 flex h-[var(--app-header-h)] items-center gap-2 border-x-0 border-t-0 border-b-ink-900/[0.06] px-3 lg:hidden">
       <Link to={city ? `/${city}` : "/"} className="rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
-        <ArchMark className="size-9" />
+        <BrandMark className="size-9" />
         <span className="sr-only">MojGrad.ba</span>
       </Link>
       <Link

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
-import { Orb, Pin3D, Ring3D } from "@/components/effects/Scene3D";
 import { AnimatedCount } from "@/components/patterns/AnimatedCount";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { ErrorState } from "@/components/patterns/ErrorState";
@@ -72,8 +71,6 @@ export function Component() {
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section aria-labelledby="kpi-active" className="surface-card relative overflow-hidden p-6 sm:p-7">
-          <Ring3D className="pointer-events-none absolute -top-10 -right-10 size-36 opacity-70" />
-          <Orb className="pointer-events-none absolute top-20 right-5 size-6" tone="coral" />
           <p id="kpi-active" className="text-overline text-ink-600 uppercase">
             {t("home.activeLabel")}
           </p>
@@ -107,7 +104,6 @@ export function Component() {
             <Plus className="size-5" strokeWidth={2.75} aria-hidden="true" />
             {t("actions.reportProblem")}
           </span>
-          <Pin3D className="pointer-events-none absolute right-5 bottom-4 h-28 w-[5.5rem] drop-shadow-[0_16px_20px_rgb(14_20_66/0.45)]" />
         </Link>
       </div>
 

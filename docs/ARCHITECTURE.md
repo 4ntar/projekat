@@ -795,6 +795,8 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | 019 | Visual direction v2 "Fairy" (2026-11-30): the owner's palette as accessible tonal scales, system SF Pro / Inter typography, CSS-only 3D and animated gradients, floating pill navigation, guest onboarding | The owner asked for a complete restyle. Details below. |
 | 020 | Sign-in with Google (2026-12-05): OIDC code flow with PKCE, written against the platform's `fetch` and `crypto` without an OAuth library; one account per e-mail (a verified Google e-mail links to an existing account); a new person confirms or edits a suggested nickname; Google-only accounts have no password | Owner request and answers (§16 Q8–Q10). No new dependency to vet, the flow is short and fully tested against a local fake. Linking by verified e-mail avoids duplicate accounts. The nickname step keeps real names out of public view unless the person wants them. |
 | 021 | Brevo SMTP for real inboxes (2026-12-05) through the existing SMTP adapter, with a startup connection check | Owner's choice. No provider SDK, so switching providers is an env change. The startup check makes a wrong key visible at once instead of at the first registration. |
+| 022 | No 3D effects and a swoosh logo (2026-12-06): every CSS 3D shape is removed and nothing replaces it; the aurora stays; the logo mark becomes a swoosh that opens into a leaf, with a sparkle. Amends ADR 019. | Owner request. Details below. |
+| 023 | Development-only allowance for local-network origins in the origin guard (2026-12-06): with `NODE_ENV=development`, unsafe requests from `localhost`, `127.0.0.0/8`, `10/8`, `172.16/12` and `192.168/16` pass the origin check; every other environment still requires `Origin` = `APP_ORIGIN` | The owner opened the dev server through `127.0.0.1` and a LAN address (to test on a phone) and every sign-in failed with 403 `ORIGIN_NOT_ALLOWED`. Browsers set `Origin` to the page's own origin, so a public website cannot pass as a local address (only IP literals and `localhost` count; host names such as `*.nip.io` are refused). The per-session CSRF token and SameSite=Lax still apply, and every other environment keeps the strict check (`SECURITY.md` §4). |
 
 ### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
 
@@ -804,7 +806,7 @@ GitHub Actions (third-party actions pinned by commit SHA):
 
 - **Palette:** each anchor becomes a tonal ramp (Brand, Iris, Aqua, Coral), plus Cream for warm surfaces, Ink neutrals tinted toward the board's navy, and functional green, amber, orange and olive for meaning. The bright originals are decorative only; text-bearing fills use the 600+ steps. The stock Tailwind palette is reset so off-palette colours cannot be used.
 - **Typography:** the system SF Pro on Apple devices, self-hosted Inter Variable with optical sizes everywhere else (Apple's licence does not allow serving SF Pro as a web font to other devices). Manrope is dropped. Body weight 450, headings 700–800 with negative tracking.
-- **Effects:** an animated aurora (a rotating conic gradient and drifting light pools) and CSS-only 3D shapes (perspective + `preserve-3d`, transform-only keyframes) instead of a WebGL library such as three.js. This protects mobile performance and battery and keeps the effects out of the bundle budget (§8.8). 3D appears on the onboarding and auth pages, plus small accents on highlight cards.
+- **Effects:** an animated aurora (a rotating conic gradient and drifting light pools) and CSS-only 3D shapes (perspective + `preserve-3d`, transform-only keyframes) instead of a WebGL library such as three.js. This protects mobile performance and battery and keeps the effects out of the bundle budget (§8.8). 3D appears on the onboarding and auth pages, plus small accents on highlight cards. *Amended by ADR 022 (2026-12-06): the 3D shapes were removed; the aurora stays.*
 - **Navigation and controls:** a floating glass pill nav on phones (Početna, Mapa, „+", Analitika, Profil; notifications move to the header bell), a floating glass sidebar on desktop, capsule buttons with a pressable lip, white cards on a grey-blue canvas.
 - **First run:** a guest onboarding at `/` (four illustrated steps, „Započni" / „Prijavi se"). The city home is rebuilt around a greeting, a KPI card and a quick-report card.
 
@@ -814,6 +816,23 @@ GitHub Actions (third-party actions pinned by commit SHA):
 - Motion obligations: all ambient motion is static under `prefers-reduced-motion` or the in-app „Smanji animacije" switch; auto-advancing content needs a pause button (WCAG 2.2.2); 3D stays off task screens (forms, wizard, map, lists, detail, workspace).
 - Spec deviations, accepted by the owner's request: spec §21's visual guidance; spec §22's „Aktivnosti" tab gives its place to „Analitika" (notifications stay one tap away behind the header bell); spec §23's photo hero gives way to the greeting and highlight cards.
 - Docs and tokens updated: `DESIGN_SYSTEM.md` v2 (palette, type, shape, effects, components, blueprints 12.1, 12.6 and 12.8, rubric) and `apps/web/src/styles/index.css`; in this document, the fonts rows in §5.2 and §8.8 and the landing route in §8.2. Visual QA gates use the updated rubric (`DESIGN_SYSTEM.md` §15).
+
+### ADR 022: No 3D effects and a swoosh logo (2026-12-06)
+
+**Context.** After using the v2 screens, the owner asked to get rid of "the awful 3D effects" and to replace the logo (a map pin with a bridge-arch window) with something in a "swoosh, cleaning, eco" style. A Duolingo-like mascot (a cat) was tried in place of the 3D shapes the same day; the owner rejected it as pointless and asked to keep the previous design and only remove every 3D effect, everything that spins.
+
+**Decision.**
+
+- Delete the CSS 3D layer (`components/effects/Scene3D.tsx`: the extruded pin, the orbs, the tumbling ring, the glass cube and the auth hero scene) with its keyframes (`float-y`, `spin-y`, `tumble`) and the `.preserve-3d` / `.backface-hidden` utilities. Nothing replaces it: the onboarding stage shows the step illustration alone, the desktop auth panel keeps the logo, slogan and benefit points, and the home highlight cards keep their content.
+- No mascot.
+- Keep the aurora (a flat, blurred colour field that turns and drifts slowly). It is not 3D and belongs to the design the owner asked to keep.
+- The logo mark becomes a swoosh that sweeps up and opens into a leaf with its vein, plus a four-point sparkle: cleaning up, a greener city. Tile, gradient, sizes and clear space stay as they were. The favicon and app icons are regenerated from the same paths (`apps/web/scripts/generate-icons.mjs`).
+
+**Consequences.**
+
+- Fewer animated layers on the onboarding, auth and home pages (not re-measured; `PERFORMANCE.md` records the earlier measurements). No dependency change.
+- The "Most" (bridge) idea stays in the brand story and copy, no longer in the mark (`DESIGN_SYSTEM.md` §1.1).
+- Docs updated: `DESIGN_SYSTEM.md` v2.1 (§1.1, §1.5, §2, §7, §8.2, components, blueprints 12.1 and 12.8, rubric item 5), `VISUAL_AUDIT.md`, `PERFORMANCE.md`; the in-app „Smanji animacije" hint no longer mentions 3D.
 
 ---
 
@@ -832,3 +851,7 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | Q9 | Nickname for people who sign in with Google: generated, or chosen? | Answered 2026-12-05: the person confirms or edits a suggestion (ADR 020) |
 | Q10 | Which sign-in methods? | Answered 2026-12-05: Google and e-mail with password; the same e-mail is one account (ADR 020) |
 | Q11 | Which optional innovations (Phase 12)? | Answered 2026-12-05: initiatives and volunteering, a problem heat map, badges and recognition. Each gets a mini-plan and a checkpoint before it is built. |
+| Q12 | Who may mark an initiative as officially endorsed? (`IMPLEMENTATION_PLAN.md`, Phase 12 mini-plans) | Staff of an institution in that city, and the Super Admin |
+| Q13 | Are the names of an initiative's participants visible to everyone? | No: everyone sees the count, the organiser sees display names (never e-mails) |
+| Q14 | Badge list and thresholds (12.3), and a volunteer badge (needs attendance confirmation by the organiser)? | The list in the mini-plan, without a volunteer badge |
+| Q15 | A notification when a badge is earned? | None; the badge just appears on the profile |

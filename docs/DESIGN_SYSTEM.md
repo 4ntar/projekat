@@ -6,6 +6,7 @@ Status: **v2 "Fairy"** (2026-11-30). This document defines the visual identity, 
 
 | Version | Date | Change |
 |---|---|---|
+| v2.1 | 2026-12-06 | At the owner's request: every CSS 3D shape is removed (the extruded pin, orbs, ring and glass cube; "remove all the 3D, everything that spins"), the aurora stays; the logo mark becomes a swoosh that opens into a leaf, with a sparkle ("swoosh, cleaning, eco"). A mascot was tried the same day and dropped at the owner's request. Decision record: `ARCHITECTURE.md` ADR 022. |
 | v2 "Fairy" | 2026-11-30 | Replaces v1 "Most green" at the owner's request: the "Fairy" palette with accessible tonal scales, system SF / Inter type a notch bolder, generous radii and capsule controls, a floating glass pill navigation, an animated aurora and CSS-only 3D accents, a guest onboarding. Voice, glossary, city grammar, categories and accessibility rules carry over. Decision record: `ARCHITECTURE.md` §15, ADR 019. |
 | v1 "Most green" | 2026-11-29 | Forest green, moss neutrals and Tenelija sand; Manrope + Inter; moderate radii; full-width bottom nav with an arched „Prijavi" notch. Superseded. |
 
@@ -23,9 +24,8 @@ The identity uses this idea sparingly and functionally:
 
 | Where | How |
 |---|---|
-| Logo mark | A map pin whose window is a bridge arch: a place, and the bridge between residents and the city (§1.5) |
-| Onboarding and sign-in | The brand pin, extruded in CSS 3D, turns beside the onboarding illustrations and at the centre of the auth panel's scene (§8.2) |
-| Success moment | After submitting a report, the pin settles and its arch window draws itself: „Prijava je poslana". A static icon replaces it under reduced motion. |
+| Logo mark | Since 2026-12-06 (ADR 022) a swoosh that sweeps up and opens into a leaf, with a sparkle: the problem cleared away and a greener city, which is what the bridge is for (§1.5). Until then it was a map pin with a bridge-arch window. |
+| Success moment | After submitting a report, a green check badge springs in and confetti bursts around it: „Prijava je poslana!". Under reduced motion there is no confetti and no spring. |
 | Warm surfaces | **Cream** (`#FFFEF2`, the palette board's fourth swatch) warms positive-impact cards, official responses and demo notices, the role Tenelija sand had in v1 |
 | Empty media | A faint topographic contour motif (BiH's valleys and hills) fills slots where a report has no photo. It is used only here and on the 404 and 403 pages. |
 
@@ -83,9 +83,9 @@ Templates pick the stored form: the home headline `home.title` takes the locativ
 
 ### 1.5 Logo
 
-- **Mark (app-icon tile):** a white map pin whose window is a bridge arch, on a rounded square (corner radius 9/32, about 28%) filled with the brand gradient Brand 500 → Iris 500 → Aqua 400 on the diagonal, with a soft top sheen. Inverse variant for dark or coloured surfaces: a white tile with the gradient pin.
+- **Mark (app-icon tile):** a white swoosh that sweeps up from the lower left and opens into a leaf (its vein is a cut-out), with a four-point sparkle above the sweep: cleaning up, a greener city (owner's brief 2026-12-06: "swoosh, cleaning, eco"). It sits on a rounded square (corner radius 9/32, about 28%) filled with the brand gradient Brand 500 → Iris 500 → Aqua 400 on the diagonal, with a soft top sheen. Inverse variant for dark or coloured surfaces: a white tile with the gradient swoosh. The paths live in `components/brand/Logo.tsx` (`SWOOSH_PATH`, `SPARKLE_PATH`) and are mirrored in `apps/web/scripts/generate-icons.mjs`; change both together.
 - **Wordmark:** `mojgrad` in the UI face (§3) at weight 800, tracking −0.035em, Ink 900. `.ba` in Brand 600 (5.27:1 on white). Inverse: white with a Brand 200 `.ba`.
-- **App icon / favicon:** the tile itself. The maskable PWA variant keeps the pin inside the safe zone.
+- **App icon / favicon:** the tile itself. The maskable PWA variant keeps the mark inside the safe zone. Regenerate the icons with `node apps/web/scripts/generate-icons.mjs` after any change to the mark.
 - Clear space ≥ ¼ of the tile size on every side. Minimum size 16 px; 32–36 px in the app chrome. The SVG is `aria-hidden`; the surrounding link or logo carries „MojGrad.ba" as screen-reader text.
 
 ---
@@ -122,12 +122,12 @@ Roles of the board ramps:
 |---|---|
 | Brand | Primary actions, links, selection, focus, the CTA gradient, VERIFIED, the accessibility category |
 | Iris | Gradient partner, info, UNDER_REVIEW, the roads category |
-| Aqua | Decorative highlight (aurora, 3D, illustrations), PLANNED, the water category |
+| Aqua | Decorative highlight (aurora, logo tile, illustrations), PLANNED, the water category |
 | Coral | Warm accent, danger and REJECTED, the environment category |
 | Cream | Warm surfaces (§1.1) |
 | Ink | Text, borders, neutral fills, the dark active item in navigation, tooltips, the offline bar |
 
-**Bright = decorative.** The four bright originals never carry text and never sit behind text. On white they measure `#A163F7` 3.72:1, `#6F88FC` 3.18:1, `#45E3FF` 1.53:1 and `#FF7582` 2.59:1. They appear only in decorative layers: the aurora, 3D shapes, the logo tile, confetti, illustration accents and chart marks that carry a direct label. Text-bearing fills use the 600+ steps:
+**Bright = decorative.** The four bright originals never carry text and never sit behind text. On white they measure `#A163F7` 3.72:1, `#6F88FC` 3.18:1, `#45E3FF` 1.53:1 and `#FF7582` 2.59:1. They appear only in decorative layers: the aurora, the logo tile, confetti, illustration accents and chart marks that carry a direct label. Text-bearing fills use the 600+ steps:
 
 | Use | Allowed steps |
 |---|---|
@@ -288,7 +288,7 @@ The picker groups categories by family, offers a search field, and shows a one-l
 | base | 0 | Single column, glass top bar, floating pill nav, bottom sheets |
 | `sm` | 640 | Two-column card grids where useful. Dialogs become centred (bottom sheets below 640). |
 | `md` | 768 | The pill nav stays. |
-| `lg` | 1024 | **The floating sidebar replaces the pill nav.** Map split view. Two-column detail pages. Onboarding and auth switch to two columns with the 3D scene. |
+| `lg` | 1024 | **The floating sidebar replaces the pill nav.** Map split view. Two-column detail pages. Onboarding and auth switch to two columns (auth adds the glass brand panel). |
 | `xl` | 1280 | Three-column editorial sections, wider tables |
 | `2xl` | 1536 | Wider map list, KPI rows of 5–6 |
 | `3xl` | 1920 | Content capped and centred. The map gains width. No stretched text. |
@@ -371,13 +371,13 @@ Z-index scale: `effects −10 (inside an isolate root) · base 0 · raised 10 ·
 | Wizard | Progress segments fill (280 ms). Steps cross-fade with a 12 px slide. |
 | Onboarding | Steps auto-advance every 5.6 s while a progress segment fills (`fill-x`, linear). The illustration springs in (fade, 24 px rise, −2.5° tilt, scale .95) and out; its details stagger in. Hover pauses the timer; the pause button stops everything (§12.8). |
 | Entrances | `animate-pop` (fade, scale .92, 8 px rise). Lists stagger by 35 ms, capped at 10 items. |
-| Success | The pin settles and its arch window draws (≤ 520 ms) |
+| Success | The check badge springs in; 14 confetti pieces burst outward over 1.2 s (none under reduced motion) |
 | Skeletons | `animate-pulse-soft` (1.6 s). Static under reduced motion. |
 | Card hover | `translateY(-1 to -2 px)` + `shadow-md`, hover-capable pointers only |
 | Gallery | Thumbnail → lightbox shared-layout zoom. Swipe on touch, arrows on keyboard. |
-| Ambient | The aurora and 3D shapes turn slowly (7–64 s cycles, §8.2) |
+| Ambient | The aurora turns and drifts slowly (18–64 s cycles, §8.2). Nothing spins in 3D (ADR 022). |
 
-Two switches reduce motion: the OS setting (`prefers-reduced-motion: reduce`) and the in-app „Smanji animacije" (Postavke → Pristupačnost, stored per device as `html[data-motion="reduced"]`). Either one cuts every CSS animation and transition to a single 0.01 ms iteration, so the aurora and 3D shapes render as still images, and stops auto-advance. `<MotionConfig reducedMotion>` follows the OS ("user") and is forced to "always" by the in-app switch. An element whose resting style differs from its animated look must still read correctly when its animation is cut (use a fill mode or a sensible resting style). Motion is loaded as `LazyMotion` with `domAnimation` features in strict mode (`m.*` components only) to keep the bundle small.
+Two switches reduce motion: the OS setting (`prefers-reduced-motion: reduce`) and the in-app „Smanji animacije" (Postavke → Pristupačnost, stored per device as `html[data-motion="reduced"]`). Either one cuts every CSS animation and transition to a single 0.01 ms iteration, so the aurora renders as a still image, and stops auto-advance. `<MotionConfig reducedMotion>` follows the OS ("user") and is forced to "always" by the in-app switch. An element whose resting style differs from its animated look must still read correctly when its animation is cut (use a fill mode or a sensible resting style). Motion is loaded as `LazyMotion` with `domAnimation` features in strict mode (`m.*` components only) to keep the bundle small.
 
 ---
 
@@ -392,9 +392,11 @@ Two switches reduce motion: the OS setting (`prefers-reduced-motion: reduce`) an
 - **Onboarding illustrations** are drawn in code (SVG and UI pieces, palette colours only) and show how the app works. The names and numbers in them are examples, never data. They carry no „Ilustracija" tag: the owner removed it on 2026-12-05, since the frames are plainly mock-ups of the app and not reports.
 - **No generic stock illustrations.** Empty states use icon compositions from our icon set.
 
-### 8.2 Background effects (aurora and CSS 3D)
+### 8.2 Background effects (aurora)
 
-The owner asked for rotating 3D effects and a turning blur gradient. They are decoration, so they follow strict rules.
+The owner asked for a turning blur gradient. It is decoration, so it follows strict rules.
+
+**No 3D** (owner, 2026-12-06, ADR 022): v2 also had CSS 3D shapes (an extruded brand pin, glossy orbs, a tumbling ring, a glass cube and a hero scene on the auth panel). The owner asked to remove all of them ("everything that spins"), and nothing replaced them. Do not bring back 3D shapes, WebGL scenes or a mascot without a new owner decision.
 
 **Aurora** (`components/effects/Aurora.tsx`): a conic swirl (Brand 400 → Iris 400 → Aqua 300 → Coral 300), blurred 72 px and turning once every 48 s; three radial light pools (purple, aqua, coral) drifting on 18 / 22 / 26 s cycles; a canvas veil that keeps the field light, so dark text over it stays legible; a 7% film grain (inline SVG, no request) against banding.
 
@@ -403,22 +405,13 @@ The owner asked for rotating 3D effects and a turning blur gradient. They are de
 | `vivid` | Onboarding, the splash screen, auth pages | Swirl 60%, light pools 70–80%, veil 35% |
 | `soft` | Fixed behind every page of the app shell (`PublicShell`) | Swirl 30%, light pools 35–50%, veil 55% |
 
-**CSS 3D** (`components/effects/Scene3D.tsx`): `Pin3D` (the brand pin extruded from 14 stacked layers, turning on its Y axis every 14 s), `Orb` (a glossy sphere in brand, aqua or coral, floating ±10 px every 7 s), `Ring3D` (nine stacked conic discs tumbling every 26 s), `GlassCube` (six frosted faces tumbling every 34 s) and `HeroScene` (the pin with a ring, two orbs and a cube).
-
-| Where | What |
-|---|---|
-| Onboarding | A ring, two orbs, a cube (from 640 px) and the pin around the step illustration |
-| Auth pages, desktop (≥ 1024 px) | `HeroScene` in the glass brand panel. Phones show the form only. |
-| Highlight cards | Small accents only: a ring and an orb on the home KPI card, the pin on the „Prijavi problem" card |
-| Never | Forms, the report wizard, the map, lists, report detail, the workspace, dialogs |
-
 Rules:
 
-- **No WebGL** (no three.js, no canvas). Perspective + `transform-style: preserve-3d` with stacked layers, animated by CSS keyframes, keeps the bundle and battery cost near zero on phones.
+- **Flat layers only:** no WebGL (no three.js, no canvas) and no CSS 3D (`preserve-3d`, perspective scenes). The aurora is a few flat layers animated by CSS keyframes, which keeps the bundle and battery cost low on phones.
 - **Compositor-only animation:** only `transform` and `opacity` animate. The aurora has a single blur (the swirl); the light pools are radial gradients without filters; `will-change` is set only on the swirl.
 - **Decorative only:** every layer is `aria-hidden`, has `pointer-events: none` and sits at `-z-10` inside an `isolate` root. White text never sits on the aurora; small text over it is Ink 600 or darker.
-- **Still under reduced motion** (OS or in-app, §7): shapes and aurora render as static frames.
-- **Pausable (WCAG 2.2.2):** moving content that starts automatically and lasts more than 5 s must be stoppable. Ambient motion stops with either reduced-motion switch. Wherever content auto-advances for more than 5 s, an on-screen pause button is mandatory; on the onboarding it freezes every animation on the page, aurora and 3D included.
+- **Still under reduced motion** (OS or in-app, §7): the aurora renders as a static frame.
+- **Pausable (WCAG 2.2.2):** moving content that starts automatically and lasts more than 5 s must be stoppable. Ambient motion stops with either reduced-motion switch. Wherever content auto-advances for more than 5 s, an on-screen pause button is mandatory; on the onboarding it freezes every animation on the page, the aurora included.
 
 ---
 
@@ -475,9 +468,9 @@ Sizes: `sm` 36 px (dense desktop only), `md` **48 px** (default), `lg` 56 px (mo
 | **BottomNav** (pill nav) | A floating glass capsule centred above the safe area: 64 px tall, never full width, `shadow-nav`. Početna · Mapa · **„+"** · Analitika · Profil. Items are 60 × 52 px capsules with an icon and an 11 px label; the active item is an Ink 900 capsule with a white icon and label and a heavier stroke. The „+" is a 52 px `--gradient-cta` circle with a 3 px lip, icon-only, named „Prijavi problem". Notifications live behind the header bell (ADR 019). Phones and tablets only (< 1024 px). Hidden on `/prijavi` and in the workspace. |
 | **Sidebar** | Desktop (≥ 1024 px): a floating glass panel (272 px column, 12 px inset, radius 28 px, `shadow-lg`), the large-screen sibling of the pill nav. Logo · city card (gradient tile with a pin, „Odaberi grad", city name; opens the city picker) · primary nav (Početna, Mapa, Prijave, Riješeno, Grad u brojkama, Vijesti, Institucije; Inicijative when the module is enabled) · a „Nalog" group for signed-in users (Aktivnosti with an unread badge, Profil, Postavke) · staff entry „Radni prostor" (gradient capsule) · user card. Guests get „Prijavi se" and „Registruj se". The active link is an Ink 900 capsule, as in the pill nav. Before a city is chosen, the city links lead to the city picker and none of them is marked current (pill nav too). |
 | **CitySwitcher** | The city picker page (`/gradovi`), opened from the header city capsule and the sidebar city card: a search field (diacritic-insensitive) and white cards with the city's code tile, name, kind (Grad / Distrikt) and active count. The current city has a Brand 500 ring and a check. The choice is remembered on the device; a signed-in user's primary city comes from the profile. |
-| **AuthLayout** | Desktop: a glass brand panel (radius 36 px) with the logo, `HeroScene`, the slogan („Bolji grad počinje od nas.") and three benefit points; the form sits on a white `.surface-card` (max 448 px) over the vivid aurora. Phones: the logo and the form card only. |
+| **AuthLayout** | Desktop: a glass brand panel (radius 36 px) with the logo at the top and, at the bottom, the slogan („Bolji grad počinje od nas.") and three benefit points; the form sits on a white `.surface-card` (max 448 px) over the vivid aurora. Phones: the logo and the form card only. |
 | **Onboarding stepper** | Illustration stage + step copy + segmented progress: four segment buttons (32 px hit area) that fill while a step plays, a glass pause/play button, swipe on the stage. Carousel semantics, §12.8. |
-| **Aurora / Scene3D** | Background effects, §8.2 |
+| **Aurora** | Background effect, §8.2 |
 | **StatusPill** | Icon + label on the status tint, sm 24 px / md 28 px capsule. The overlay variant adds a ring and a shadow on photos. Never colour-only. |
 | **CategoryGlyph** | Tinted tile + glyph, 24/32/40/56 px, with an accessible label when standalone |
 | **ReportCard: Feed** | White card, radius 18 px, Ink 200 hairline · 4:3 photo (or placeholder) with the StatusPill overlay top-left · category glyph, name and relative time · title (2 lines) · address (MZ) · footer: SupportCapsule, comment count, follow and save icon buttons. The whole card is a link. Inner buttons sit above it and have their own names. |
@@ -533,7 +526,7 @@ Sizes: `sm` 36 px (dense desktop only), `md` **48 px** (default), `lg` 56 px (mo
 
 | Mobile (390) | Desktop (1440) |
 |---|---|
-| 1. Glass header · 2. **Greeting**: „Dobro jutro" / „Dobar dan" / „Dobro veče" (+ the first name when signed in), then the h1 „Šta se dešava u Sarajevu" with the city in `.text-gradient` · 3. **KPI card** (white): overline „Aktivne prijave", one big bold number (`kpi`, counting up), one line of context; the pulse figures (U rješavanju · Riješeno ovaj mjesec · Inicijative\*) as small numbers underneath once report data exists; a small 3D ring and orb as accents · 4. **Quick report card** (`--gradient-cta`, white text): „Vidiš problem? Prijavi ga za par dodira." + a white capsule „Prijavi problem", with the 3D pin as an accent · 5. **Category tiles** „Šta možeš prijaviti": 2 columns of white tiles (glyph + name) that open the wizard with that category; 8 shown, „Sve kategorije" expands · 6. **Feed**: „U tvojoj blizini" (with permission) or „Najnovije u Sarajevu", 3 row cards + „Pogledaj sve", then „Prioriteti zajednice" (top 3 by support) · 7. Map preview (lazy, 16:9) · 8. „Pozitivne promjene" (cream surface, resolved cards) · 9. „Ko rješava probleme u Sarajevu" (institutions, with Simulacija badges) · 10. „Kako funkcioniše" (3 numbered steps + „Pogledaj kratki vodič") · 11. Vijesti (3) and Inicijative\* · 12. Footer (about, contact, privacy, terms, sources, map attribution) | Floating sidebar + content (max 1152 px). Greeting left-aligned. KPI card and quick report card side by side (1.2 : 1). Category tiles in 4 columns. Feed and priorities in two columns. Wide map preview with a legend. Resolved as a 3-column grid. Institutions in 2 columns. News and initiatives side by side. |
+| 1. Glass header · 2. **Greeting**: „Dobro jutro" / „Dobar dan" / „Dobro veče" (+ the first name when signed in), then the h1 „Šta se dešava u Sarajevu" with the city in `.text-gradient` · 3. **KPI card** (white): overline „Aktivne prijave", one big bold number (`kpi`, counting up), one line of context; the pulse figures (U rješavanju · Riješeno ovaj mjesec · Inicijative\*) as small numbers underneath once report data exists · 4. **Quick report card** (`--gradient-cta`, white text): „Vidiš problem? Prijavi ga za par dodira." + a white capsule „Prijavi problem" · 5. **Category tiles** „Šta možeš prijaviti": 2 columns of white tiles (glyph + name) that open the wizard with that category; 8 shown, „Sve kategorije" expands · 6. **Feed**: „U tvojoj blizini" (with permission) or „Najnovije u Sarajevu", 3 row cards + „Pogledaj sve", then „Prioriteti zajednice" (top 3 by support) · 7. Map preview (lazy, 16:9) · 8. „Pozitivne promjene" (cream surface, resolved cards) · 9. „Ko rješava probleme u Sarajevu" (institutions, with Simulacija badges) · 10. „Kako funkcioniše" (3 numbered steps + „Pogledaj kratki vodič") · 11. Vijesti (3) and Inicijative\* · 12. Footer (about, contact, privacy, terms, sources, map attribution) | Floating sidebar + content (max 1152 px). Greeting left-aligned. KPI card and quick report card side by side (1.2 : 1). Category tiles in 4 columns. Feed and priorities in two columns. Wide map preview with a legend. Resolved as a 3-column grid. Institutions in 2 columns. News and initiatives side by side. |
 
 \* only when the initiatives module is enabled. Never shown as 0 or a placeholder.
 
@@ -580,7 +573,7 @@ The first screen for guests (owner's brief): how the app works in four illustrat
 
 | Mobile (390) | Desktop (1440) |
 |---|---|
-| Logo · stage: the step illustration (7:8 frame, radius 32 px, `shadow-xl`) with the 3D ring, orbs and pin around it, swipeable · eyebrow „Kako funkcioniše" · the current step's title (h1 style) and text · progress segments + pause button · „Započni" (primary, lg) and „Prijavi se" (secondary, lg), stacked · „Nemaš račun? Registruj se" | Two columns. Copy on the left: eyebrow, the `display-xl` headline „Bolji grad počinje **od tebe.**" (accent in `.text-gradient`), lead, all four steps as a list (the active one is a `.surface-card` with its text and a numbered gradient badge), progress, buttons side by side. The stage on the right, larger, with a glass cube added. |
+| Logo · stage: the step illustration (7:8 frame, radius 32 px, `shadow-xl`), swipeable · eyebrow „Kako funkcioniše" · the current step's title (h1 style) and text · progress segments + pause button · „Započni" (primary, lg) and „Prijavi se" (secondary, lg), stacked · „Nemaš račun? Registruj se" | Two columns. Copy on the left: eyebrow, the `display-xl` headline „Bolji grad počinje **od tebe.**" (accent in `.text-gradient`), lead, all four steps as a list (the active one is a `.surface-card` with its text and a numbered gradient badge), progress, buttons side by side. The stage on the right, larger. |
 
 Steps (illustrations drawn in code, untagged since 2026-12-05):
 
@@ -608,7 +601,7 @@ Behaviour:
 | 1.4.1 Use of colour | Status uses icon + label + shape. Charts use direct labels or patterns. Errors use an icon + text. |
 | 1.4.10 Reflow | No horizontal page scroll at 320 px. Bounded scrollable regions (tables, chip rows) are deliberate and labelled. |
 | 2.1.1 Keyboard | Everything is operable by keyboard, including map markers, the sheet, the gallery, the before/after slider and the onboarding steps |
-| 2.2.2 Pause, stop, hide | Auto-advancing content (the onboarding) has a pause button. Ambient motion (aurora, 3D) stops with the OS setting or the in-app „Smanji animacije" switch; the onboarding's pause button freezes it too (§8.2). |
+| 2.2.2 Pause, stop, hide | Auto-advancing content (the onboarding) has a pause button. Ambient motion (the aurora) stops with the OS setting or the in-app „Smanji animacije" switch; the onboarding's pause button freezes it too (§8.2). |
 | 2.4.7 / 2.4.11 Focus visible, not obscured | A 2 px `--ring` outline (Brand 500: 3.72:1 on white, 3.39:1 on canvas) with a 2 px offset. Custom focus rings must also reach ≥ 3:1 against adjacent colours. `scroll-padding` follows `--app-header-h` and `--app-bottomnav-h`, so focused items are never hidden under the header or the pill nav. |
 | 2.5.7 Dragging | The sheet, the slider, the map and the onboarding swipe all have button alternatives |
 | 2.5.8 Target size | Key controls ≥ 44 × 44 (buttons 48 px, nav items 60 × 52, header icon buttons 44). Secondary icon buttons may be 36–40 px. Absolute minimum 24 × 24 with spacing. |
@@ -674,7 +667,7 @@ Behaviour:
 
 - Layers: `@theme static` holds the primitives (always emitted, so `var(--color-…)` also works in inline styles and SVG); `@theme` holds the type ramp, radii, shadows, easings and animations; `@theme inline` + `:root` hold the semantic tokens under shadcn's names (`--background`, `--foreground`, `--primary`, `--ring`, `--radius`, …), so generated components inherit the identity.
 - Components use semantic tokens where one exists (`bg-background`, `bg-surface`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `status-*`, `cat-*`) and palette steps otherwise (`text-ink-700`, `bg-brand-50`). The reset palette makes off-palette utilities impossible. No raw hex in TSX (not yet enforced by a lint rule).
-- Component classes `.glass` and `.surface-card` (§6); utilities `.text-gradient`, `.tabular`, `.pb-safe` / `.pt-safe`, `.reveal-delayed` (spinner after 300 ms), `.preserve-3d`, `.backface-hidden`.
+- Component classes `.glass` and `.surface-card` (§6); utilities `.text-gradient`, `.tabular`, `.pb-safe` / `.pt-safe`, `.reveal-delayed` (spinner after 300 ms).
 - Layout metrics `--app-header-h` (60 → 72 px) and `--app-bottomnav-h` (80 px + safe area on phones, 0 on desktop) drive `scroll-padding` and the space reserved for the pill nav.
 - One CSS block handles reduced motion for both `prefers-reduced-motion` and `html[data-motion="reduced"]` (§7).
 - Dark mode is **P2**. `@custom-variant dark` is declared and semantic tokens make it a `:root` override, but maps, charts, glass and the aurora need their own dark variants and QA.
@@ -689,7 +682,7 @@ Used at every visual QA gate (`TESTING.md` §8). Any "yes" is a defect to fix.
 2. Are there grids of identical cards where a list, table or editorial layout would read better (spec §21), or cards nested inside cards?
 3. Any gradient that is not a palette token (`--gradient-cta`, `--gradient-brand`, `--gradient-sunset`), any hue-rotated or off-palette colour, text on a bright original or a decorative gradient, or a stock illustration?
 4. Glass outside floating chrome: glass content cards, glass on glass, or text on glass that fails over dark content behind it?
-5. 3D or aurora where it does not add delight: on task screens (forms, wizard, map, lists, detail, workspace), more than one scene per screen, or shapes competing with the primary action?
+5. Decoration where it does not add delight: any 3D shape or spinning object like the removed pin, ring or cube (ADR 022), the vivid aurora on task screens (forms, wizard, map, lists, detail, workspace use the soft one), or decoration competing with the primary action?
 6. Any emoji used as icons, mixed icon stroke weights within one component, or unlabeled icon buttons?
 7. Any Lorem ipsum, English strings in the Bosnian UI, Title Case, or inconsistent terminology (glossary §1.3)?
 8. Any fabricated numbers, placeholder charts, a dead button or fake interaction (spec §37), or an illustration that could pass for real data (real-looking names, counts or places)?

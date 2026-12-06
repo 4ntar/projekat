@@ -96,7 +96,7 @@ Visual review of every captured page at the four widths; "pass" means no "yes" l
 | 2 | Identical card grids, cards in cards | Pass. Photo cards only for reports (feeds, my reports); institutions, notifications, news and the staff queue are lists or a table. |
 | 3 | Off-palette gradients, stock illustrations | Pass by visual check (not a code audit): CTA, brand and highlight gradients only; the onboarding illustrations are drawn in code (their "Ilustracija" tag was removed on 2026-12-05 at the owner's request, DESIGN_SYSTEM §8.1). |
 | 4 | Glass outside floating chrome | Pass. Glass on the pill nav, sidebar, top bars, sticky footers, filter capsules and search fields; no glass content cards. |
-| 5 | 3D or aurora on task screens | Pass after VA-12. 3D stays on onboarding, auth (from 1024 px) and the home highlight cards; the soft aurora is the shell canvas (§8.2). |
+| 5 | Decoration on task screens | Pass. No 3D anywhere since ADR 022 (2026-12-06; VA-12 had already taken it out of the wizard); the soft aurora is the shell canvas, the vivid one stays on onboarding and auth (§8.2). Re-checked on the 2026-12-06 capture (guest, citizen). |
 | 6 | Emoji icons, mixed strokes, unlabeled icon buttons | Pass. Lucide icons only; icon-only controls are named (axe clean), the phone workspace tabs also have tooltips. |
 | 7 | English, Title Case, inconsistent terms | Pass after VA-02 and VA-21. |
 | 8 | Fabricated numbers, dead buttons, fake interaction | Pass. Numbers come from the e2e database; demo content is labelled (banner, "Simulacija", demo news note); analytics shows its denominators and withholds medians below 5 (VA-18 adds the missing definition). |
@@ -118,6 +118,7 @@ Heuristics (Nielsen) that produced findings: H1 visibility of system status (VA-
 | before (2026-12-01) | 202 | 168 | 31 | Fewer checked states because some flows stopped early (e.g. the wizard's duplicate-report rejection at 768+, fixed in the spec by a different report per width). 4 real (VA-02 raw codes); 1 emulation artifact (VA-17); 24 console lines for the expected 404 of the not-found page and 2 focus-check false positives, both harness noise: the spec now tracks 4xx responses instead of the console line and waits two frames before measuring focus. |
 | intermediate (first fixes) | 205 | 204 | 8 | 4 × VA-02 (secondary code line, now `<code>` and skipped by the text scan), 4 × axe contrast on wizard steps 5–6 measured mid-fade (VA-10). |
 | final (all fixes, 2026-12-01) | 205 | 204 | 0 | 21 of 21 capture tests passed (6.3 min). The 320 px pass found no overflow. After VA-23 the admin pages were re-captured (with citizen 390/768 first, so the audit log has rows): axe caught VA-24; after its fix 6 of 6 passed with 0 defects. |
+| 3D removal and new logo (2026-12-06) | 136 | 136 | 0 | Subset after ADR 022: guest at all four widths and citizen at 390 and 1440, 6 of 6 tests passed (5.0 min). The reports list only inline text links under 24 px tall (institution names, „Sarajevo", „Zaboravljena lozinka?"), which WCAG 2.5.8 exempts as inline targets; none of them changed. The other roles were not re-captured. |
 
 ## Limitations
 

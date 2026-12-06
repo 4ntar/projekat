@@ -256,7 +256,7 @@ describe("CSRF and Origin checks (SECURITY §4)", () => {
       .set("X-CSRF-Token", csrfToken)
       .send({ isProfilePublic: false });
     expectProblem(res, 403, "ORIGIN_NOT_ALLOWED");
-    expect(res.body.detail).toBe("Zahtjev nije poslan sa MojGrad.ba.");
+    expect(res.body.detail).toBe(`Zahtjev nije poslan sa adrese aplikacije (${t.config.APP_ORIGIN}). Otvori MojGrad.ba preko te adrese i pokušaj ponovo.`);
     expect((await t.db.user.findUniqueOrThrow({ where: { id: user.id } })).isProfilePublic).toBe(true);
 
     const loginCsrf = await request(t.app)
@@ -265,6 +265,29 @@ describe("CSRF and Origin checks (SECURITY §4)", () => {
       .send({ email: user.email, password: user.password });
     expectProblem(loginCsrf, 403, "ORIGIN_NOT_ALLOWED");
     expect(setCookieLine(loginCsrf, COOKIE)).toBeUndefined();
+  });
+
+  it("T-CSRF-06: in development this computer and the local network also count as the app (127.0.0.1, a phone on the Wi-Fi); a public site never does, and outside development only APP_ORIGIN", async () => {
+    const dev = createTestApp({ TRUST_PROXY: "1", NODE_ENV: "development", LOG_LEVEL: "silent" });
+    const login = (app: typeof t.app, origin: string, email: string, password: string) =>
+      request(app).post(`${API}/auth/login`).set({ Origin: origin, "X-Forwarded-For": nextIp() }).send({ email, password });
+    try {
+      // Any e-mail provider signs in: the owner read the old refusal as a Gmail/Yahoo restriction (2026-12-06).
+      const cases = [
+        ["http://127.0.0.1:5173", "gmail.com"],
+        ["http://192.168.1.20:5173", "yahoo.com"],
+        ["http://10.0.0.7:5173", "opcina-centar.ba"],
+      ] as const;
+      for (const [origin, domain] of cases) {
+        const user = await createUser(t.db, { email: `amra.${Date.now()}.${domain.length}@${domain}` });
+        expect((await login(dev.app, origin, user.email, user.password)).status).toBe(200);
+      }
+      const user = await createUser(t.db);
+      expectProblem(await login(dev.app, "https://evil.example", user.email, user.password), 403, "ORIGIN_NOT_ALLOWED");
+      expectProblem(await login(t.app, "http://192.168.1.20:5173", user.email, user.password), 403, "ORIGIN_NOT_ALLOWED");
+    } finally {
+      await dev.close();
+    }
   });
 
   it("T-CSRF-04: without Origin only Sec-Fetch-Site: same-origin is accepted", async () => {

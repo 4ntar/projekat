@@ -91,7 +91,7 @@ export function createApp(input: AppDeps, routesOverride?: AnyRoute[]) {
   app.use("/api", healthRouter(deps.db));
 
   // CSRF defence in depth (SECURITY.md §4), then the session, then per-IP throttling.
-  app.use("/api", originGuard(config.APP_ORIGIN));
+  app.use("/api", originGuard(config.APP_ORIGIN, { allowLocalNetwork: config.NODE_ENV === "development" }));
   app.use("/api", sessionMiddleware({ db: deps.db, config, clock: deps.clock, logger }));
   app.use("/api", csrfGuard);
   app.use("/api/v1", deps.rateLimits.global);

@@ -1,7 +1,7 @@
 import { CheckCircle2, Smartphone, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArchMark } from "@/components/brand/Logo";
+import { BrandMark } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { promptInstall, useInstallState } from "./install";
 
@@ -58,7 +58,7 @@ export function InstallCard() {
   };
   return (
     <section aria-labelledby="install-title" className="surface-card relative mt-10 flex items-center gap-4 p-5 pr-14">
-      <ArchMark className="size-12" />
+      <BrandMark className="size-12" />
       <div className="min-w-0 flex-1">
         <h2 id="install-title" className="text-title text-ink-900">
           {t("pwa.cardTitle")}
