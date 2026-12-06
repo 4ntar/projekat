@@ -357,9 +357,8 @@ Z-index scale: `effects −10 (inside an isolate root) · base 0 · raised 10 ·
 | `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | Entering |
 | `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Exiting |
 | `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | Moving |
-| `--ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | A small overshoot: switch thumb, `animate-pop` |
+| `--ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | A small overshoot: switch thumb, `animate-pop`, the vote icon pop (`animate-vote-pop`, 280 ms) |
 | Motion spring, stage | `{ stiffness: 260, damping: 26 }` | Onboarding illustration in and out (details use livelier springs, stiffness 380–500) |
-| Motion spring, pop | `{ stiffness: 600, damping: 30 }` | Vote icon pop |
 | Motion spring, sheet | `{ stiffness: 420, damping: 42 }` | Bottom sheet snap |
 
 | Interaction | Motion |
@@ -367,7 +366,7 @@ Z-index scale: `effects −10 (inside an isolate root) · base 0 · raised 10 ·
 | Page change | Content fades in (140 ms) with an 8 px rise. **No exit animation**, so navigation never waits. |
 | Buttons | Lip press: the button moves down 3 px and its 4 px lip shrinks to 1 px (150 ms). Subtle and tertiary buttons scale to .97. Spinner only after 300 ms of pending (avoids flashes). |
 | Navigation | The active capsule and colours change in 200 ms. Items scale to .95 on press; the „+" presses like a button. |
-| Vote | The icon pops. The count rolls up or down (200 ms). The capsule fill transitions. The count change is announced in an `aria-live` region. |
+| Vote | The icon pops (`animate-vote-pop`). The count rolls up or down (`animate-count-in-*` / `animate-count-out-*`, 200 ms): the old number leaves as an aria-hidden copy. The capsule fill transitions. The count change is announced in an `aria-live` region. |
 | Bottom sheet | Spring snap with velocity-aware snapping (peek / half / full). Buttons do the same without dragging. |
 | Filters | Chips animate layout (200 ms). List items fade in with a 20 ms stagger (max 8). |
 | Wizard | Progress segments fill (280 ms). Steps cross-fade with a 12 px slide. |
@@ -379,7 +378,7 @@ Z-index scale: `effects −10 (inside an isolate root) · base 0 · raised 10 ·
 | Gallery | Thumbnail → lightbox shared-layout zoom. Swipe on touch, arrows on keyboard. |
 | Ambient | The aurora turns and drifts slowly (18–64 s cycles, §8.2). Nothing spins in 3D (ADR 022). |
 
-Two switches reduce motion: the OS setting (`prefers-reduced-motion: reduce`) and the in-app „Smanji animacije" (Postavke → Pristupačnost, stored per device as `html[data-motion="reduced"]`). Either one cuts every CSS animation and transition to a single 0.01 ms iteration, so the aurora renders as a still image, and stops auto-advance. `<MotionConfig reducedMotion>` follows the OS ("user") and is forced to "always" by the in-app switch. An element whose resting style differs from its animated look must still read correctly when its animation is cut (use a fill mode or a sensible resting style). Motion is loaded as `LazyMotion` with `domAnimation` features in strict mode (`m.*` components only) to keep the bundle small.
+Two switches reduce motion: the OS setting (`prefers-reduced-motion: reduce`) and the in-app „Smanji animacije" (Postavke → Pristupačnost, stored per device as `html[data-motion="reduced"]`). Either one cuts every CSS animation and transition to a single 0.01 ms iteration, so the aurora renders as a still image, and stops auto-advance. An element whose resting style differs from its animated look must still read correctly when its animation is cut (use a fill mode or a sensible resting style). Animate with CSS keyframes from the `--animate-*` tokens; the rule above covers them. Motion is used only by the onboarding walkthrough and the report wizard, inside `MotionScope` (`components/effects/MotionScope.tsx`): `LazyMotion` with `domAnimation` features loaded after the first paint, strict mode (`m.*` components only), and `<MotionConfig reducedMotion>` following the OS ("user"), forced to "always" by the in-app switch. This keeps Motion out of the entry chunk (`PERFORMANCE.md` §1); ESLint rejects Motion imports anywhere else.
 
 ---
 

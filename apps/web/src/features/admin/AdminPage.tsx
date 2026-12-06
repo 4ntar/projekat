@@ -5,7 +5,7 @@ import { Download, Search, UserMinus, UserPlus } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FormAlert, FormField, PasswordInput, applyServerErrors } from "@/components/forms/FormField";
 import { EmailAddress } from "@/components/patterns/EmailAddress";
 import { ErrorState } from "@/components/patterns/ErrorState";

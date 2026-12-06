@@ -11,20 +11,25 @@ rule 5: no OpenStreetMap tiles in automated measurements).
 ## 1. Bundle budgets (ARCHITECTURE §8.8)
 
 `node apps/web/scripts/bundle-report.mjs` (gzip level 9, from the Vite build manifest; a route's
-"extra" is what it adds on top of the entry).
+"extra" is what it adds on top of the entry). Since 2026-12-06 CI's `build` job runs it with `--strict`, which
+fails the job when a budget is exceeded (NFR-PERF-03); that step has not run on GitHub yet.
 
-| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | Now (2026-12-06, after Phase 12.3) | Budget | Status |
-|---|---:|---:|---:|---:|---:|---:|---|
-| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | **223.1 kB** (entry 197.1 JS + 24.2 CSS) | 200 kB | over by 23.1 kB (11.6 %) |
-| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 90 kB | within |
-| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 130 kB | over by 2.9 kB (2.2 %) |
-| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 35 kB | within |
+| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | Now (2026-12-06, after the bundle pass) | Budget | Status |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | **197.8 kB** (entry 177.8 JS + home 20.0 JS) | 200 kB | within, 2.2 kB to spare |
+| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | **81.5 kB** | 90 kB | within |
+| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | **127.2 kB** | 130 kB | within |
+| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | **30.9 kB** | 35 kB | within |
+
+The first row adds the entry's JS and the JS the home route needs on top of it; CSS has its own row. In the
+three columns from Phase 12.1 to Phase 12.3 the brackets give the entry's JS and its CSS, which are not the
+two parts of that sum (the home route's JS was 26.0 kB after Phase 12.3).
 
 Since Phase 10 the entry JS grew from 192.5 to 196.0 kB over the Google sign-in, the new logo and
 Phase 12.1; the phases were not measured one by one. Phase 12.1's part of the entry is mainly its
 Bosnian strings (the added catalogue lines compress to about 2.5 kB on their own, an upper estimate).
 The home page's initiatives section loads as its own 0.9 kB chunk: imported directly it put the home
-route at 226.0 kB. Vite's "chunks larger than 500 kB" warning is about the entry chunk (620 kB minified after Phase 12.3).
+route at 226.0 kB. Vite's "chunks larger than 500 kB" warning is about the entry chunk (620 kB minified after Phase 12.3, 556 kB after the bundle pass).
 
 Phase 12.2 (heat map) adds 3.5 kB to the map route (heat cells, panel, table and the shared grid helpers),
 0.6 kB of JS and 0.3 kB of CSS to the entry (mainly its Bosnian strings and the heat map and attribution
@@ -48,19 +53,41 @@ What moved the entry from 270 kB to 192.5 kB:
 | Class merging with project-fitted tables (`cn build` via the `cn/vite` plugin) instead of `cn/config`'s runtime compiler | 71 kB → ~10 kB minified |
 | Home heading: a 10-line `WithSlot` helper instead of react-i18next's `<Trans>` (and its HTML parser) | −4 kB on the home route |
 
-**Remaining deviations, with causes.** Entry + home: React 19 + React DOM, React Router 8, TanStack
-Query, i18next with the full Bosnian catalogue, sonner and the shell are ~190 kB together; the home
-route adds the report cards and Motion's `m` components. Next steps if it must reach 200 kB: split the
-i18n catalogue per area (workspace/admin/moderation/wizard are ~40 % of the keys) and load Motion only
-where cards animate. Analytics: Recharts 3 itself (309 kB minified incl. its Redux store, immer and d3
-modules); nothing of ours to trim. Both deviations are recorded here as NFR-PERF-03 asks.
+### The bundle pass (2026-12-06)
+
+After Phase 12.3 two budgets were over: the entry and home route by 23.1 kB, the analytics route by 2.9 kB.
+Three changes, each measured with the report above after a production build:
+
+| Change | Effect (gzip) |
+|---|---|
+| The Toaster loads lazily, right after the first render. Code raises toasts through `@/lib/toast`, which holds a toast raised before the Toaster has mounted and shows it once it has. Motion moved out of the app shell into `MotionScope` (`components/effects/MotionScope.tsx`), which wraps only the onboarding walkthrough and the report wizard. The vote count roll (`AnimatedCount`) became CSS keyframes. | Entry JS 197.1 → 177.8 kB (sonner and `motion-dom` left it; measured together). Entry + home 223.1 → 211.2 kB. The map route went from 87.7 to 94.9 kB, because the vote control still loaded Motion, which the entry no longer carried. |
+| The vote arrow's pop became a CSS keyframe too, so the vote control needs no Motion | Entry + home 211.2 → 197.8 kB; map route 94.9 → 81.5 kB |
+| The status donut on the analytics page is drawn as SVG (`StatusDonut.tsx`) instead of Recharts' `PieChart`; the trend chart stays on Recharts | Analytics route 132.9 → 127.2 kB |
+
+ESLint keeps it that way: importing `sonner` outside the Toaster, or Motion outside `MotionScope` and the
+two pages it wraps, is an error (`eslint.config.js`). A Motion `m` component outside `MotionScope` would
+also be a bug, not only a size problem: without the scope its animation features never load, so it would
+stay in its initial state.
+
+The new animations behave as before: the count rolls up or down in 200 ms, the old number leaves as an
+aria-hidden copy that is removed when its animation ends, and both switches for reduced motion cut them to
+an instant (`DESIGN_SYSTEM.md` §7). The donut keeps the ring (inner radius 64 %), the 2° gaps and the 4 px
+rounded corners, but now starts at 12 o'clock and runs clockwise (Recharts started at 3 o'clock and ran
+counter-clockwise); unit tests check that its sectors match the shares (T-ANL-DONUT-01..02).
+
+**Headroom.** All four budgets are met, but the entry and home route has only 2.2 kB to spare. Most of
+the entry is React 19 + React DOM, React Router 8, TanStack Query, i18next with the full Bosnian
+catalogue and the shell. The next step if it grows: split the i18n catalogue per area
+(workspace/admin/moderation/wizard are ~40 % of the keys). Analytics: Recharts 3 for the trend chart is
+most of the route: 287 kB minified of its own (309 kB before the donut change), plus its Redux store, immer
+and the d3 modules.
 
 ## 2. PWA payload
 
 `vite-plugin-pwa` (generateSW) precaches only the **app shell**: `index.html`, the entry JS and CSS,
 the two Inter files Bosnian needs (latin + latin-ext), icons, the manifest and the Aurora image:
-**12 entries, ~1.0 MB uncompressed** (it was 91 entries / 2.4 MB with every route chunk and all seven
-font subsets). Route chunks are cached on first use (cache-first, hashed file names). Runtime caching
+**12 entries, ~1.0 MB uncompressed** at the end of Phase 10 (it was 91 entries / 2.4 MB with every route chunk and all seven
+font subsets). After the bundle pass (2026-12-06): 13 entries, 991 KiB; the extra entry is the Google „G" icon of the Google sign-in. Route chunks are cached on first use (cache-first, hashed file names). Runtime caching
 otherwise covers only public reference data (cities, one city, categories; stale-while-revalidate).
 Rules and their tests: `apps/web/src/pwa/cache-policy.ts`, T-PWA-02.
 

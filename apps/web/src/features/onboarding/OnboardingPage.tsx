@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate } from "react-router";
 import { BrandMark, Logo } from "@/components/brand/Logo";
 import { Aurora } from "@/components/effects/Aurora";
+import { MotionScope } from "@/components/effects/MotionScope";
 import { Button } from "@/components/ui/button";
 import { homePathFor } from "@/features/cities/city-preference";
 import { useSession } from "@/features/session/session";
@@ -232,10 +233,18 @@ export function Component() {
   const { user, isPending } = useSession();
   if (isPending) return <Splash />;
   if (user) return <Navigate to={homePathFor(user)} replace />;
-  return <Onboarding />;
+  return (
+    <MotionScope>
+      <Onboarding />
+    </MotionScope>
+  );
 }
 
 /** `/o-platformi`: the same walkthrough, reachable for everyone. */
 export function AboutComponent() {
-  return <Onboarding />;
+  return (
+    <MotionScope>
+      <Onboarding />
+    </MotionScope>
+  );
 }

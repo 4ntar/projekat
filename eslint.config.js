@@ -6,6 +6,13 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+// docs/PERFORMANCE.md §1: sonner loads lazily with the Toaster, Motion only inside MotionScope.
+const SONNER = { name: "sonner", message: "Raise toasts through @/lib/toast: sonner loads lazily with the Toaster (docs/PERFORMANCE.md §1)." };
+const MOTION = ["motion", "motion/react", "motion/react-m"].map((name) => ({
+  name,
+  message: "Motion loads only inside MotionScope (onboarding, report wizard). Animate with CSS elsewhere (docs/PERFORMANCE.md §1).",
+}));
+
 export default defineConfig(
   {
     ignores: [
@@ -50,6 +57,23 @@ export default defineConfig(
         },
       ],
     },
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}"],
+    rules: { "no-restricted-imports": ["error", { paths: [SONNER, ...MOTION] }] },
+  },
+  {
+    files: [
+      "apps/web/src/components/effects/MotionScope.tsx",
+      "apps/web/src/components/effects/motion-features.ts",
+      "apps/web/src/features/onboarding/**",
+      "apps/web/src/features/report-wizard/**",
+    ],
+    rules: { "no-restricted-imports": ["error", { paths: [SONNER] }] },
+  },
+  {
+    files: ["apps/web/src/components/ui/sonner.tsx", "apps/web/src/lib/toast.ts"],
+    rules: { "no-restricted-imports": ["error", { paths: MOTION }] },
   },
   {
     files: ["apps/api/**/*.ts", "packages/**/*.ts", "e2e/**/*.{ts,mjs}", "scripts/**/*.{js,mjs}", "apps/*/scripts/**/*.{js,mjs,ts}", "**/*.config.{ts,js}", "*.cjs"],

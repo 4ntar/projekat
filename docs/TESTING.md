@@ -215,6 +215,8 @@ A hand-built fixture city (about 40 reports with explicit timestamps, statuses, 
 | FilterBar | URL ⇄ state sync; chip removal; reset |
 | BottomSheet | Buttons change snap points (non-drag alternative); Esc collapses; focus management in the modal variant |
 | KpiTile / ChartCard | Delta text and arrow (not colour only); insufficient-data state; table toggle renders the same data |
+| StatusDonut (`features/analytics/StatusDonut.test.ts`) | T-ANL-DONUT-01 each status group's sector matches its share, empty groups are skipped, 2° gaps; T-ANL-DONUT-02 a single group is a full ring, no data draws nothing (the donut is hand-drawn SVG, not a chart library) |
+| Toast queue (`lib/toast.test.ts`) | T-TOAST-01 a toast raised before the lazily loaded Toaster has mounted is shown once it has, in order; later toasts go straight to it |
 | Guards | Guest → sign-in prompt; citizen → access denied on staff routes |
 | Navigation (`layouts/nav.test.tsx`) | T-NAV-01 while no city is chosen, no city item is the current page; T-NAV-02 only a known city in the URL drives the nav (a one-segment 404 URL does not; the URL is trusted while the city list loads) |
 | i18n | `bs` plural forms for counts 1, 2, 5, 11, 21, 22, 25; date and number formats |
@@ -355,7 +357,7 @@ Phase 10 results and the list of what was **not** verified (screen readers, real
 |---|---|---|
 | Lighthouse (lab) | `lhci autorun` against the production build (`vite preview` + API + e2e seed) for Landing, City home, Map, Report detail, Analytics. Mobile preset, 3 runs, median. | `docs/PERFORMANCE.md`: date, commit, machine, network throttling, scores, LCP/CLS/TBT |
 | INP | Lighthouse navigation mode cannot measure INP (it reports TBT as a proxy). INP is measured with the `web-vitals` library in scripted Playwright interactions (vote tap, filter change, sheet snap). The method is stated next to the numbers. | same |
-| Bundle budgets | Build-time size report vs `ARCHITECTURE.md` §8.8. CI warns on regression > 5%. | CI summary |
+| Bundle budgets | `npm run perf:bundle` (gzip sizes from the Vite manifest) against `ARCHITECTURE.md` §8.8. Since 2026-12-06 CI's `build` job runs it with `--strict`: the table goes to the job summary, and an exceeded budget fails the job. There is no comparison with earlier runs. | CI job summary, `docs/PERFORMANCE.md` §1 |
 | API latency | autocannon on `GET /reports`, `/reports/map`, `/analytics/.../summary`, `PUT /vote` against the ×10 dataset. p50/p95 recorded. | `docs/PERFORMANCE.md` |
 | Query plans | `EXPLAIN (ANALYZE, BUFFERS)` for the hot queries (`DATABASE_DESIGN.md` §6.1) on ×10 and 100k datasets | `docs/PERFORMANCE.md` |
 
@@ -367,7 +369,7 @@ Phase 10 tooling: `apps/web/scripts/bundle-report.mjs` (budgets), `lighthouserc.
 
 ## 11. CI pipeline and quality gates
 
-**Built (2026-12-06):** `.github/workflows/ci.yml` has four jobs: `quality` (lint, typecheck, unit, OpenAPI drift), `integration` (Postgres 17 service), `build` (production build plus `npm audit --omit=dev --audit-level=high`) and `docker` (image build, start, smoke test, role and restart checks). Render deploys a commit only after these checks pass. E2E, secret scanning, Lighthouse and the coverage report from the target below are not in CI yet; the Playwright suite runs locally. The diagram is the target.
+**Built (2026-12-06):** `.github/workflows/ci.yml` has four jobs: `quality` (lint, typecheck, unit, OpenAPI drift), `integration` (Postgres 17 service), `build` (production build, the bundle budgets with `--strict`, and `npm audit --omit=dev --audit-level=high`) and `docker` (image build, start, smoke test, role and restart checks). Render deploys a commit only after these checks pass. E2E, secret scanning, Lighthouse and the coverage report from the target below are not in CI yet; the Playwright suite runs locally. The diagram is the target.
 
 ```mermaid
 flowchart LR

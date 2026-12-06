@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowUpRight, BarChart3, ChevronDown, Minus, Table2 } f
 import { lazy, Suspense, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router";
-import { Area, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
@@ -14,6 +14,7 @@ import { formatDurationHours, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AnalyticsCard as Card } from "./AnalyticsCard";
 import { useAnalyticsAreas, useAnalyticsCategories, useAnalyticsStatuses, useAnalyticsSummary, useAnalyticsTimeseries } from "./analytics-api";
+import { StatusDonut } from "./StatusDonut";
 
 // Last card on the page and the route is over its size budget (docs/PERFORMANCE.md §1): its own chunk.
 const Hotspots = lazy(() => import("./Hotspots").then((m) => ({ default: m.Hotspots })));
@@ -300,15 +301,7 @@ export function Component() {
             ) : (
               <>
                 <div className="relative mx-auto h-48 w-48" role="img" aria-label={statuses.data.items.map((x) => `${t(`analytics.statusGroups.${x.group}`)}: ${x.count}`).join(", ")}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={statuses.data.items} dataKey="count" nameKey="group" innerRadius="64%" outerRadius="100%" paddingAngle={2} cornerRadius={4} stroke="none" isAnimationActive={false}>
-                        {statuses.data.items.map((x) => (
-                          <Cell key={x.group} fill={STATUS_COLORS[x.group]} />
-                        ))}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <StatusDonut items={statuses.data.items.map((x) => ({ key: x.group, count: x.count }))} colors={STATUS_COLORS} />
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                     <span className="text-h2 text-ink-900 tabular">{formatNumber(statuses.data.total)}</span>
                     <span className="text-caption font-semibold text-ink-600">{t("analytics.total")}</span>

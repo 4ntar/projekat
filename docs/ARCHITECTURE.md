@@ -209,19 +209,19 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | tailwindcss + @tailwindcss/vite | 4.3.5 | ^4.3 | CSS-first config (`@theme`). No `tailwind.config.js`. |
 | shadcn (CLI) | 4.23.1 | dev tool | Generates component source into the repo. Initialise with **Radix** primitives (spec §5), then restyle with our tokens. |
 | radix-ui | 1.8.1 | ^1.8 | Unified package |
-| motion | 14.14.0 | ^14 | `motion/react`. Use `LazyMotion` + `m` to keep the bundle small. |
+| motion | 14.14.0 | ^14 | `motion/react`, only inside `MotionScope` (onboarding, report wizard): `LazyMotion` + `m`. Everything else animates with CSS (`PERFORMANCE.md` §1). |
 | lucide-react | 1.84.0 | ^1 | Plus custom category glyphs drawn on Lucide's grid (`DESIGN_SYSTEM.md` §9) |
 | react-router | **8.5.3** | ^8.5 | Data mode (`createBrowserRouter`; `RouterProvider` from `react-router/dom`). **`react-router-dom` no longer exists in v8.** ESM-only, middleware always on. |
 | @tanstack/react-query | 5.108.4 | ^5 | Server state, caching, dedup, optimistic updates |
 | @tanstack/react-virtual | 3.14.29 | ^3 | Virtualised lists (map list panel, long feeds) |
 | react-hook-form + @hookform/resolvers | 7.92.0 / 7.0.9 | ^7 | v8 is still beta. The resolvers support zod ^4. |
 | zod | 4.6.7 | ^4.6 | Shared with the backend (`packages/shared`) |
-| recharts | 3.11.3 | ^3 | Lazy-loaded only on analytics routes |
+| recharts | 3.11.3 | ^3 | Lazy-loaded only on analytics routes; the trend chart only (the status donut is plain SVG) |
 | leaflet | 1.9.4 | 1.9.4 | 2.0 is still **beta.5**. react-leaflet 5 declares `leaflet ^1.9`. |
 | react-leaflet | 5.0.0 | ^5 | Peer react ^19. v6 is a beta. |
 | react-leaflet-cluster | 4.1.3 | ^4 | Declares react-leaflet ^5. Wraps `leaflet.markercluster` ^1.5.3 (spiderfy, `zoomToShowLayer`). |
 | leaflet.heat | 1.0.1 | not installed | Not needed: the Phase 12.2 heat map draws the server-side density grid (§10.3) as plain Leaflet rectangles with a numeric legend, so no blur layer and no new dependency. |
-| sonner | 2.0.8 | ^2 | Toasts (shadcn convention) |
+| sonner | 2.0.8 | ^2 | Toasts (shadcn convention). The Toaster loads lazily; code raises toasts through `@/lib/toast` |
 | vite-plugin-pwa | 2.0.0 | ^2 | Peer includes Vite 8. Workbox 7.4. |
 | idb-keyval | 6.3.0 | ^6 | IndexedDB for drafts with photo blobs (localStorage cannot hold them) |
 | i18next + react-i18next | 27.2.10 / 18.0.3 | ^27 / ^18 | Namespaces, lazy locales, `Intl.PluralRules` plurals (Bosnian one/few/other) |
@@ -473,7 +473,7 @@ Middleware order (top to bottom):
 ```
 apps/web/src/
 ├─ main.tsx
-├─ app/            providers (QueryClient, Router, i18n, MotionConfig, Toaster), error boundary, session bootstrap
+├─ app/            providers (QueryClient, Router, i18n, lazy Toaster), error boundary, session bootstrap
 ├─ routes/         route tree (lazy), guards (requireAuth, requireStaff, requireRole), route metadata
 ├─ layouts/        PublicShell, FocusedFlowLayout (wizard), AuthLayout, WorkspaceShell, AdminShell
 ├─ features/       auth, home, cities, reports (feed, detail, create, edit, mine, saved), map, analytics,
@@ -786,7 +786,7 @@ GitHub Actions (`.github/workflows/ci.yml`; actions are pinned by tag until the 
 
 1. **quality:** `npm ci` → Prisma generate → lint → typecheck → unit tests → OpenAPI drift check.
 2. **integration:** the API integration suite against a `postgres:17` service container with the same roles as local development.
-3. **build:** production build, then `npm audit --omit=dev --audit-level=high`.
+3. **build:** production build, the bundle budgets (`npm run perf:bundle -- --strict`: the size table goes to the job summary, an exceeded budget fails the job), then `npm audit --omit=dev --audit-level=high`.
 4. **docker:** builds the production image, starts it against a fresh `postgres:17` with a Neon-like owner role (CREATEROLE, no superuser), runs `scripts/docker-smoke.sh` (web app, headers, API, demo data), checks that only the runtime role is connected and that the API's environment holds no owner credentials, then restarts the container to prove that a second start keeps the data.
 5. **Deploy:** Render builds `main` from `render.yaml` only after the commit's checks pass (`autoDeployTrigger: checksPass`). Migrations run at container start, so they must stay backward compatible with the version still serving (`OPERATIONS.md` §2).
 
@@ -927,7 +927,7 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 
 **Quality evidence**
 
-- **Bundle size.** The entry and home route (223.1 kB gzip) and the analytics route (132.9 kB) are over their budgets of 200 kB and 130 kB (`PERFORMANCE.md` §1).
+- **Bundle size.** All four budgets are met since 2026-12-06, but the entry and home route has only 2.2 kB to spare (197.8 of 200 kB gzip; `PERFORMANCE.md` §1 names the next step).
 - **Not tested by hand.** No real phone, and no screen-reader pass with NVDA or VoiceOver (`ACCESSIBILITY.md` §3). Lighthouse was last run before Phase 12 (`PERFORMANCE.md` §3).
 - **Documented, not built.** Some rows of the permission matrix have no route yet, for example the CSV export per city and Super Admin reads of the workspace (`API_DESIGN.md` §4.1 lists them).
 
@@ -939,4 +939,4 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 - **News:** official external feeds, headline and link only, once permission is recorded (§11.3).
 - **Data:** an official registry of administrative units with boundaries; PostGIS once the spatial queries need it (§12).
 - **Initiatives:** attendance confirmation, which would also allow a volunteer recognition (Q14); photos at completion; initiatives on the main map.
-- **Quality:** a real-device and screen-reader pass, a Lighthouse re-run, and the bundles back under budget.
+- **Quality:** a real-device and screen-reader pass, a Lighthouse re-run, and the i18n catalogue split per area for more room in the entry bundle.

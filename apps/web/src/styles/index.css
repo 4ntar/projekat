@@ -261,7 +261,43 @@
   --animate-pop: pop 480ms var(--ease-spring) both;
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   --animate-flash: flash 3.4s ease-out infinite;
+  /* AnimatedCount: the new number rolls in, the old one rolls out (up when the count grows) */
+  --animate-count-in-up: count-in-up 200ms var(--ease-out) both;
+  --animate-count-in-down: count-in-down 200ms var(--ease-out) both;
+  --animate-count-out-up: count-out-up 200ms var(--ease-out) both;
+  --animate-count-out-down: count-out-down 200ms var(--ease-out) both;
+  /* SupportCapsule: the arrow pops when support is given */
+  --animate-vote-pop: vote-pop 280ms var(--ease-spring) both;
 
+  @keyframes vote-pop {
+    from {
+      transform: scale(0.7);
+    }
+  }
+  @keyframes count-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes count-in-down {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes count-out-up {
+    to {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes count-out-down {
+    to {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
   @keyframes pulse-soft {
     0%,
     100% {

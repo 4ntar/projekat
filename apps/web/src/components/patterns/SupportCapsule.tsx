@@ -1,9 +1,8 @@
 import { cn } from "@/lib/utils";
 import { ArrowBigDown, ArrowBigUp } from "lucide-react";
-import * as m from "motion/react-m";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { AnimatedCount } from "./AnimatedCount";
 
 export type VoteValue = 1 | -1 | null;
@@ -66,15 +65,10 @@ export function SupportCapsule({ up, down, myVote, onVote, disabledReason, size 
           interactive ? "hover:bg-brand-50" : "cursor-default",
         )}
       >
-        <m.span
-          key={myVote === 1 ? "on" : "off"}
-          initial={myVote === 1 ? { scale: 0.7 } : false}
-          animate={{ scale: 1 }}
-          transition={{ type: "spring", stiffness: 600, damping: 30 }}
-          className="inline-flex"
-        >
+        {/* Remounted when the vote changes, so the pop replays each time support is given (CSS, no Motion). */}
+        <span key={myVote === 1 ? "on" : "off"} className={cn("inline-flex", myVote === 1 && "animate-vote-pop")}>
           <ArrowBigUp className={cn("size-5", myVote === 1 && "fill-current")} aria-hidden="true" />
-        </m.span>
+        </span>
         <span className="sr-only">{t("support.upvote")}</span>
         <AnimatedCount value={net} />
       </button>

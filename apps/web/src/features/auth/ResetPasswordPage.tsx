@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import { applyServerErrors, FormAlert, FormField, PasswordInput } from "@/components/forms/FormField";
 import { Button } from "@/components/ui/button";

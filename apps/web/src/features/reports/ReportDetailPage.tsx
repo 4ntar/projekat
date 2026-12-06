@@ -5,7 +5,7 @@ import { Bell, BellRing, Bookmark, BookmarkCheck, Briefcase, Building2, Calendar
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { ConfirmDialog } from "@/components/patterns/ConfirmDialog";

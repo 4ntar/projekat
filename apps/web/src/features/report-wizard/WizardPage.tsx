@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { BrandMark } from "@/components/brand/Logo";
 import { Aurora } from "@/components/effects/Aurora";
+import { MotionScope } from "@/components/effects/MotionScope";
 import { insideBbox } from "@/components/map/map-config";
 import { FormAlert, applyServerErrors } from "@/components/forms/FormField";
 import { ErrorState } from "@/components/patterns/ErrorState";
@@ -74,6 +75,14 @@ function Success({ number, citySlug }: { number: number; citySlug: string }) {
 }
 
 export function Component() {
+  return (
+    <MotionScope>
+      <Wizard />
+    </MotionScope>
+  );
+}
+
+function Wizard() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();

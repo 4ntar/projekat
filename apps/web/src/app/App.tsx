@@ -1,26 +1,23 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { LazyMotion, MotionConfig } from "motion/react";
+import { lazy, Suspense } from "react";
 import { RouterProvider } from "react-router/dom";
-import { Toaster } from "@/components/ui/sonner";
 import { queryClient } from "./query-client";
-import { useReducedMotionPreference } from "@/features/preferences/motion";
 import { PwaUpdater } from "@/pwa/PwaUpdater";
 import { router } from "./router";
 
-const loadMotionFeatures = () => import("./motion-features").then((m) => m.default);
+// Kept out of the entry chunk (docs/PERFORMANCE.md §1): the Toaster loads right after the first render,
+// and toasts raised before it has mounted wait in `@/lib/toast`. Motion loads only on the pages that
+// animate, inside `MotionScope`.
+const Toaster = lazy(() => import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })));
 
 export function App() {
-  const reduceMotion = useReducedMotionPreference();
   return (
     <QueryClientProvider client={queryClient}>
-      {/* LazyMotion keeps Motion out of the entry chunk; `strict` forbids the heavy `motion.*` components. */}
-      <LazyMotion features={loadMotionFeatures} strict>
-        <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
-          <RouterProvider router={router} />
-          <Toaster />
-          <PwaUpdater />
-        </MotionConfig>
-      </LazyMotion>
+      <RouterProvider router={router} />
+      <Suspense fallback={null}>
+        <Toaster />
+      </Suspense>
+      <PwaUpdater />
     </QueryClientProvider>
   );
 }

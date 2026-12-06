@@ -2,7 +2,7 @@
 import { CATEGORY_CATALOG, REPORT_STATUSES, type ReportCard } from "@mojgrad/shared";
 import { CircleCheckBig, Inbox, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BrandMark, Logo } from "@/components/brand/Logo";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";

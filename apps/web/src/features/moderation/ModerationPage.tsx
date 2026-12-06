@@ -5,7 +5,7 @@ import { EyeOff, HandHeart, Image as ImageIcon, MessageCircle, RotateCcw, Shield
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
 import { Segmented } from "@/components/patterns/Segmented";

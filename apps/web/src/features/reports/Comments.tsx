@@ -4,7 +4,7 @@ import { BadgeCheck, CornerDownRight, Flag, MessageCircle, Pencil, Trash2 } from
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { applyServerErrors, FormAlert } from "@/components/forms/FormField";
 import { ConfirmDialog } from "@/components/patterns/ConfirmDialog";
 import { EmptyState } from "@/components/patterns/EmptyState";

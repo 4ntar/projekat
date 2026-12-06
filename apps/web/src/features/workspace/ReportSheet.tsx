@@ -4,7 +4,7 @@ import { AlertTriangle, Camera, ExternalLink, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { applyServerErrors, FormAlert, FormField } from "@/components/forms/FormField";
 import { StatusPill } from "@/components/patterns/StatusPill";
 import { Button } from "@/components/ui/button";

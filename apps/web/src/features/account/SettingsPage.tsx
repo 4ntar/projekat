@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import { applyServerErrors, FormAlert, FormField, PasswordInput } from "@/components/forms/FormField";
 import { Button } from "@/components/ui/button";

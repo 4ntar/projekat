@@ -1,8 +1,13 @@
 import { CircleAlert, CircleCheck, Info, Loader2, TriangleAlert } from "lucide-react";
-import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { useEffect } from "react";
+import { Toaster as Sonner, toast, type ToasterProps } from "sonner";
+import { connectToaster } from "@/lib/toast";
 
 // Light toasts above the mobile bottom navigation; announced politely by sonner (aria-live).
+// Loaded lazily by App.tsx; code raises toasts through `@/lib/toast`, never through sonner directly.
 function Toaster(props: ToasterProps) {
+  // Sonner (a child) subscribes in its own effect, which runs before this one.
+  useEffect(() => connectToaster(toast), []);
   return (
     <Sonner
       theme="light"

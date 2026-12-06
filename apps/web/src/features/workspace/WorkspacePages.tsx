@@ -3,7 +3,7 @@ import { AlarmClock, ArrowRight, CalendarClock, CheckCheck, Copy, Hourglass, Inb
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
