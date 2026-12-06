@@ -77,7 +77,7 @@ Commands: `npm run dev`, `build`, `lint`, `typecheck` (workspaces + e2e), `test`
 
 - Tests must protect real requirements. Use the IDs in `docs/TESTING.md` (e.g. `T-VOTE-03`) in test names. No coverage-padding tests.
 - Integration tests use a real PostgreSQL (transaction rollback per file). Concurrency, constraints and analytics must hit the DB. No third-party network in any automated test (mock servers, Mailpit, local tiles).
-- A new route needs rows in the authorization matrix (the completeness test fails otherwise).
+- A new route needs a row in the authorization matrix, `apps/api/test/authz/matrix.ts` (the completeness test fails otherwise).
 - **Visual QA** (UI phases and before the presentation): capture every major page at **390, 768, 1440, 1920** (+ 320 overflow check) with `e2e/visual-capture.spec.ts`, review against the DESIGN_SYSTEM §15 rubric, log findings in `docs/VISUAL_AUDIT.md`, fix, re-capture. Report anything that could not be verified.
 - Report test results exactly as they ran. If something was not run, say so.
 

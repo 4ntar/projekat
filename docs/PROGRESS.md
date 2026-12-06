@@ -258,3 +258,20 @@ Built for the owner's Q7 answer, free hosting: Render's free plan and Neon's fre
   - Everything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1.5), including the proxy hop count and the real start and wake-up times.
   - The manual rehearsal on the presentation machine, and anything on a real phone.
   - Lighthouse was not re-run.
+
+## Quality pass after Phase 13 (2026-12-06)
+
+Quality items that ARCHITECTURE §17.2 listed as remaining.
+
+- **Authorization matrix (`TESTING.md` §4.3):**
+  - `apps/api/test/authz/matrix.ts` gives every `/api/v1` route (108) its access level and a probe that changes nothing. `matrix.int.test.ts` sends each probe as seven archetypes: guest, unverified, citizen, suspended, officer, moderator and Super Admin (T-AUTHZ-MATRIX-01, 756 tests).
+  - The completeness test fails when a route has no row, a row has no route, or the access levels differ (T-AUTHZ-MATRIX-02).
+  - T-AUTHZ-MATRIX-03: citizen writes need a verified e-mail even where the route only asks for sign-in.
+  - T-AUTHZ-CITY-01..06: a Tuzla officer against Sarajevo reports, reopen requests, official responses, hidden content, announcements and endorsements.
+  - The matrix found no authorization gap. Every expectation that failed on the first run was a probe outcome guessed wrong while writing the table:
+    - Google routes answer 404 or redirect while Google is off;
+    - three lists need a `city` parameter;
+    - uploads refuse JSON with 415;
+    - removing a vote already asks for a verified e-mail.
+  - It confirmed one difference between the docs and the code: `API_DESIGN.md` §4.1 says a Super Admin reads workspace data, but every workspace route needs a membership. That table also lists capabilities that have no route yet. Both are now noted under the table; whether a Super Admin should read the workspace is the owner's call.
+- **Tests (2026-12-06):** the new file has 764 tests, all passing. The whole integration suite: 988 tests in 19 files, all passing. Lint and typecheck clean. Checked by hand that the matrix catches a mistake: `GET /admin/stats` opened to signed-in users failed four cells and the completeness test.

@@ -929,7 +929,7 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 
 - **Bundle size.** The entry and home route (223.1 kB gzip) and the analytics route (132.9 kB) are over their budgets of 200 kB and 130 kB (`PERFORMANCE.md` §1).
 - **Not tested by hand.** No real phone, and no screen-reader pass with NVDA or VoiceOver (`ACCESSIBILITY.md` §3). Lighthouse was last run before Phase 12 (`PERFORMANCE.md` §3).
-- **Authorization tests.** The route-by-route authorization matrix and its completeness test are not built. Authorization is tested per module (`TESTING.md`).
+- **Documented, not built.** Some rows of the permission matrix have no route yet, for example the CSV export per city and Super Admin reads of the workspace (`API_DESIGN.md` §4.1 lists them).
 
 ### 17.2 Future improvements
 
@@ -939,4 +939,4 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 - **News:** official external feeds, headline and link only, once permission is recorded (§11.3).
 - **Data:** an official registry of administrative units with boundaries; PostGIS once the spatial queries need it (§12).
 - **Initiatives:** attendance confirmation, which would also allow a volunteer recognition (Q14); photos at completion; initiatives on the main map.
-- **Quality:** the authorization matrix test, a real-device and screen-reader pass, a Lighthouse re-run, and the bundles back under budget.
+- **Quality:** a real-device and screen-reader pass, a Lighthouse re-run, and the bundles back under budget.

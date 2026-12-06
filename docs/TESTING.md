@@ -68,11 +68,19 @@ Each endpoint group has: happy path, schema validation (400), unauthenticated (4
 
 ### 4.3 Authorization matrix (table-driven)
 
-- `test/authz/matrix.ts` holds a row per **route** × **actor archetype** with the expected status. One generated test per cell.
-- A **completeness test** compares the router registry (from `defineRoute`) with the matrix. A new route without matrix rows fails CI.
-- Cross-city suite: a Tuzla officer tries every staff mutation on a Sarajevo report (expect 403) and every staff-only read (expect 404).
+- **The matrix (T-AUTHZ-MATRIX-01).** `apps/api/test/authz/matrix.ts` holds one row per **route**: the access level it must have and a probe request. `matrix.int.test.ts` sends the probe as each of seven **actor archetypes**: guest, unverified, citizen, suspended, officer, moderator and Super Admin. That makes 108 routes × 7 = 756 generated tests.
+  - Actors the access level refuses must get the route-level refusal: 401 `UNAUTHENTICATED`, or 403 with `ACCOUNT_SUSPENDED`, `EMAIL_NOT_VERIFIED` or `FORBIDDEN`. The others get the probe's outcome.
+  - Probes change nothing. Each is one of: a body with an unknown field (400, from the strict schemas), ids that name nothing (404), required query parameters left out (400), or a read.
+- **The completeness test (T-AUTHZ-MATRIX-02)** compares the route registry (`buildRoutes`, from `defineRoute`) with the matrix. It fails CI when a route has no row, a row has no route, or a route's declared `auth` differs from its row. Checked by hand: opening `GET /admin/stats` to signed-in users failed four cells and the completeness test.
+- **Verified e-mail (T-AUTHZ-MATRIX-03).** Comment, flag, vote and resolution feedback refuse an unverified account (403 `EMAIL_NOT_VERIFIED`), although their routes only ask for a signed-in user. Nothing is written, and the same requests work for a verified citizen.
+- **Cross-city suite (T-AUTHZ-CITY-01..06).** A Tuzla officer gets 403, and nothing changes, for:
+  - every staff action on a visible Sarajevo report: status, triage, assignment, reopen review and official response;
+  - a Sarajevo institution's announcements;
+  - a Sarajevo initiative's endorsement.
 
-**Status (2026-12-05):** not built yet. There is no `test/authz/matrix.ts` and no completeness test; authorization is covered per module (e.g. T-AUTHZ-ADMIN-*, the workspace and moderation suites, T-OAUTH-*) and end to end in `e2e/authz.spec.ts`. The permission matrix itself lives in `docs/API_DESIGN.md` §4.
+  The same requests work for Sarajevo staff. Hidden Sarajevo reports and initiatives answer 404, also to a staff action, so their existence is not revealed. The Sarajevo workspace queues answer 403, since the city itself is public.
+
+**Status (2026-12-06):** built, 764 tests, all passing. Ownership rules (the author, the organiser, own comments) stay in the module suites. Rows of `docs/API_DESIGN.md` §4.1 that have no route are not in the matrix; they are listed under that table.
 
 ### 4.3a Google sign-in (`test/google-auth.int.test.ts`, `src/modules/auth/google-oidc.test.ts`)
 

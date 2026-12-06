@@ -142,6 +142,15 @@ In the initiative rows "Author" means the organiser.
 
 Super Admin is **not** implicitly city staff: lifecycle actions require a membership. This keeps "who acted for which institution" unambiguous. Super Admin reads workspace data for support purposes.
 
+**Not built yet** (no route exists):
+- the CSV export per city;
+- editing institution profiles and departments;
+- institution admins managing members (P1);
+- Super Admin management of cities, units, categories and news sources;
+- Super Admin reads of the workspace. Today every workspace route needs a membership, also for a Super Admin.
+
+What is built is pinned route by route in `apps/api/test/authz/matrix.ts` (`TESTING.md` §4.3).
+
 ---
 
 ## 5. Endpoint catalogue
