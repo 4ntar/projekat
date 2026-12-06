@@ -6,11 +6,15 @@
 //   3. loads the demo data into an empty database when SEED_DEMO_IF_EMPTY=true.
 // It prints the runtime role's connection string on stdout and nothing else: start.sh captures it,
 // so it never reaches the logs. Progress goes to stderr. Safe to repeat on every start.
+// Steps 2 and 3 start a child process only when there is work: on a 0.1 CPU instance the Prisma CLI
+// and the seed take minutes to load, and every wake-up from sleep runs this script again.
 import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { migrationsUpToDate, type MigrationRow } from "../src/core/db/migration-status.ts";
 import { APP_ROLE, runtimeDatabaseUrl } from "../src/core/db/runtime-role.ts";
 
 const apiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -78,6 +82,47 @@ async function provision(ownerUrl: string, appUrl: string, password: string): Pr
   }
 }
 
+async function withClient<T>(url: string, work: (client: pg.Client) => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
+  await client.connect();
+  try {
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** This build's migrations: the folders with a migration.sql, as the Prisma CLI reads them. */
+function localMigrations(): string[] {
+  const dir = path.join(apiDir, "prisma", "migrations");
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(path.join(dir, entry.name, "migration.sql")))
+    .map((entry) => entry.name);
+}
+
+/** The applied migrations, or null on a database that has never been migrated. */
+async function appliedMigrations(ownerUrl: string): Promise<MigrationRow[] | null> {
+  return withClient(ownerUrl, async (client) => {
+    const table = await client.query<{ found: boolean }>("SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS found");
+    if (!table.rows[0]?.found) return null;
+    const { rows } = await client.query<MigrationRow>("SELECT migration_name, finished_at, rolled_back_at FROM public._prisma_migrations");
+    return rows;
+  });
+}
+
+/** The seed's own --if-empty rule (prisma/seed/index.ts): a database with cities has data. */
+async function demoDataPresent(ownerUrl: string): Promise<{ db: string; present: boolean }> {
+  return withClient(ownerUrl, async (client) => {
+    const { rows } = await client.query<{ db: string; found: boolean }>(
+      "SELECT current_database() AS db, to_regclass('public.cities') IS NOT NULL AS found",
+    );
+    const db = rows[0]!.db;
+    if (!rows[0]!.found) return { db, present: false };
+    const data = await client.query<{ present: boolean }>("SELECT EXISTS (SELECT 1 FROM public.cities) AS present");
+    return { db, present: Boolean(data.rows[0]?.present) };
+  });
+}
+
 /** Runs a child process with its stdout sent to stderr, so only the connection string reaches stdout. */
 function run(label: string, args: string[]): void {
   const result = spawnSync(process.execPath, args, { cwd: apiDir, stdio: ["ignore", 2, 2], env: process.env });
@@ -102,11 +147,22 @@ async function main(): Promise<void> {
   if (!appUrl) throw new Error("Set MOJGRAD_APP_PASSWORD (the runtime role is provisioned) or DATABASE_URL.");
 
   if (process.env.MIGRATE_ON_START !== "false") {
-    const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-    run("prisma migrate deploy", [prismaCli, "migrate", "deploy"]);
+    const local = localMigrations();
+    const applied = await appliedMigrations(ownerUrl);
+    if (applied && migrationsUpToDate(applied, local)) {
+      log(`all ${local.length} migrations already applied; skipped prisma migrate deploy`);
+    } else {
+      const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
+      run("prisma migrate deploy", [prismaCli, "migrate", "deploy"]);
+    }
   }
   if (process.env.SEED_DEMO_IF_EMPTY === "true") {
-    run("demo seed", [path.join(apiDir, "dist", "seed.mjs"), "--if-empty", "--allow-production-seed"]);
+    const { db, present } = await demoDataPresent(ownerUrl);
+    if (present) {
+      log(`${db} already has data; skipped the demo seed (--if-empty)`);
+    } else {
+      run("demo seed", [path.join(apiDir, "dist", "seed.mjs"), "--if-empty", "--allow-production-seed"]);
+    }
   }
   process.stdout.write(appUrl);
 }

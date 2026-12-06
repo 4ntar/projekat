@@ -397,7 +397,7 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 - `npm ci` with a committed lockfile. Critical packages pinned exactly (Prisma trio, TypeScript). Renovate PRs are grouped and run the full CI.
 - `npm audit --omit=dev --audit-level=high` blocks merges unless the advisory is reviewed and allow-listed with an expiry date.
 - GitHub Actions: third-party actions pinned by **commit SHA**; top-level `permissions: contents: read`; `pull_request` (not `pull_request_target`) for untrusted code; OIDC instead of long-lived cloud keys where possible.
-- Docker (`Dockerfile`): official `node:24-bookworm-slim`, pinned by tag until its digest is recorded (`OPERATIONS.md` §7); multi-stage build with `npm ci --omit=dev` in the runtime stage and dependency install scripts off (`--ignore-scripts`, as in development); the app runs as the non-root `node` user and its files are root-owned, so it cannot change them (a read-only root filesystem is not configured on Render); `HEALTHCHECK`; no secrets in layers or build arguments (only the public `VITE_*` values are build arguments); source maps and the test tile are removed from the image.
+- Docker (`Dockerfile`): official `node:24-bookworm-slim`, pinned by digest and moved forward for security releases (`OPERATIONS.md` §7); multi-stage build with `npm ci --omit=dev` in the runtime stage and dependency install scripts off (`--ignore-scripts`, as in development); the app runs as the non-root `node` user and its files are root-owned, so it cannot change them (a read-only root filesystem is not configured on Render); `HEALTHCHECK`; no secrets in layers or build arguments (only the public `VITE_*` values are build arguments); source maps and the test tile are removed from the image.
 
 ---
 

@@ -214,8 +214,8 @@ Built from the approved mini-plan (IMPLEMENTATION_PLAN, Phase 12 mini-plans, 12.
 Built for the owner's Q7 answer, free hosting: Render's free plan and Neon's free Postgres, both in Frankfurt (ADR 024). Going live needs the owner's Neon, Render and Brevo accounts, the Google redirect URI and a push (`OPERATIONS.md` §1). The differences from the original plan are listed under Phase 13 in IMPLEMENTATION_PLAN.
 
 - **Image and start:**
-  - `Dockerfile`: multi-stage on `node:24-bookworm-slim`. `npm ci --ignore-scripts`; the runtime stage has production dependencies only and runs as the non-root `node` user. It has a health check, and no source maps or test tile.
-  - Start: `docker/start.sh` runs `dist/prepare.mjs` (`apps/api/scripts/prepare-production.ts`) as the database owner. That step provisions `mojgrad_app` with the same grants and timeouts as locally, runs `prisma migrate deploy` and seeds an empty database (`--if-empty`). The server then starts without the owner's credentials in its environment.
+  - `Dockerfile`: multi-stage on `node:24-bookworm-slim`, pinned by the digest of its multi-platform index (Node 24.23.0). `npm ci --ignore-scripts`; the runtime stage has production dependencies only and runs as the non-root `node` user. It has a health check, and no source maps or test tile.
+  - Start: `docker/start.sh` runs `dist/prepare.mjs` (`apps/api/scripts/prepare-production.ts`) as the database owner. That step provisions `mojgrad_app` with the same grants and timeouts as locally, runs `prisma migrate deploy` and seeds an empty database (`--if-empty`). It starts the Prisma CLI and the seed only when they have work (T-DEPLOY-04). The server then starts without the owner's credentials in its environment.
   - `render.yaml`: a Blueprint for one free web service with health check `/api/health`, deploying only after the GitHub checks pass.
 - **One origin:** the API serves the built web app (`WEB_DIST_DIR`, `core/http/web-app.ts`) with its CSP and headers. The rules live in `packages/shared/src/web-security.ts`, and `vite preview` sends the same headers, so the e2e suite runs under the production CSP. Hashed assets are cached as immutable; `index.html` revalidates.
 - **Storage and mail:**
@@ -233,17 +233,19 @@ Built for the owner's Q7 answer, free hosting: Render's free plan and Neon's fre
   - `pg_dump` as the owner cannot read the `pgboss` and `ratelimit` schemas, which `mojgrad_app` owns. Dumps exclude them; they rebuild themselves.
   - An empty Docker build argument replaced the map defaults with an empty string, so `map-config.ts` now treats empty as unset.
   - T-NOTIF-E2E-01 read the bell's count before it had loaded (expected 1, got 3). The starting count now comes from the API.
+  - With Render's free plan imitated locally (512 MB, 0.1 CPU), a start with nothing to do took 156 s. The Prisma CLI needed most of it to report "No pending migrations to apply", and the seed process needed 17 s to find the data. Every wake-up from sleep pays that. The start step now reads `_prisma_migrations` and the cities table itself and starts neither process when there is nothing to do; the same start then took 32 s. The skip rule copies how `prisma migrate deploy` 7.10.1 behaved against a throwaway database (a failed migration still reaches the CLI and stops the start with P3009).
 - **Tests (2026-12-06):**
   - Lint and typecheck (incl. e2e) clean.
-  - Unit 194: shared 115 (incl. T-DEPLOY-01), API 48 (incl. T-DEPLOY-03, T-MAIL-02/03, T-ABUSE-05), web 31.
-  - Integration: 223 in 17 files (incl. T-DEPLOY-02, T-STORE-01/02). The new file with T-ABUSE-06, written after that run, passed on its own (1 of 1). The 18 files have not run together.
+  - Unit 199: shared 115 (incl. T-DEPLOY-01), API 53 (incl. T-DEPLOY-03/04, T-MAIL-02/03, T-ABUSE-05), web 31.
+  - Integration: 224 in 18 files, all passed (incl. T-DEPLOY-02, T-STORE-01/02 and T-ABUSE-06), run again after Docker Desktop was restarted.
   - Playwright, first run of the whole suite on both projects: 89 passed, 56 skipped by design, 1 failed (T-NOTIF-E2E-01, fixed above; the spec then passed on its own). No CSP violations.
-  - The second full run was cut short. Docker Desktop shut down at 15:39 while the suite ran (no Docker command was running from this session then), taking the test database with it. The first 67 of 146 tests ran without a failure. The 68th (visual capture, admin @390) got HTTP 500 `INTERNAL_ERROR` from the API while the database was gone. The run was stopped there, and the full suite has not been re-run since the fix.
+  - The second full run was cut short. Docker Desktop shut down at 15:39 while the suite ran (no Docker command was running from this session then), taking the test database with it. The first 67 of 146 tests ran without a failure. The 68th (visual capture, admin @390) got HTTP 500 `INTERNAL_ERROR` from the API while the database was gone. The run was stopped there.
+  - Third full run, after Docker Desktop was restarted: 90 passed, 56 skipped by design, 0 failed (16.4 min, both projects). No CSP violations. The e2e stack runs the API from source, so the later start-step change does not affect it.
   - By hand, against a throwaway local Postgres 17 with a non-superuser owner: the production bundles' first start (role, 4 migrations, demo seed, 7 s), the smoke script, only `mojgrad_app` connected, an idempotent second start (3 s), the restore drill (`OPERATIONS.md` §6.3) and `npm run demo:reset` with its three refusals.
   - `npm run build` passes.
+  - The Docker image, built from the pinned base image (308 s, 943 MB) and run locally through the steps of the CI `docker` job, also with Render's free plan imitated: all checks passed. Numbers and details in `TESTING.md` §4.3e and `OPERATIONS.md` §2.
 - **Not built or not verified:**
-  - Building and running the Docker image (the base image has not been downloaded on this machine).
-  - The CI `docker` job, which runs after a push.
-  - Everything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1.5), including the proxy hop count.
+  - The CI `docker` job on GitHub's runner, which runs after a push.
+  - Everything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1.5), including the proxy hop count and the real start and wake-up times.
   - The manual rehearsal on the presentation machine, and anything on a real phone.
   - Lighthouse was not re-run.

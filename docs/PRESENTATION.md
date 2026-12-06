@@ -18,7 +18,7 @@ The final presentation (spec §38) shows the 17-step scenario from `USER_FLOWS.m
 
 **On the day**
 
-- [ ] At least 2 minutes before you need it, open the site. That wakes the Render service (about a minute) and the Neon database (§4).
+- [ ] At least 5 minutes before you need it, open the site. That wakes the Render service and the Neon database (§4).
 - [ ] Sign in to the three browser profiles (§3) and open the starting pages.
 - [ ] Keep one tab active: reload it every 10 minutes or so while you wait, because the service sleeps after 15 minutes without requests.
 - [ ] Have the e-mail inbox for the new account open on the phone.
@@ -89,10 +89,10 @@ Notes:
 
 ## 4. Timing and wake-up
 
-- Render's free service sleeps after 15 minutes without requests. The first request then takes about a minute, and the start sequence runs again (a few seconds, `OPERATIONS.md` §2).
+- Render's free service sleeps after 15 minutes without requests. Waking takes about a minute on Render's side, then the start sequence runs again. With Render's 0.1 CPU imitated locally that took about 30 s (`OPERATIONS.md` §2); the real time shows at the first rehearsal on Render, so adjust the numbers below to it.
 - Neon's database stops after 5 minutes without queries and starts again on the next one.
-- So: open the site at least 2 minutes early, keep a tab active while you wait, and don't leave a long gap between rehearsal and presentation without a reload.
-- If the site still doesn't answer after 3 minutes, switch to Plan B (§5) rather than wait.
+- So: open the site at least 5 minutes early, keep a tab active while you wait, and don't leave a long gap between rehearsal and presentation without a reload.
+- If the site still doesn't answer after 4 minutes, switch to Plan B (§5) rather than wait.
 
 ---
 

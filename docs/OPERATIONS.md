@@ -63,7 +63,7 @@ In the existing OAuth client (README, "Sign in with Google"), add the authorised
 6. **A report with a photo**: the photo shows (it is served from the database), the map shows tiles with the OpenStreetMap attribution, and the address search finds a street.
 7. **First backup** (§6.1).
 
-Checked so far (2026-12-06, `TESTING.md` §4.3e): the production bundles' start sequence against a local Postgres 17 with a non-superuser owner role (as on Neon), the smoke script, an idempotent restart, the restore drill (§6.3) and `npm run demo:reset`. Not checked until the first real deploy: building and running the Docker image (the base image has not been pulled on the development machine), the CI `docker` job (it runs after a push), Render's proxy hop count (§4), the Neon connection string with `channel_binding=require`, role creation on Neon, and Brevo's API from Render's addresses.
+Checked so far (2026-12-06, `TESTING.md` §4.3e): the Docker image, built from the pinned base image and run locally through the steps of the CI `docker` job against Postgres 17 with a non-superuser owner role (as on Neon), once as is and once with Render's free-plan memory and CPU imitated (§10). Also the restore drill (§6.3) and `npm run demo:reset`. Not checked until the first real deploy: the CI `docker` job on GitHub (it runs after a push), Render's proxy hop count (§4), the Neon connection string with `channel_binding=require`, role creation on Neon, Brevo's API from Render's addresses, and the real start and wake-up times on Render.
 
 ---
 
@@ -74,12 +74,19 @@ Render's free plan has no pre-deploy command and no shell, so the container prep
 1. `APP_ORIGIN` falls back to `RENDER_EXTERNAL_URL`.
 2. `node dist/prepare.mjs` (source: `apps/api/scripts/prepare-production.ts`) runs as the database owner (`MIGRATOR_DATABASE_URL`):
    - **Runtime role.** If `mojgrad_app` cannot sign in with `MOJGRAD_APP_PASSWORD`, it creates the role or sets that password. It grants data rights only: no DDL, the audit log and status history stay append-only, reports and users cannot be deleted. Statements time out after 15 s, an idle transaction after 10 s. After a restore it repairs the table grants.
-   - **Migrations.** `prisma migrate deploy` applies pending migrations, unless `MIGRATE_ON_START=false`.
-   - **Demo data.** With `SEED_DEMO_IF_EMPTY=true`, a database without cities gets the demo data (`--if-empty`), every demo account with `SEED_DEMO_PASSWORD`. A database with data is left alone (`already has data; skipped the demo seed`).
+   - **Migrations.** If every migration in the image is applied and none has failed, it logs `all 4 migrations already applied; skipped prisma migrate deploy` and does not start the Prisma CLI, which is slow to load on the free plan (§10). Otherwise `prisma migrate deploy` applies the pending migrations, or stops at a failed one (below). `MIGRATE_ON_START=false` skips this step.
+   - **Demo data.** With `SEED_DEMO_IF_EMPTY=true`, a database without cities gets the demo data (`--if-empty`), every demo account with `SEED_DEMO_PASSWORD`. A database with data is left alone, without starting the seed (`already has data; skipped the demo seed`).
    - It prints only the runtime role's connection string, which `start.sh` captures. Progress goes to the log.
 3. The server starts with the runtime connection string. `start.sh` first removes the owner's connection string, the runtime password and the demo password from its environment (`env -u`), so the running app never holds DDL rights.
 
-Measured locally on 2026-12-06: the first start took 7 s (role, 4 migrations, demo seed), a later start 3 s. Every wake-up from sleep runs the sequence again (§10).
+Measured locally on 2026-12-06 with the built image against Postgres 17 (`TESTING.md` §4.3e), until `/api/health/ready` answered:
+
+| Start | As is | Render's free plan imitated (`--memory 512m --cpus 0.1`) |
+|---|---|---|
+| First start (role, 4 migrations, demo seed) | 11 s | 134 s |
+| Later start or wake-up (nothing to migrate or seed) | 1.5 s | 32 s |
+
+Docker's CPU limit only imitates Render's 0.1 CPU, and the machine was busy with other work during some runs, so treat these as a rough guide. The real times on Render are measured after the first deploy (§1.5). Before the start step skipped idle work, a later start took 156 s with the limits, most of it in the Prisma CLI finding nothing to apply. What remains is mostly the API loading its modules: 21 to 80 s with the limits across eight runs. Every wake-up from sleep runs the sequence again (§10).
 
 **Migrations must work with the version still serving.** Render keeps the old instance serving until the new one passes the health check (`/api/health`). The new container migrates before that, so the old code briefly runs on the new schema, and keeps running on it if the new version fails to start. So:
 
@@ -204,14 +211,14 @@ The drill found one bug, fixed before this record. On a database without the rat
 
 ## 7. Base image and dependencies
 
-- The `Dockerfile` uses `node:24-bookworm-slim` by tag. Pin its digest the first time you build the image (this downloads it):
+- The `Dockerfile` pins `node:24-bookworm-slim` by the digest of its multi-platform index. It was pinned on 2026-12-06 (Node 24.23.0, image built 2026-12-01). Render builds the linux/amd64 image from it. A pinned digest never changes, so the image gets Node and Debian security fixes only when you move the digest forward. Do that when Node 24 or Debian 12 has a security release, and at least monthly. To move it forward (this downloads the image):
 
 ```powershell
 docker pull node:24-bookworm-slim
 docker inspect --format "{{index .RepoDigests 0}}" node:24-bookworm-slim
 ```
 
-  Put the result into the Dockerfile as `ARG NODE_IMAGE=node:24-bookworm-slim@sha256:…`. Move the digest forward when Node 24 has a security release, and let CI build and smoke-test the new image before Render deploys it. Without a pinned digest, Render may reuse a cached base image; "Clear build cache & deploy" pulls a fresh one.
+  The second command prints `node@sha256:…`. Put the new digest after `@sha256:` in the Dockerfile's `ARG NODE_IMAGE` line, update the date and Node version in the comment above it, and let the CI `docker` job build and smoke-test the image before Render deploys it.
 - npm dependencies stay within the version pins in `CLAUDE.md` and `ARCHITECTURE.md` §5 (for example Prisma 7.10.1, TypeScript 6.0.3, ESLint 9, Leaflet 1.9.4). Run `npm audit --omit=dev` and `npm outdated` monthly. Every update goes through CI, including the Docker job, before it is deployed.
 
 ---
@@ -260,7 +267,7 @@ Copy the relevant log lines from Render while they are still there, and write do
 
 | Limit | Effect | What we do |
 |---|---|---|
-| Render: 512 MB memory, 0.1 CPU | CPU-heavy work such as photo processing is slow (not measured on Render yet) | Enough for a demo; a paid instance is the fix |
+| Render: 512 MB memory, 0.1 CPU | Everything CPU-bound is slow. Imitated locally (§2): a 12-megapixel photo takes 5 to 9 s to process (0.4 s without the limit), a wake-up runs the start sequence again (about 30 s), and the API uses about 120 MiB of memory at rest. Not measured on Render yet | Enough for a demo; a paid instance is the fix |
 | Render: sleeps after 15 minutes without requests, waking takes about a minute | The first visitor waits, and every wake-up runs the start sequence (§2) again | Open the site a few minutes before you need it (`PRESENTATION.md` §1) |
 | Render: no persistent disk, no shell, no pre-deploy command | | Photos in Postgres, preparation at start, SQL through Neon's editor |
 | Render: monthly free instance hours | A service kept awake all the time uses them up | Don't keep it awake with an uptime pinger |

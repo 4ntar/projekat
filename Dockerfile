@@ -5,8 +5,9 @@
 #   build    every dependency; builds the API bundles (server, prepare, seed) and the web app
 #   runtime  the API's production dependencies, the bundles, the migrations and the start script
 #
-# Node 24 LTS on Debian 12 (slim). Pin the digest when you update it (docs/OPERATIONS.md §7).
-ARG NODE_IMAGE=node:24-bookworm-slim
+# Node 24 LTS on Debian 12 (slim), pinned by the digest of its multi-platform index (linux/amd64 and
+# arm64). Pinned 2026-12-06 (Node 24.23.0). Moving it forward: docs/OPERATIONS.md §7.
+ARG NODE_IMAGE=node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 
 FROM ${NODE_IMAGE} AS base
 WORKDIR /app

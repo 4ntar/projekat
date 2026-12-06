@@ -277,7 +277,7 @@ Open questions for these plans are Q12–Q15 in ARCHITECTURE §16; the defaults 
   - Backups: a manual dump plus Neon's point-in-time restore, not a scheduled job. The restore drill ran on a local Postgres 17 copy (`OPERATIONS.md` §6.3).
   - Deploy gate: Render deploys a `main` commit only after its GitHub checks pass, including the new CI `docker` job (build, smoke test, runtime-role and restart checks). Pushing to `main` needs the owner's OK, which is the manual approval.
   - Docs: README, `OPERATIONS.md`, `PRESENTATION.md`, ARCHITECTURE §6.2, ADR 024 and §17 (known limitations, future improvements). Presentation: `PRESENTATION.md` and `npm run demo:reset`.
-  - Not done: building the image locally (the base image has not been downloaded), the first real deploy, and the manual rehearsal on the presentation machine.
+  - Not done: the first real deploy and the manual rehearsal on the presentation machine. The image was built and smoke-tested locally on 2026-12-06 (`TESTING.md` §4.3e).
 
 ---
 

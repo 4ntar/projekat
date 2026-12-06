@@ -235,7 +235,7 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | Package | Latest seen | Pin | Why / notes |
 |---|---|---|---|
 | express | 5.3.0 | ^5.3 | Rejected promises reach the error handler natively. path-to-regexp v8 syntax. |
-| prisma, @prisma/client, @prisma/adapter-pg | **8.0.0-rc.36** tagged `latest` / 7.10.1 | **7.10.1 (exact, all three)** | Prisma 7: `prisma-client` generator with an explicit `output`, `prisma.config.ts` holds connection and seed settings, **a driver adapter is required**, env vars are not auto-loaded, ESM only, `migrate dev` no longer seeds or generates. Since Phase 13 the `prisma` CLI is a production dependency: the container runs `prisma migrate deploy` when it starts (ADR 024). |
+| prisma, @prisma/client, @prisma/adapter-pg | **8.0.0-rc.36** tagged `latest` / 7.10.1 | **7.10.1 (exact, all three)** | Prisma 7: `prisma-client` generator with an explicit `output`, `prisma.config.ts` holds connection and seed settings, **a driver adapter is required**, env vars are not auto-loaded, ESM only, `migrate dev` no longer seeds or generates. Since Phase 13 the `prisma` CLI is a production dependency: the container runs `prisma migrate deploy` when it starts and a migration is pending (ADR 024). |
 | pg | 8.23.1 | ^8.23 | Driver for the adapter. Configure pool timeouts explicitly (Prisma 7 inherits pg's no-timeout default). |
 | zod | 4.6.7 | ^4.6 | Validation plus the OpenAPI source |
 | argon2 | 0.45.2 | ^0.45 | Argon2id with PHC strings and `needsRehash`. Fallback: `@node-rs/argon2` 2.2.2. |
@@ -903,10 +903,11 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 
 **Hosting and operations** (ADR 024, `OPERATIONS.md`)
 
-- **Free plans.** The service sleeps after 15 minutes without requests and takes about a minute to wake. It has 512 MB of memory and 0.1 CPU. Neon caps storage per project, and photos are stored in the database.
+- **Free plans.** The service sleeps after 15 minutes without requests and takes about a minute to wake. It has 512 MB of memory and 0.1 CPU: with those limits imitated locally, a wake-up adds about 30 s for the start sequence and a 12-megapixel photo takes 5 to 9 s to process (`OPERATIONS.md` §2, §10). Neon caps storage per project, and photos are stored in the database.
+- **A large image.** The image is 943 MB, most of it Prisma: the runtime client, and the CLI with what it brings (Prisma Studio, PGlite, effect, TypeScript), which the container needs for migrations at start.
 - **One process.** Background jobs run inside the API process (§6.2). The general per-address request limit is counted in memory per process; the abuse limits are durable in Postgres.
 - **Backups by hand.** A dump before each presentation and before risky deploys, plus Neon's point-in-time restore. There are no scheduled encrypted backups and no alerting (`DATABASE_DESIGN.md` §14).
-- **Not deployed yet.** These wait for the first real deploy (`OPERATIONS.md` §1.5): building and running the Docker image, the CI Docker job, Render's proxy hop count, Brevo from Render's addresses, and role creation on Neon.
+- **Not deployed yet.** These wait for the first real deploy (`OPERATIONS.md` §1.5): the CI Docker job on GitHub, Render's proxy hop count, Brevo from Render's addresses, role creation on Neon, and the real start and wake-up times. The image itself was built and run locally (`TESTING.md` §4.3e).
 - **E-mail.** No domain of our own, so without SPF/DKIM some inboxes file messages as spam. Brevo's free plan sends 300 e-mails a day.
 - **Third-party services.** Map tiles come from the public OpenStreetMap servers and addresses from the public Nominatim. That suits a demo; a real deployment needs its own tile and geocoding capacity (§11).
 
@@ -932,7 +933,7 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 
 ### 17.2 Future improvements
 
-- **Hosting:** a paid instance or a small VPS (no sleep, more CPU); S3-compatible object storage for photos behind a CDN; a separate worker process; scheduled encrypted backups with retention tiers and short-interval point-in-time restore (`DATABASE_DESIGN.md` §14); error tracking and uptime alerts; a domain of our own with SPF, DKIM and DMARC.
+- **Hosting:** a paid instance or a small VPS (no sleep, more CPU); a faster API start on small instances (bundle the dependencies so fewer modules load) and migrations from a separate image, so the runtime image drops the Prisma CLI; S3-compatible object storage for photos behind a CDN; a separate worker process; scheduled encrypted backups with retention tiers and short-interval point-in-time restore (`DATABASE_DESIGN.md` §14); error tracking and uptime alerts; a domain of our own with SPF, DKIM and DMARC.
 - **The rest of the Phase 12 backlog** (`IMPLEMENTATION_PLAN.md`): City Health Index, e-mail notifications with preferences and digests, Web Push, English localisation with groundwork for hr / sr-Latn / sr-Cyrl, open-data exports, share previews, dark mode, TOTP for staff.
 - **Institutions:** onboarding real institutions with verification of the institution and its staff; links to municipal systems.
 - **News:** official external feeds, headline and link only, once permission is recorded (§11.3).

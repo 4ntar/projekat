@@ -132,10 +132,11 @@ jobs:
           if docker exec mojgrad sh -c 'tr "\0" "\n" < /proc/1/environ' | grep -qE '^(MIGRATOR_DATABASE_URL|MOJGRAD_APP_PASSWORD|SEED_DEMO_PASSWORD)='; then
             echo "the API process still has owner credentials in its environment"; exit 1
           fi
-      - name: A restart keeps the data (no second seed)
+      - name: A restart keeps the data and starts neither the Prisma CLI nor the seed
         run: |
           docker restart mojgrad
           bash scripts/docker-smoke.sh http://localhost:10000
+          docker logs mojgrad 2>&1 | grep -q "already applied; skipped prisma migrate deploy"
           docker logs mojgrad 2>&1 | grep -q "already has data; skipped the demo seed"
       - name: Container logs
         if: always()

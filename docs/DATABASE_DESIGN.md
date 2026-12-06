@@ -817,7 +817,7 @@ See ARCHITECTURE §12 for the PostGIS path. Location validation, in order: (1) i
 - `prisma migrate dev` (local) creates migrations. Hand edits add §5 SQL. Migrations are reviewed in PRs.
 - `prisma migrate deploy` runs in CI/CD against staging and production, using the **migrator** role.
 - Prisma 7 specifics: `prisma.config.ts` holds `datasource.url = env("MIGRATOR_DATABASE_URL")` (the CLI connects as the owner), the schema path and the seed command. `migrate dev` no longer seeds or generates, so the scripts call `prisma generate` and `prisma db seed` explicitly. `env()` throws when the variable is missing, so the Docker build passes a placeholder URL to `prisma generate` (nothing connects).
-- **Hosted demo** (Neon, ADR 024): migrations run when the container starts (`prisma migrate deploy` in `apps/api/scripts/prepare-production.ts`), as Neon's database owner. They must stay backward compatible with the version still serving (`OPERATIONS.md` §2).
+- **Hosted demo** (Neon, ADR 024): migrations run when the container starts and one is pending (`prisma migrate deploy` from `apps/api/scripts/prepare-production.ts`), as Neon's database owner. They must stay backward compatible with the version still serving (`OPERATIONS.md` §2).
 - **Roles** (locally created by `docker/postgres/init/01-roles-and-databases.sh`):
 
 | Role | Privileges | Used by |
