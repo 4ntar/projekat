@@ -1,6 +1,6 @@
 # MojGrad.ba — Implementation Plan
 
-Status: **proposed** (2026-11-29). Approval of this plan is the gate for writing application code.
+Status: **approved** by the owner („uradi sav projekat"); Phases 0–13 are built (`PROGRESS.md`). Written 2026-11-29; approval was the gate for writing application code.
 
 ---
 
@@ -268,6 +268,16 @@ Open questions for these plans are Q12–Q15 in ARCHITECTURE §16; the defaults 
 | Deployment | Production Dockerfiles (multi-stage), `docker-compose.prod.yml` (Caddy, API, optional Postgres), Caddyfile with CSP and headers, S3 storage driver, migration step with the migrator role, backup job + restore drill, deploy workflow (manual approval) |
 | Docs | README (setup, env, migrations, seed, tests, troubleshooting on Windows), `OPERATIONS.md` (backup/restore, rotation, incidents), final architecture/ERD/use-case/lifecycle/auth diagrams, performance results, known limitations, future improvements (spec §35) |
 | Presentation | Demo-scenario rehearsal script, a reset-demo command (re-seed + fixed accounts), a backup plan for presenting offline (local stack) |
+
+- **Status: built 2026-12-06, not deployed yet** (going live needs the owner's Neon, Render and Brevo accounts and a push; `OPERATIONS.md` §1). Q7 changed the target from a VPS to free hosting, so the deployment differs from the row above (ADR 024):
+  - One Docker image on Render's free plan serves the web app, `/api` and `/media` from one Node process with the CSP and headers (`core/http/web-app.ts`), instead of Caddy and `docker-compose.prod.yml`.
+  - Photos are stored in Postgres (`STORAGE_DRIVER=database`, table `media_objects`) because the free plan has no disk. No S3 driver.
+  - Mail goes through Brevo's HTTPS API (`MAIL_DRIVER=brevo`), because the free plan blocks SMTP ports.
+  - The migration step runs at container start as the database owner and also provisions the runtime role on Neon (`scripts/prepare-production.ts`): the free plan has no pre-deploy command.
+  - Backups: a manual dump plus Neon's point-in-time restore, not a scheduled job. The restore drill ran on a local Postgres 17 copy (`OPERATIONS.md` §6.3).
+  - Deploy gate: Render deploys a `main` commit only after its GitHub checks pass, including the new CI `docker` job (build, smoke test, runtime-role and restart checks). Pushing to `main` needs the owner's OK, which is the manual approval.
+  - Docs: README, `OPERATIONS.md`, `PRESENTATION.md`, ARCHITECTURE §6.2, ADR 024 and §17 (known limitations, future improvements). Presentation: `PRESENTATION.md` and `npm run demo:reset`.
+  - Not done: building the image locally (the base image has not been downloaded), the first real deploy, and the manual rehearsal on the presentation machine.
 
 ---
 

@@ -1,13 +1,16 @@
 // Map tile provider and shared marker art (docs/ARCHITECTURE.md §11.1). Tiles are fetched by
 // the browser directly with visible attribution; the provider is configurable per environment.
+import { DEFAULT_MAP_TILE_URL } from "@mojgrad/shared";
 import L from "leaflet";
 
-export const TILE_URL = import.meta.env.VITE_MAP_TILE_URL ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-export const TILE_ATTRIBUTION = import.meta.env.VITE_MAP_TILE_ATTRIBUTION ?? "&copy; OpenStreetMap contributors";
-export const MAX_ZOOM = Number(import.meta.env.VITE_MAP_MAX_ZOOM ?? 19);
+// The production CSP allows map images from this provider only (packages/shared/src/web-security.ts).
+// `||`, not `??`: an empty value (a blank Docker build argument) means "use the default".
+export const TILE_URL = import.meta.env.VITE_MAP_TILE_URL || DEFAULT_MAP_TILE_URL;
+export const TILE_ATTRIBUTION = import.meta.env.VITE_MAP_TILE_ATTRIBUTION || "&copy; OpenStreetMap contributors";
+export const MAX_ZOOM = Number(import.meta.env.VITE_MAP_MAX_ZOOM || 19);
 /** Plain-text attribution for maps that draw their own credit line (no HTML rendering anywhere). */
 export const TILE_ATTRIBUTION_TEXT = TILE_ATTRIBUTION.replace(/<[^>]*>/g, "").replaceAll("&copy;", "©").trim();
-export const TILE_ATTRIBUTION_URL = import.meta.env.VITE_MAP_TILE_ATTRIBUTION_URL ?? "https://www.openstreetmap.org/copyright";
+export const TILE_ATTRIBUTION_URL = import.meta.env.VITE_MAP_TILE_ATTRIBUTION_URL || "https://www.openstreetmap.org/copyright";
 
 const PIN_SVG = (fill: string, ring = "#fff") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80" width="40" height="50" aria-hidden="true">

@@ -25,6 +25,7 @@
     "db:deploy": "npm run db:deploy -w @mojgrad/api",
     "db:seed": "npm run db:seed -w @mojgrad/api",
     "db:reset": "npm run db:reset -w @mojgrad/api",
+    "demo:reset": "node scripts/reset-demo.mjs",
     "openapi": "npm run openapi -w @mojgrad/api",
     "e2e:stack": "node scripts/e2e-stack.mjs",
     "perf:bundle": "node apps/web/scripts/bundle-report.mjs"

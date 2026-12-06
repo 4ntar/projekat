@@ -1,0 +1,63 @@
+# Render Blueprint (ADR 024, docs/OPERATIONS.md §1). One free Docker web service in Frankfurt; the
+# database is Neon's free Postgres 17 (Render's free Postgres expires after 30 days).
+# Values marked sync: false are entered in the Render dashboard when the Blueprint is created.
+services:
+  - type: web
+    name: mojgrad
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Liveness only: a readiness check against the database would keep Neon awake around the clock.
+    healthCheckPath: /api/health
+    # Deploy a commit only after its GitHub checks (CI, including the Docker smoke test) pass.
+    autoDeployTrigger: checksPass
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - e2e/**
+        - "**/*.md"
+    envVars:
+      # APP_ORIGIN defaults to RENDER_EXTERNAL_URL (docker/start.sh). Add it only for a custom domain.
+      - key: COOKIE_SECURE
+        value: "true"
+      # Render's proxy appends the client address to X-Forwarded-For. Check it after the first deploy
+      # (docs/OPERATIONS.md §4) and raise the number only if sessions record a proxy address.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DEMO_MODE
+        value: "true"
+      # Neon's owner connection string with connection pooling off (direct), sslmode=require.
+      - key: MIGRATOR_DATABASE_URL
+        sync: false
+      # Password of the runtime role (mojgrad_app) that docker/start.sh provisions. Never typed by anyone.
+      - key: MOJGRAD_APP_PASSWORD
+        generateValue: true
+      - key: SEED_DEMO_IF_EMPTY
+        value: "true"
+      # Password of every demo account (at least 12 characters, not the one in the repository).
+      - key: SEED_DEMO_PASSWORD
+        sync: false
+      # Render's free plan blocks SMTP ports: mail goes through Brevo's HTTPS API (docs/OPERATIONS.md §3).
+      - key: MAIL_DRIVER
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      # The sender address verified in Brevo, e.g. "MojGrad.ba <prijave@example.org>".
+      - key: MAIL_FROM
+        sync: false
+      # Google sign-in stays off while these are empty. Redirect URI: <origin>/api/v1/auth/google/callback.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GEOCODER_PROVIDER
+        value: nominatim
+      # Identifies the application to Nominatim, e.g. "MojGrad.ba/1.0 (+https://mojgrad.onrender.com)".
+      - key: GEOCODER_USER_AGENT
+        sync: false
+      # A whole class behind one network address: room for everyone's page loads (docs/OPERATIONS.md §5).
+      - key: RATE_LIMIT_GLOBAL_PER_MINUTE
+        value: "1200"

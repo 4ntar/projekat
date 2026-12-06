@@ -16,7 +16,7 @@ export function createTestApp(overrides: Partial<NodeJS.ProcessEnv> = {}, inject
   const database: Database = createDatabase(config, logger);
   const clock = fixedClock("2026-11-29T12:00:00.000Z");
   const mailer = createMailer(config, logger);
-  const rateLimits = createRateLimits({ store: "memory", globalPerMinute: config.RATE_LIMIT_GLOBAL_PER_MINUTE });
+  const rateLimits = createRateLimits({ store: "memory", globalPerMinute: config.RATE_LIMIT_GLOBAL_PER_MINUTE, ipFactor: config.RATE_LIMIT_IP_FACTOR });
   const app = createApp({ config, logger, db: database.prisma, clock, mailer, rateLimits, ...inject });
   return { app, config, logger, db: database.prisma, clock, mailer, rateLimits, close: () => database.close() };
 }

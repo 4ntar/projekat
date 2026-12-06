@@ -1,7 +1,8 @@
 // Background jobs on pg-boss (docs/ARCHITECTURE.md §7.4). pg-boss lives in schema "pgboss", outside
-// Prisma's "public" schema. The runtime role (mojgrad_app) owns that schema but may not create
-// schemas in the database, so the schema is provisioned by the database setup
-// (docker/postgres/init) and pg-boss is told not to create it (`createSchema: false`).
+// Prisma's "public" schema. The runtime role (mojgrad_app) may not create schemas in the database,
+// so the database setup provisions it (locally docker/postgres/init, where mojgrad_app owns it; on a
+// managed host scripts/prepare-production.ts, which grants USAGE and CREATE on it) and pg-boss is
+// told not to create it (`createSchema: false`).
 import { PgBoss } from "pg-boss";
 import type { Logger } from "../logging/logger.ts";
 

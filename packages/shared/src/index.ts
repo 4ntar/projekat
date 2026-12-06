@@ -24,3 +24,4 @@ export * from "./schemas/auth";
 export * from "./schemas/places";
 export * from "./schemas/users";
 export * from "./zod-bs";
+export * from "./web-security";

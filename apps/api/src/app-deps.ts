@@ -10,7 +10,7 @@ export function resolveAppDeps(deps: AppDeps): ResolvedAppDeps {
   if (deps.storage && deps.geocoder) return deps as ResolvedAppDeps;
   return {
     ...deps,
-    storage: deps.storage ?? createStorage(deps.config),
+    storage: deps.storage ?? createStorage(deps.config, deps.db),
     geocoder: deps.geocoder ?? createGeocoder(deps.config, { db: deps.db, clock: deps.clock, logger: deps.logger }),
   };
 }

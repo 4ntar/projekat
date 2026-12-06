@@ -953,6 +953,17 @@ model GeocodeCache {
   @@map("geocode_cache")
 }
 
+/// Media bytes when STORAGE_DRIVER=database (hosts without a persistent disk, ADR 024). Keys are the
+/// storage keys of image variants ("reports/2026/12/<uuid>/800.webp"), never user file names.
+model MediaObject {
+  key         String   @id @db.VarChar(200)
+  contentType String   @map("content_type") @db.VarChar(100)
+  body        Bytes
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("media_objects")
+}
+
 // ───────────────────────── citizen initiatives (P2) ─────────────────────────
 
 model CitizenInitiative {

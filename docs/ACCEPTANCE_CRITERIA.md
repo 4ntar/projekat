@@ -1,6 +1,6 @@
 # MojGrad.ba — Acceptance Criteria
 
-Status: **proposed** (2026-11-29). Criteria are testable. "Verified by" points at test IDs (`TESTING.md`) or review steps. A feature is accepted only when **all** of its criteria and the global Definition of Done hold.
+Status: **approved** with the plan (written 2026-11-29). The checkboxes are ticked at the owner's final acceptance. Criteria are testable. "Verified by" points at test IDs (`TESTING.md`) or review steps. A feature is accepted only when **all** of its criteria and the global Definition of Done hold.
 
 ---
 

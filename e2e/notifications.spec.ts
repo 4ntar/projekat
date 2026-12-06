@@ -14,6 +14,13 @@ async function unread(page: Page): Promise<number> {
   return Number(name.match(/\d+/)?.[0] ?? 0);
 }
 
+/** The server's count. Right after a navigation the bell may not have loaded it yet and reads 0. */
+async function unreadOnServer(page: Page): Promise<number> {
+  const res = await page.request.get("/api/v1/notifications/unread-count");
+  expect(res.ok()).toBe(true);
+  return ((await res.json()) as { data: { count: number } }).data.count;
+}
+
 test("T-NOTIF-E2E-01 status change → badge → open → marked read", async ({ page, browser }) => {
   await signInApi(page, AUTHOR);
   const report = await createReport(page, {
@@ -22,7 +29,7 @@ test("T-NOTIF-E2E-01 status change → badge → open → marked read", async ({
     description: "Kontejneri kod zgrade su puni već sedam dana, smeće se gomila oko njih.",
   });
   await page.goto("/sarajevo");
-  const before = await unread(page);
+  const before = await unreadOnServer(page);
 
   const staff = await asUser(browser, "mirza.delic@demo.mojgrad.local");
   await advance(staff.page, report, [{ to: "VERIFIED" }]);

@@ -1,6 +1,6 @@
 # MojGrad.ba — Security & Privacy Design
 
-Status: **proposed** (2026-11-29). Scope: API, web app, data, infrastructure, integrations. The controls below map to spec §28 and the OWASP Top 10.
+Status: **approved** and built (written 2026-11-29, kept current with the code). Scope: API, web app, data, infrastructure, integrations. The controls below map to spec §28 and the OWASP Top 10.
 
 ---
 
@@ -252,7 +252,7 @@ Starting values. All are configurable and logged when they trigger.
 
 | Action | Limit | Key |
 |---|---|---|
-| Any API request | 300 / min | IP |
+| Any API request | 300 / min (hosted demo: 1200, `RATE_LIMIT_GLOBAL_PER_MINUTE`) | IP, in memory per process |
 | Login | see §3.5 | IP, IP+e-mail, e-mail |
 | Register | 5 / h | IP |
 | Forgot password | 3 / h per e-mail; 10 / h per IP | e-mail, IP |
@@ -267,6 +267,10 @@ Starting values. All are configurable and logged when they trigger.
 | Geocoder search / reverse | 20 / min per user or IP **and** a global 1 req/s provider queue | user/IP, global |
 | CSV export | 10 / h per user | user |
 
+**Per-network limits.** The limits keyed by IP alone (login attempts and failures per IP, register, forgot password per IP, create report per IP) count everyone behind one address together: a school's Wi-Fi or a carrier's NAT. For an event such as a presentation, `RATE_LIMIT_IP_FACTOR` (1 to 50, default 1) multiplies exactly these limits; limits per account and per e-mail address never change (T-ABUSE-05, `OPERATIONS.md` §5). The IP is `req.ip`, which trusts `TRUST_PROXY` proxy hops: on Render 1, because Render's proxy appends the connecting address to `X-Forwarded-For` rather than replacing the header. A higher value than the real number of proxies would let clients choose their IP, so it is raised only after the check in `OPERATIONS.md` §4.
+
+**Store.** Durable limits live in one Postgres table (`ratelimit.limits`). The API creates it once at startup, before any limiter uses it: when the limiters created it themselves, their simultaneous `CREATE TABLE IF NOT EXISTS` statements raced and crashed the process on a fresh or restored database (T-ABUSE-06).
+
 Additional anti-abuse measures:
 
 - New accounts (< 24 h old): links in comments are not linkified.
@@ -278,25 +282,25 @@ Additional anti-abuse measures:
 
 ## 9. Security headers
 
-**API responses (helmet):**
+**API and media responses (helmet, `/api` and `/media`):**
 
 ```
-Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none';frame-ancestors 'none'     (exactly this: helmet's useDefaults is off)
 X-Content-Type-Options: nosniff
 Referrer-Policy: strict-origin-when-cross-origin
 Cross-Origin-Resource-Policy: same-origin
 Cache-Control: private, no-store            (personalised responses)
-(x-powered-by disabled)
+(helmet's other default headers; x-powered-by disabled)
 ```
 
-**SPA (Caddy):**
+**Web app** (served by the API from `WEB_DIST_DIR` on the hosted demo, and by `vite preview` for the E2E suite and Lighthouse; one source: `packages/shared/src/web-security.ts`):
 
 ```
 Content-Security-Policy:
   default-src 'self';
   script-src 'self';
-  style-src 'self' 'unsafe-inline';          # runtime-injected styles (toasts, motion); revisit with nonces in P2
-  img-src 'self' data: blob: https://tile.openstreetmap.org <media-cdn> <tile-provider>;
+  style-src 'self' 'unsafe-inline';          # runtime-injected styles (toasts, motion, Leaflet); nonces are a later hardening
+  img-src 'self' data: blob: <tile host>;    # exactly the host of VITE_MAP_TILE_URL ({s} subdomains become *.)
   font-src 'self';
   connect-src 'self';
   worker-src 'self';
@@ -305,25 +309,28 @@ Content-Security-Policy:
   base-uri 'self';
   form-action 'self';
   object-src 'none';
-  upgrade-insecure-requests
-Strict-Transport-Security: max-age=31536000; includeSubDomains   (preload after a stable period)
-Permissions-Policy: geolocation=(self), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+  upgrade-insecure-requests                  (https origins only)
+Strict-Transport-Security: max-age=31536000; includeSubDomains   (https origins only; preload after a stable period)
+Permissions-Policy: geolocation=(self), camera=(self), microphone=(), payment=(), usb=(), browsing-topics=()
 Referrer-Policy: strict-origin-when-cross-origin
 Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
 X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Cache-Control: no-cache                      (index.html, sw.js, the manifest; /assets/* is public, max-age=31536000, immutable)
 ```
 
-Vite build: `build.modulePreload.polyfill = false`, so there are no inline scripts. Swagger UI (dev/staging only) is served with its own relaxed CSP on `/api/docs`.
+There is no inline script: Vite's modulepreload polyfill is off, the service worker registers from a module, and zod runs with `jitless: true` (no `new Function`). Paths with a file extension that do not exist answer 404 instead of the app shell, and dotfiles (`.vite/manifest.json`) are not served. Every Playwright test fails when the browser reports a CSP violation (`e2e/support/test.ts`), so the whole E2E suite runs under this policy. Swagger UI (development only) is served with its own relaxed CSP on `/api/docs`.
 
 ---
 
 ## 10. Secrets and configuration
 
-- All secrets come from the environment and are validated at boot. `.env` is git-ignored. `.env.example` lists every variable with safe placeholders.
-- Production: Docker secrets or host environment files (mode 600, root-owned), never baked into images. CI secrets live in GitHub Environments with required reviewers for production.
+- All secrets come from the environment and are validated at boot (an empty value counts as unset). `.env` is git-ignored. `.env.example` lists every variable with safe placeholders.
+- Hosted demo: secrets are Render environment variables, entered in the dashboard (`sync: false` in `render.yaml`) and never baked into the image (`.dockerignore` keeps `.env*` out of the build context). Render generates `MOJGRAD_APP_PASSWORD`; nobody types or sees it in normal operation. The start script passes the owner's connection string and the passwords only to the prepare step: the API process gets the runtime role's URL and nothing else (the CI `docker` job checks the API's environment).
 - `VITE_*` variables are **public** (embedded in the bundle). Never put secrets there. Tile keys must be domain-restricted.
-- Secret scanning: GitHub secret scanning and push protection where available. `gitleaks` in CI (P1).
-- Rotation runbook in `docs/OPERATIONS.md`: DB passwords, SMTP, S3 keys, provider keys, and a global "revoke all sessions" command.
+- Secret scanning: GitHub secret scanning and push protection once the repository is on GitHub. `gitleaks` in CI is not set up.
+- Rotation runbook: `OPERATIONS.md` §8 (database owner, runtime role, Brevo, Google, demo password, and ending every session).
 
 ---
 
@@ -378,9 +385,10 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 ## 13. Database security
 
 - Roles: `mojgrad_migrator` (DDL), `mojgrad_app` (DML, no UPDATE/DELETE on `audit_logs` and `report_status_history`, no DELETE on `reports` and `users`), and an optional `mojgrad_readonly`. The app never connects as superuser.
-- `ALTER ROLE mojgrad_app SET statement_timeout = '5s'` (analytics endpoints use a 15 s per-query override). `idle_in_transaction_session_timeout = '10s'`.
-- TLS to the DB in production (`sslmode=require` with CA verification; Prisma 7's adapter validates certificates).
-- Backups encrypted, access-restricted, and restore-tested monthly (`DATABASE_DESIGN.md` §14).
+- `ALTER ROLE mojgrad_app IN DATABASE … SET statement_timeout = '15s'` and `idle_in_transaction_session_timeout = '10s'`, set by `docker/postgres/init` locally and by the start step on the hosted database.
+- On the hosted demo the runtime role is created by the start step from the owner role (Neon's owner can create roles but is not a superuser); the API never connects as the owner.
+- TLS to the DB on the hosted demo: Neon requires it, and the runtime role's URL says `sslmode=verify-full`, so `pg` verifies Neon's certificate and host name.
+- Backups: a logical dump before each presentation and before risky deploys, kept off the server, plus Neon's point-in-time restore; restore drill in `OPERATIONS.md` §6.
 
 ---
 
@@ -389,7 +397,7 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 - `npm ci` with a committed lockfile. Critical packages pinned exactly (Prisma trio, TypeScript). Renovate PRs are grouped and run the full CI.
 - `npm audit --omit=dev --audit-level=high` blocks merges unless the advisory is reviewed and allow-listed with an expiry date.
 - GitHub Actions: third-party actions pinned by **commit SHA**; top-level `permissions: contents: read`; `pull_request` (not `pull_request_target`) for untrusted code; OIDC instead of long-lived cloud keys where possible.
-- Docker: official images pinned by digest; multi-stage builds (`npm ci --omit=dev` in the runtime stage); non-root `node` user; read-only root FS with explicit writable mounts; `HEALTHCHECK`; no secrets in layers.
+- Docker (`Dockerfile`): official `node:24-bookworm-slim`, pinned by tag until its digest is recorded (`OPERATIONS.md` §7); multi-stage build with `npm ci --omit=dev` in the runtime stage and dependency install scripts off (`--ignore-scripts`, as in development); the app runs as the non-root `node` user and its files are root-owned, so it cannot change them (a read-only root filesystem is not configured on Render); `HEALTHCHECK`; no secrets in layers or build arguments (only the public `VITE_*` values are build arguments); source maps and the test tile are removed from the image.
 
 ---
 
@@ -411,6 +419,8 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 3. **Eradicate and recover:** patch, redeploy, restore from backup if data integrity is affected.
 4. **Notify:** affected users and, where legally required, the data-protection authority. Document a timeline.
 5. **Learn:** post-incident review. Add regression tests.
+
+On the hosted demo these steps map to concrete actions (suspend the service, end every session, rotate a secret, restore a dump): `OPERATIONS.md` §9.
 
 ---
 

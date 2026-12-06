@@ -1,6 +1,6 @@
 # MojGrad.ba — REST API Design
 
-Status: **proposed** (2026-11-29). The OpenAPI 3.1 document is generated from code (§9). This file is the human-readable contract and the design rationale.
+Status: **approved** and built (written 2026-11-29, kept current with the code). The OpenAPI 3.1 document is generated from code (§9). This file is the human-readable contract and the design rationale.
 
 ---
 
@@ -8,7 +8,7 @@ Status: **proposed** (2026-11-29). The OpenAPI 3.1 document is generated from co
 
 | Topic | Convention |
 |---|---|
-| Base path | `/api/v1`. Health: `/api/health`, `/api/health/ready`. Docs: `/api/docs` (when enabled). |
+| Base path | `/api/v1`. Health: `/api/health`, `/api/health/ready`. Docs: `/api/docs` (when enabled). On the hosted demo the same process also serves the web app: any other GET returns `index.html` (the SPA's routes), files under `/assets/` are immutable, and a missing path with a file extension is a plain 404 (`SECURITY.md` §9). |
 | Format | JSON (`application/json; charset=utf-8`). Uploads use `multipart/form-data`. CSV export uses `text/csv`. |
 | Naming | Plural nouns, kebab-case paths (`/administrative-units`), camelCase JSON fields |
 | IDs | UUIDv7 strings. Reports also have a public `number` (integer) and a display `ref` (`SA-10042`). |
@@ -277,7 +277,7 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 | Method | Path | Auth | Description | Pri |
 |---|---|---|---|---|
 | POST | `/uploads/images?kind=EVIDENCE\|PROGRESS\|RESOLUTION\|FEEDBACK` | S (staff for PROGRESS/RESOLUTION) | multipart, single `file` ≤ 10 MB, JPEG/PNG/WebP/AVIF → `201 { imageId, kind, urls: { 400, 800, 1600 }, width, height, placeholder, expiresAt }`. The image stays PENDING until attached. | P0 |
-| GET | `/media/*` | — | Static or CDN delivery of variant files (not under `/api`). `Cache-Control: public, max-age=31536000, immutable`. | P0 |
+| GET | `/media/*` | — | Variant files (not under `/api`), served by the API from local disk (development, tests) or from the `media_objects` table (`STORAGE_DRIVER=database`, the hosted demo). Only `/<key>/<width>.webp` paths are looked up; anything else is 404. `Cache-Control: public, max-age=31536000, immutable`, an ETag (304 on revalidation) and the API's CSP `default-src 'none'`. | P0 |
 
 ### 5.10 Notifications (`/api/v1/notifications`)
 

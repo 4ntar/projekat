@@ -3,8 +3,9 @@ import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { cn as cnTables } from "cn/vite";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { DEFAULT_MAP_TILE_URL, tileImageSource, webSecurityHeaders } from "../../packages/shared/src/web-security.ts";
 import { isHashedAsset, isPublicReferenceRequest, NAVIGATE_FALLBACK_DENYLIST } from "./src/pwa/cache-policy.ts";
 
 // The e2e stack runs its own API (and database) on another port; dev uses :4000.
@@ -14,6 +15,12 @@ const apiProxy = {
   "/api": { target: apiTarget, changeOrigin: false },
   "/media": { target: apiTarget, changeOrigin: false },
 };
+
+// `vite preview` (what the e2e suite and Lighthouse run against) sends the production web headers, so
+// every E2E test runs under the production CSP. The dev server does not: its HMR client needs inline code.
+const envDir = fileURLToPath(new URL("../..", import.meta.url));
+const tileUrl = loadEnv("production", envDir, "VITE_").VITE_MAP_TILE_URL || DEFAULT_MAP_TILE_URL;
+const previewHeaders = webSecurityHeaders({ https: false, imageSources: [tileImageSource(tileUrl)] });
 
 // Fonts are not preloaded: measured in docs/PERFORMANCE.md (LCP unchanged, Speed Index ~0.3 s worse,
 // and Apple devices, which render SF Pro, would download ~150 kB of Inter they never use).
@@ -114,12 +121,12 @@ export default defineConfig({
       },
     }),
   ],
-  envDir: fileURLToPath(new URL("../..", import.meta.url)),
+  envDir,
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   server: { port: Number(process.env.MG_WEB_PORT ?? 5173), strictPort: true, proxy: apiProxy },
-  preview: { port: Number(process.env.MG_PREVIEW_PORT ?? 4173), strictPort: true, proxy: apiProxy },
+  preview: { port: Number(process.env.MG_PREVIEW_PORT ?? 4173), strictPort: true, proxy: apiProxy, headers: previewHeaders },
   build: {
     target: "es2022",
     sourcemap: true,

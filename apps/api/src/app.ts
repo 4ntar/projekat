@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { bosnianErrorMap } from "@mojgrad/shared";
+import { bosnianErrorMap, DEFAULT_MAP_TILE_URL, tileImageSource } from "@mojgrad/shared";
 import { z } from "zod";
 import express, { Router } from "express";
 import helmet from "helmet";
@@ -11,6 +11,7 @@ import { sessionMiddleware } from "./core/auth/session.ts";
 import type { Db } from "./core/db/database.ts";
 import { errorHandler, notFoundHandler } from "./core/errors/error-handler.ts";
 import { type AnyRoute, mountRoutes } from "./core/http/define-route.ts";
+import { createWebAppHandler } from "./core/http/web-app.ts";
 import { type Logger, scrubUrl } from "./core/logging/logger.ts";
 import { buildOpenApiDocument } from "./core/openapi/document.ts";
 import type { Mailer } from "./core/mail/mailer.ts";
@@ -74,17 +75,19 @@ export function createApp(input: AppDeps, routesOverride?: AnyRoute[]) {
     }),
   );
 
+  // API and media headers. The web app (when served from here) gets its own set (docs/SECURITY.md §9).
   app.use(
+    ["/api", mediaPath],
     helmet({
-      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      // Exactly the documented policy: without useDefaults: false, helmet merges in its page defaults.
+      contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
       crossOriginResourcePolicy: { policy: "same-origin" },
       referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     }),
   );
 
-  // Uploaded media (local driver): immutable variant files, outside /api (docs/API_DESIGN.md §5.9).
-  const media = deps.storage.staticHandler();
-  if (media) app.use(mediaPath, media);
+  // Uploaded media: immutable variant files, outside /api (docs/API_DESIGN.md §5.9).
+  app.use(mediaPath, deps.storage.staticHandler());
 
   app.use(express.json({ limit: "100kb" }));
 
@@ -124,6 +127,17 @@ export function createApp(input: AppDeps, routesOverride?: AnyRoute[]) {
   }
 
   app.use("/api", notFoundHandler);
+  // The built web app on the same origin (the Docker image; development uses Vite's dev server).
+  if (config.WEB_DIST_DIR) {
+    app.use(
+      createWebAppHandler({
+        distDir: config.WEB_DIST_DIR,
+        https: config.APP_ORIGIN.startsWith("https://"),
+        imageSources: [tileImageSource(config.VITE_MAP_TILE_URL ?? DEFAULT_MAP_TILE_URL)],
+        reservedPrefixes: ["/api", mediaPath],
+      }),
+    );
+  }
   app.use(errorHandler(logger));
   return app;
 }

@@ -1,6 +1,6 @@
 # MojGrad.ba — Testing & Quality Strategy
 
-Status: **proposed** (2026-11-29). Tools (versions verified in `ARCHITECTURE.md` §5.4): Vitest 5, Supertest 7, React Testing Library 16, MSW 3, Playwright 1.65, axe-core/playwright 4.14, Lighthouse CI 0.16.
+Status: **approved** and built (written 2026-11-29, kept current with the code). Tools (versions verified in `ARCHITECTURE.md` §5.4): Vitest 5, Supertest 7, React Testing Library 16, MSW 3, Playwright 1.65, axe-core/playwright 4.14, Lighthouse CI 0.16.
 
 ---
 
@@ -90,6 +90,24 @@ A fixture city at Sarajevo's coordinates with three hand-placed cells (A: two po
 
 Facts inserted straight into the database, the list read through the public profile. T-REC-02 „Prvi korak" ignores submitted, under review, rejected, duplicate, hidden and anonymous reports and counts a reopened one; „Riješeno uz tvoju pomoć" ignores hidden, anonymous and reopened reports and steps through levels 1, 5 and 20 at the exact counts; „Pouzdan izvor" ignores hidden accepted reports, counts a hidden duplicate against the share and ignores anonymous rejections; „Provjerivač" counts accepted feedback on different visible reports only (a later cycle on the same report counts once; declined, pending and hidden-report feedback do not count); „Organizator" ignores open, scheduled, cancelled and hidden initiatives. T-REC-03 your own list (`GET /users/me/recognitions`, `private, no-store`) equals the public one and stays available after the profile is made private, when the public profile answers 404 at once; the public profile is sent `private, no-cache`; own recognitions need a session; only keys and the level leave the server. The AC-PROF-02 test in `test/account.int.test.ts` also asserts the recognitions of its fixture.
 
+### 4.3e Hosting and production start (Phase 13)
+
+| ID | Where | What it protects |
+|---|---|---|
+| T-DEPLOY-01 | `packages/shared/src/web-security.test.ts` (unit) | The web app's CSP allows map images only from the configured tile host (`{s}` subdomains become `*.`, a bad host throws), forbids inline scripts, eval, framing and third-party connections, and adds HSTS and `upgrade-insecure-requests` only over https |
+| T-DEPLOY-02 | `test/hosting.int.test.ts` | The API serving a built web app: client-side routes get `index.html` with the web headers and `no-cache`; hashed assets are immutable for a year, the service worker is revalidated; a missing file with an extension is a plain 404, dotfiles are not served; `/api` and `/media` keep the API's own CSP |
+| T-DEPLOY-03 | `src/core/db/runtime-role.test.ts` (unit) | The runtime role's connection string keeps the owner's host, database and options, carries only the runtime role's credentials (a base64 password with `+`, `/`, `=` survives), and asks `pg` for full certificate verification |
+| T-STORE-01..02 | `test/hosting.int.test.ts` | Media in Postgres: an upload becomes one row per variant, served with immutable headers and an ETag (304); deleting an image removes its variants by prefix, the purge job clears expired uploads, unsafe keys are refused and `_` in a prefix is literal |
+| T-MAIL-02..03 | `src/core/mail/mailer.test.ts` (unit, local fake Brevo server) | The Brevo HTTPS driver sends one e-mail with the verified sender and the key in a header, checks the key at startup through the account endpoint without sending mail, reports Brevo's refusal by status, code and message without the key, and refuses to start without a key or with a plain-http API in production |
+| T-ABUSE-05 | `src/core/security/rate-limit.test.ts` (unit) | `RATE_LIMIT_IP_FACTOR` raises only the limits keyed by network address (including the sign-in failure ceiling per address); limits per account and per e-mail stay |
+| T-ABUSE-06 | `test/rate-limit-store.int.test.ts` | The Postgres rate-limit table is created once at startup, also when several processes start together, and the limiters work at once (the earlier per-limiter creation raced and crashed the API on a restored database) |
+
+**E2E under the production CSP.** `vite preview` sends the same headers as the hosted app, and the auto fixture `cspViolations` (`e2e/support/test.ts`) fails any test in which the browser reports a Content Security Policy violation.
+
+**Container.** The CI job `docker` builds the image and runs it against a fresh Postgres 17 with a Neon-like owner role; `scripts/docker-smoke.sh` checks the web app, its headers, the API and the demo data, then the job checks the connected roles, the API's environment and a restart (`ARCHITECTURE.md` §14). It runs once the repository is on GitHub.
+
+**Checked by hand on 2026-12-06** (local machine, Windows): the production bundles (`dist/prepare.mjs`, `dist/server.mjs`) against a throwaway Postgres 17 container with a non-superuser owner role: first start (role created, 4 migrations, demo seed, 7 s), smoke script green, only `mojgrad_app` connected, second start idempotent (3 s, no migration, no seed), the backup and restore drill (`OPERATIONS.md` §6), and `npm run demo:reset` with its three refusals. Not verified locally: building and running the Docker image itself (the base image has not been pulled), and anything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1 lists the checks after the first deploy).
+
 ### 4.4 Database constraint tests
 
 Direct SQL through the app role, asserting the DB rejects what the app should never send:
@@ -143,6 +161,7 @@ T-NEWS-01..07 and T-SSRF-* belong to external feed ingestion, which is deferred 
 | T-SSRF-01..04 | Feed URL resolving to `127.0.0.1`, `169.254.169.254`, `10.0.0.5`, or redirecting to a private IP | Blocked before connect. (The mock server's localhost address is allow-listed **only** under `NODE_ENV=test` via an explicit setting. A separate test proves that localhost is blocked without it.) |
 | T-GEO-01..03 | Geocoder 500, slow, or over the 1 rps budget | `503 GEOCODER_UNAVAILABLE` / `GEOCODER_BUSY`. The cache hit path needs no outbound call. |
 | T-MAIL-01 | SMTP failure on registration | User created. The job retries. Response unchanged (no enumeration leak). |
+| T-MAIL-02..03 | Brevo HTTPS API driver against a local fake (§4.3e) | One e-mail per call with the verified sender; startup key check without sending; refusals reported without the key |
 
 ### 4.7 Upload tests
 
@@ -198,7 +217,7 @@ Query by role and label (`getByRole`, `getByLabelText`), never by class names. N
 | `mobile-chromium` | Pixel 7 profile | Citizen mobile flows |
 | `mobile-webkit` | iPhone 15 profile | Safari quirks (file input, sticky footer, safe areas) |
 
-Setup: build web and API, migrate and seed `mojgrad_e2e`, start Mailpit and the mock news/geocoder servers, block third-party hosts. Authentication states are prepared once per role (`storageState`).
+Setup: build web and API, migrate and seed `mojgrad_e2e`, start Mailpit and the mock news/geocoder servers, block third-party hosts. Authentication states are prepared once per role (`storageState`). Every test runs under the production CSP and fails on a reported violation (§4.3e).
 
 ### 6.2 Specs
 
@@ -251,7 +270,7 @@ Runs on `desktop-chromium` (officer) and `mobile-chromium` (citizens) contexts i
 | News API unavailable | T-NEWS-01..05 |
 | Mobile report creation | E2E `report-create.spec.ts` on `mobile-chromium` and `mobile-webkit` |
 
-Additional security tests: T-CSRF-01..05 (missing token, wrong token, wrong Origin, missing Origin plus cross-site Fetch-Metadata, token from another session), T-CSRF-06 (integration: with `NODE_ENV=development` sign-in works from `127.0.0.1`, `192.168.x.x` and `10.x.x.x` origins with Gmail, Yahoo and organisation addresses; a foreign origin and the strict test configuration still get 403), T-CSRF-07 (unit: which origins count as local; `172.15`/`172.32`, `nip.io` names, `localhost.evil.example` and non-http schemes do not), T-SESSION-01..06 (idle expiry, absolute expiry, privileged timeouts, revocation on password or role change, fixation), T-MASS-01..04, T-XSS-01..03, T-ABUSE-01..04 (rate limits, duplicate content).
+Additional security tests: T-CSRF-01..05 (missing token, wrong token, wrong Origin, missing Origin plus cross-site Fetch-Metadata, token from another session), T-CSRF-06 (integration: with `NODE_ENV=development` sign-in works from `127.0.0.1`, `192.168.x.x` and `10.x.x.x` origins with Gmail, Yahoo and organisation addresses; a foreign origin and the strict test configuration still get 403), T-CSRF-07 (unit: which origins count as local; `172.15`/`172.32`, `nip.io` names, `localhost.evil.example` and non-http schemes do not), T-SESSION-01..06 (idle expiry, absolute expiry, privileged timeouts, revocation on password or role change, fixation), T-MASS-01..04, T-XSS-01..03, T-ABUSE-01..04 (rate limits, duplicate content), T-ABUSE-05..06 (per-network limit factor, Postgres limit store; §4.3e).
 
 ---
 
@@ -329,6 +348,8 @@ Phase 10 tooling: `apps/web/scripts/bundle-report.mjs` (budgets), `lighthouserc.
 ---
 
 ## 11. CI pipeline and quality gates
+
+**Built (2026-12-06):** `.github/workflows/ci.yml` has four jobs: `quality` (lint, typecheck, unit, OpenAPI drift), `integration` (Postgres 17 service), `build` (production build plus `npm audit --omit=dev --audit-level=high`) and `docker` (image build, start, smoke test, role and restart checks). Render deploys a commit only after these checks pass. E2E, secret scanning, Lighthouse and the coverage report from the target below are not in CI yet; the Playwright suite runs locally. The diagram is the target.
 
 ```mermaid
 flowchart LR

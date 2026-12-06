@@ -18,17 +18,25 @@ const schema = z.object({
   SESSION_COOKIE_NAME: z.string().min(1).default("mg_session"),
   COOKIE_SECURE: bool.default(false),
 
-  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  /** The built web app to serve from this process (the Docker image sets /app/apps/web/dist). Unset in development. */
+  WEB_DIST_DIR: z.string().optional(),
+  /** The map tile URL the web app was built with: the production CSP allows images from its origin. */
+  VITE_MAP_TILE_URL: z.string().optional(),
+
+  /**
+   * local: files on disk (development, tests); database: rows in Postgres, for hosts without a
+   * persistent disk such as Render's free plan (ADR 024). Object storage (S3) is not built.
+   */
+  STORAGE_DRIVER: z.enum(["local", "database"]).default("local"),
   STORAGE_LOCAL_DIR: z.string().default("./storage"),
   MEDIA_PUBLIC_PATH: z.string().default("/media"),
-  S3_ENDPOINT: z.string().optional(),
-  S3_REGION: z.string().optional(),
-  S3_BUCKET: z.string().optional(),
-  S3_ACCESS_KEY_ID: z.string().optional(),
-  S3_SECRET_ACCESS_KEY: z.string().optional(),
-  S3_PUBLIC_BASE_URL: z.string().optional(),
 
-  MAIL_DRIVER: z.enum(["smtp", "memory", "none"]).default("none"),
+  /** smtp: Mailpit or any SMTP relay; brevo: Brevo's HTTPS API (hosts that block SMTP ports, e.g. Render's free plan). */
+  MAIL_DRIVER: z.enum(["smtp", "brevo", "memory", "none"]).default("none"),
+  /** Brevo API key (Settings → SMTP & API → API keys); not the SMTP key. */
+  BREVO_API_KEY: z.string().optional(),
+  /** Brevo's API base; tests point it at a local fake. */
+  BREVO_API_URL: z.url().default("https://api.brevo.com/v3"),
   SMTP_HOST: z.string().default("localhost"),
   SMTP_PORT: z.coerce.number().int().default(1025),
   SMTP_SECURE: bool.default(false),
@@ -50,6 +58,11 @@ const schema = z.object({
 
   RATE_LIMIT_STORE: z.enum(["memory", "postgres"]).default("postgres"),
   RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().min(1).default(300),
+  /**
+   * Multiplies the per-network limits (sign-in attempts, registrations, password resets, new reports per
+   * address) for an event where many people share one network, e.g. a presentation on school Wi-Fi.
+   */
+  RATE_LIMIT_IP_FACTOR: z.coerce.number().int().min(1).max(50).default(1),
 
   JOBS_ENABLED: bool.default(true),
   NEWS_REFRESH_ENABLED: bool.default(false),
@@ -66,7 +79,9 @@ export type AppConfig = z.infer<typeof schema> & {
 };
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
-  const parsed = schema.safeParse(source);
+  // An empty value (`KEY=` in an env file or a blank field in a hosting dashboard) counts as unset,
+  // so the default applies.
+  const parsed = schema.safeParse(Object.fromEntries(Object.entries(source).filter(([, value]) => value !== "")));
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  • ${i.path.join(".") || "(root)"}: ${i.message}`);
     throw new Error(`Invalid environment configuration:\n${lines.join("\n")}`);
@@ -77,7 +92,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     if (!c.APP_ORIGIN.startsWith("https://")) throw new Error("APP_ORIGIN must be https in production");
     // The ID token is trusted because it comes straight from Google's token endpoint over TLS.
     if (c.GOOGLE_CLIENT_ID && !c.GOOGLE_TOKEN_URL.startsWith("https://")) throw new Error("GOOGLE_TOKEN_URL must be https in production");
+    if (c.MAIL_DRIVER === "brevo" && !c.BREVO_API_URL.startsWith("https://")) throw new Error("BREVO_API_URL must be https in production");
   }
+  if (c.MAIL_DRIVER === "brevo" && !c.BREVO_API_KEY) throw new Error("BREVO_API_KEY is required when MAIL_DRIVER=brevo");
   return {
     ...c,
     isProduction: c.NODE_ENV === "production",

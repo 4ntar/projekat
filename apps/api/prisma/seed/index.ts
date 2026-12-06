@@ -11,7 +11,9 @@
 //   npm run db:seed                          upsert the demo data (MIGRATOR_DATABASE_URL)
 //   npm run db:seed -- --fresh               empty all tables first (*_dev, *_test, *_e2e only)
 //   npm run db:seed -- --now=2026-11-30T12:00:00Z   fixed reference time for report dates (E2E, screenshots)
-//   npm run db:seed -- --allow-production-seed   required when NODE_ENV=production (demo hosting)
+//   npm run db:seed -- --allow-production-seed   required for the hosted demo (NODE_ENV=production or a
+//                                            *_demo database); its accounts use SEED_DEMO_PASSWORD
+//   npm run db:seed -- --if-empty            only when the database has no cities yet (container start)
 import { fileURLToPath } from "node:url";
 import { CATEGORY_CATALOG, TERMS_VERSION } from "@mojgrad/shared";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -152,9 +154,9 @@ async function seedInstitutions(
   return institutions;
 }
 
-async function seedUsers(db: PrismaClient, cities: Map<string, CityRef>, institutions: Map<string, InstitutionRef>) {
-  // One hash for every demo account keeps the seed fast; these are throwaway local credentials.
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
+async function seedUsers(db: PrismaClient, cities: Map<string, CityRef>, institutions: Map<string, InstitutionRef>, password: string) {
+  // One hash for every demo account keeps the seed fast.
+  const passwordHash = await hashPassword(password);
   const now = new Date();
 
   const upsertUser = async (u: { email: string; name: string; city: string; role?: "CITIZEN" | "MODERATOR" | "SUPER_ADMIN"; isProfilePublic?: boolean }) => {
@@ -209,19 +211,27 @@ async function main(): Promise<void> {
     // No .env file: rely on the real environment.
   }
   const args = new Set(process.argv.slice(2));
-  if (process.env.NODE_ENV === "production" && !args.has("--allow-production-seed")) {
-    throw new Error("Refusing to seed demo data with NODE_ENV=production. Pass --allow-production-seed for a demo deployment.");
-  }
   const url = process.env.MIGRATOR_DATABASE_URL;
   if (!url) throw new Error("MIGRATOR_DATABASE_URL is not set.");
   const database = new URL(url).pathname.slice(1);
+  // The hosted demo (docs/OPERATIONS.md): a production container, or a *_demo database reached from a
+  // laptop. It needs the explicit flag, and its demo accounts never get the password from this repo.
+  const hosted = process.env.NODE_ENV === "production" || database.endsWith("_demo");
+  if (hosted && !args.has("--allow-production-seed")) {
+    throw new Error(`Refusing to seed demo data into "${database}" (hosted demo). Pass --allow-production-seed for a demo deployment.`);
+  }
+  const password = hosted ? process.env.SEED_DEMO_PASSWORD ?? "" : DEMO_PASSWORD;
+  if (hosted && (password.length < 12 || password === DEMO_PASSWORD)) {
+    throw new Error("Set SEED_DEMO_PASSWORD (at least 12 characters, not the local demo password) for the hosted demo accounts.");
+  }
   // Report dates are relative to this reference time; pass --now for byte-identical runs.
   const nowArg = process.argv.slice(2).find((a) => a.startsWith("--now="));
   const now = nowArg ? new Date(nowArg.slice("--now=".length)) : new Date();
   if (Number.isNaN(now.getTime())) throw new Error(`Invalid ${nowArg}: use an ISO date such as --now=2026-11-30T12:00:00Z.`);
 
   if (args.has("--fresh")) {
-    await truncateAllTables(url, FRESH_ALLOWED_SUFFIXES);
+    // A hosted demo database may be rebuilt too, but only one named *_demo (truncate.ts refuses others).
+    await truncateAllTables(url, hosted ? [...FRESH_ALLOWED_SUFFIXES, "_demo"] : FRESH_ALLOWED_SUFFIXES);
     console.log(`Emptied all tables in ${database}.`);
   }
 
@@ -229,10 +239,15 @@ async function main(): Promise<void> {
   const db = new PrismaClient({ adapter: new PrismaPg(pool) });
   const started = performance.now();
   try {
+    // --if-empty (the container's first start): only a database without cities gets the demo data.
+    if (args.has("--if-empty") && (await db.city.count()) > 0) {
+      console.log(`${database} already has data; skipped the demo seed (--if-empty).`);
+      return;
+    }
     const cities = await seedCities(db);
     const categories = await seedCategories(db);
     const institutions = await seedInstitutions(db, cities, categories);
-    const users = await seedUsers(db, cities, institutions);
+    const users = await seedUsers(db, cities, institutions, password);
     const units = [...cities.values()].reduce((sum, c) => sum + c.units.size, 0);
     console.log(
       `Seeded ${database} in ${Math.round(performance.now() - started)} ms: ${cities.size} cities, ${units} units, ` +

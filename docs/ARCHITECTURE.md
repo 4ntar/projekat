@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | **Proposed. Awaiting the project owner's approval.** No application code exists yet. |
-| Date | 2026-11-29 |
+| Status | **Approved** by the owner and built in Phases 0–13 (`PROGRESS.md`). Kept current with the code. |
+| Date | 2026-11-29, last updated 2026-12-06 |
 | Source of truth for requirements | `PROJECT_SPEC.md` (spec §n refers to its sections) and its Addendum A |
-| Companion documents | `DATABASE_DESIGN.md`, `API_DESIGN.md`, `SECURITY.md`, `DESIGN_SYSTEM.md`, `USER_FLOWS.md`, `TESTING.md`, `IMPLEMENTATION_PLAN.md`, `ACCEPTANCE_CRITERIA.md` |
+| Companion documents | `DATABASE_DESIGN.md`, `API_DESIGN.md`, `SECURITY.md`, `DESIGN_SYSTEM.md`, `USER_FLOWS.md`, `TESTING.md`, `IMPLEMENTATION_PLAN.md`, `ACCEPTANCE_CRITERIA.md`, `PROGRESS.md`, `PERFORMANCE.md`, `ACCESSIBILITY.md`, `VISUAL_AUDIT.md`, `OPERATIONS.md`, `PRESENTATION.md` |
 
 ---
 
@@ -235,7 +235,7 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | Package | Latest seen | Pin | Why / notes |
 |---|---|---|---|
 | express | 5.3.0 | ^5.3 | Rejected promises reach the error handler natively. path-to-regexp v8 syntax. |
-| prisma, @prisma/client, @prisma/adapter-pg | **8.0.0-rc.36** tagged `latest` / 7.10.1 | **7.10.1 (exact, all three)** | Prisma 7: `prisma-client` generator with an explicit `output`, `prisma.config.ts` holds connection and seed settings, **a driver adapter is required**, env vars are not auto-loaded, ESM only, `migrate dev` no longer seeds or generates. |
+| prisma, @prisma/client, @prisma/adapter-pg | **8.0.0-rc.36** tagged `latest` / 7.10.1 | **7.10.1 (exact, all three)** | Prisma 7: `prisma-client` generator with an explicit `output`, `prisma.config.ts` holds connection and seed settings, **a driver adapter is required**, env vars are not auto-loaded, ESM only, `migrate dev` no longer seeds or generates. Since Phase 13 the `prisma` CLI is a production dependency: the container runs `prisma migrate deploy` when it starts (ADR 024). |
 | pg | 8.23.1 | ^8.23 | Driver for the adapter. Configure pool timeouts explicitly (Prisma 7 inherits pg's no-timeout default). |
 | zod | 4.6.7 | ^4.6 | Validation plus the OpenAPI source |
 | argon2 | 0.45.2 | ^0.45 | Argon2id with PHC strings and `needsRehash`. Fallback: `@node-rs/argon2` 2.2.2. |
@@ -247,11 +247,12 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | @asteasolutions/zod-to-openapi | 9.1.0 | ^9 | Peer zod ^4. OpenAPI 3.1 is generated from the same schemas the routes validate with. |
 | swagger-ui-express | 5.0.1 | ^5 | Spec §5 asks for Swagger. Disabled by default in production. |
 | pg-boss | 12.40.0 | ^12 | Postgres-backed jobs: cron, retries, a record of failed jobs (spec §33). No Redis. |
-| nodemailer | 10.6.1 | ^10 | SMTP. Mailpit in development; Brevo SMTP for real inboxes (owner decision 2026-12-05). |
+| nodemailer | 10.6.1 | ^10 | SMTP. Mailpit in development; Brevo SMTP for real inboxes (owner decision 2026-12-05). Hosts that block SMTP ports (Render's free plan) use the Brevo HTTPS API driver instead, written on the platform `fetch` (no SDK). |
 | fast-xml-parser | 5.12.1 | ^5 | RSS/Atom parsing with our own normalisation (the real feeds have locale-specific dates and relative links, §11.3). `rss-parser` was rejected: no release since 2023. |
-| @aws-sdk/client-s3 | 3.1179.0 | ^3 | S3-compatible storage driver (production) |
 | tsx | 4.23.15 | ^4 | Dev runner |
 | tsdown / esbuild | 0.23.7 / 0.28.2 | decided in the Phase 0 spike | Production bundle of the API, including workspace sources and the Prisma-generated client |
+
+Not used: an object-storage SDK (`@aws-sdk/client-s3` was planned for media). The hosted demo keeps media in Postgres (ADR 024), so no S3 driver was built.
 
 ### 5.4 Quality tooling
 
@@ -308,36 +309,38 @@ flowchart TB
 
 ### 6.2 Containers and deployment
 
+The hosted demo (Phase 13, ADR 024) runs on free plans: one Docker web service on Render and a Neon Postgres database, both in Frankfurt. Setup, secrets and procedures: `OPERATIONS.md`.
+
 ```mermaid
 flowchart LR
-  subgraph prod["Production (reference: one VM + Docker Compose)"]
-    caddy["Caddy<br/>TLS, HTTP/2-3, compression<br/>serves SPA build<br/>proxies /api, /media"]
-    apiC["api container<br/>Node 24, non-root<br/>ROLE=api (+worker)"]
-    pg[("postgres:17<br/>or managed Postgres")]
-    s3[("S3-compatible bucket")]
-    bk["backup job<br/>pg_dump → bucket"]
+  browser["Browser"] -->|HTTPS| edge
+  subgraph render["Render, free web service (Frankfurt)"]
+    edge["Render proxy<br/>TLS, compression"]
+    api["Docker container, user node<br/>Node 24: API + web app + media<br/>pg-boss jobs in process"]
+    edge --> api
   end
-  browser["Browser"] --> caddy
-  caddy --> apiC
-  apiC --> pg
-  apiC --> s3
-  bk --> pg
-  bk --> s3
+  api -->|"TLS, runtime role mojgrad_app"| neon[("Neon free Postgres 17 (Frankfurt)<br/>data and media_objects<br/>scales to zero")]
+  api -->|HTTPS API| brevo["Brevo (e-mail)"]
+  api -->|"HTTPS, at most 1 req/s"| nominatim["Nominatim (geocoding)"]
+  browser -->|"tiles, browser-direct"| osm["OpenStreetMap tiles"]
+  browser -->|"sign-in redirect"| google["Google (optional)"]
 ```
 
-- **Same origin.** The SPA and the API are served from one origin (`https://mojgrad.ba`, `/api/*` proxied). That removes CORS, makes `SameSite=Lax` cookies first-party, and keeps CSRF simple (`SECURITY.md` §4). In development, the Vite dev server proxies `/api` and `/media` to the API, so dev is same-origin too.
-- **Worker.** pg-boss workers run in the API process by default (`ROLE=all`). Setting `ROLE=api` / `ROLE=worker` splits them into two containers from the same image when load justifies it.
+- **Same origin.** One Node process serves the built web app (`WEB_DIST_DIR`, with its own headers and CSP, `SECURITY.md` §9), `/api` and `/media` from one origin, so there is no CORS, cookies are first-party and CSRF stays simple (`SECURITY.md` §4). Render terminates TLS and compresses responses; Caddy is not used on the hosted demo (amends ADR 002). In development the Vite dev server proxies `/api` and `/media` to the API, so dev is same-origin too.
+- **Start.** `docker/start.sh` runs `dist/prepare.mjs` as the database owner (it provisions the runtime role, applies migrations and seeds an empty database), then starts the API as the runtime role only; the owner's URL and the passwords leave the API's environment. Render's free plan has no pre-deploy command or shell, so this runs on every start and is idempotent.
+- **Worker.** pg-boss workers run inside the API process (`JOBS_ENABLED`). A separate worker process is not built.
+- **Free-plan limits** (Render docs, 2026-12): 512 MB and 0.1 CPU; the service sleeps after 15 minutes without traffic and the next request wakes it in about a minute; no persistent disk; a restart can happen at any time. Nothing is kept on local disk: media live in Postgres (`STORAGE_DRIVER=database`). Neon's free compute scales to zero after 5 minutes idle and wakes on the next connection.
 - **Environments.**
 
-| | Development | CI / test | Production |
+| | Development | CI / test | Hosted demo |
 |---|---|---|---|
-| Apps | `npm run dev` on the host (HMR) | built apps or Vite preview | Docker images |
-| DB | compose `postgres:17` (`mojgrad_dev`) | GitHub Actions service container (`mojgrad_test`) | managed or compose |
-| Mail | compose Mailpit (web UI on :8025), or Brevo SMTP to reach real inboxes (README) | `MAIL_DRIVER=memory` (integration), Mailpit service (E2E) | Brevo SMTP (`smtp-relay.brevo.com:587`, STARTTLS) with a verified sender |
-| Storage | local disk `./storage` | temp dir | S3-compatible |
-| Tiles | OSM standard (attribution) | **local blank tiles** (no third-party traffic) | configurable provider |
-| Geocoder | Nominatim via throttle | mock server | configurable provider |
-| News | demo plus enabled sources | mock server | enabled sources |
+| Apps | `npm run dev` on the host (HMR) | built apps or Vite preview; the Docker image in the `docker` job | Docker image on Render (`render.yaml`) |
+| DB | compose `postgres:17` (`mojgrad_dev`) | GitHub Actions service container (`mojgrad_test`; `mojgrad_demo` in the `docker` job) | Neon free Postgres 17 (`mojgrad_demo`) |
+| Mail | compose Mailpit (web UI on :8025), or Brevo SMTP to reach real inboxes (README) | `MAIL_DRIVER=memory` (integration), Mailpit service (E2E), a local fake Brevo (unit) | Brevo HTTPS API (`MAIL_DRIVER=brevo`) with a verified sender |
+| Storage | local disk `./storage` | temp dir, or Postgres (`T-STORE-*`) | Postgres table `media_objects` |
+| Tiles | OSM standard (attribution) | **local blank tiles** (no third-party traffic) | OSM standard (attribution); the CSP allows exactly the configured tile host |
+| Geocoder | Nominatim via throttle | mock server | Nominatim via throttle |
+| News | demo plus enabled sources | mock server | demo items and official announcements (external feeds off, Q4) |
 
 ### 6.3 Repository layout
 
@@ -750,7 +753,7 @@ Design: `NewsProvider` interface (RSS/Atom adapter with per-source parser option
 | Use | Provider | Rules we implement |
 |---|---|---|
 | Sign-in | Google (OpenID Connect) | Optional: on only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; the button is hidden otherwise (`/meta`). Authorization code + PKCE + state + nonce; the ID token comes straight from Google's token endpoint over TLS, so no signing-key download (OIDC Core 3.1.3.7). Only a verified e-mail links to an existing account. If Google is down, e-mail and password sign-in still works. Details: `SECURITY.md` §3.7. Tests use a local fake (`apps/api/test/helpers/fake-google.ts`, `e2e/support/fake-google.mjs`), never Google. |
-| E-mail | Brevo SMTP (`smtp-relay.brevo.com:587`, STARTTLS) | Plain SMTP through the existing nodemailer adapter, so any SMTP provider works by env alone. The API checks the connection at startup and logs „e-mail delivery ready" or the SMTP error code (never the credentials). Development and tests use Mailpit. Without the sender's own domain (SPF/DKIM), some inboxes may file messages as spam. |
+| E-mail | Brevo SMTP (`smtp-relay.brevo.com:587`, STARTTLS) | Plain SMTP through the existing nodemailer adapter, so any SMTP provider works by env alone. The API checks the connection at startup and logs „e-mail delivery ready" or the SMTP error code (never the credentials). Development and tests use Mailpit. Without the sender's own domain (SPF/DKIM), some inboxes may file messages as spam. On the hosted demo Render's free plan blocks SMTP ports, so `MAIL_DRIVER=brevo` sends through Brevo's HTTPS API (`POST /v3/smtp/email`, API key in a header) and the startup check calls `GET /v3/account`. Brevo's IP restriction must allow Render's addresses (`OPERATIONS.md` §3). Tests use a local fake Brevo server. |
 
 ---
 
@@ -768,23 +771,26 @@ Design: `NewsProvider` interface (RSS/Atom adapter with per-source parser option
 |---|---|
 | Logs | pino JSON to stdout: `time, level, msg, requestId, userId, method, route (pattern), status, durationMs`. Redaction covers `password`, `token`, `cookie`, `authorization`, `x-csrf-token` and e-mail fields. Query coordinates are rounded to 2 decimals. |
 | Request IDs | `X-Request-Id` on every response, and `requestId` in every Problem body, so a user can quote it to support |
-| Health | `GET /api/health` (liveness), `GET /api/health/ready` (DB `SELECT 1` with a 2 s timeout plus the migrations check) → 200/503. Used by Docker health checks. |
+| Health | `GET /api/health` (liveness), `GET /api/health/ready` (DB `SELECT 1` with a 2 s timeout) → 200/503. Render checks the liveness path (a database probe every few seconds would keep Neon awake); the image's `HEALTHCHECK` uses it too. Migrations are checked at start instead: the container stops if `prisma migrate deploy` fails. |
 | Metrics | Duration logged per request. An in-memory rolling p50/p95 per route, exposed to Super Admin at `/admin/sistem` (P1). |
 | External failures | Each integration call logs `{integration, outcome, durationMs}`. News source health is persisted. Geocoder errors become a friendly 503 Problem. |
 | Jobs | The pg-boss failed-job archive is visible to Super Admin, with retry and backoff per job type |
 | Shutdown | SIGTERM → stop accepting connections → drain (10 s) → stop pg-boss → disconnect Prisma |
-| Backups | Daily `pg_dump -Fc` to object storage. Retention: 7 daily, 4 weekly, 6 monthly. Encrypted at rest. Monthly restore drill into a scratch DB with a smoke test. Media bucket versioning. Managed DB: PITR as provided. (`DATABASE_DESIGN.md` §14) |
+| Backups | Hosted demo: Neon's point-in-time restore within the free plan's history window, plus a logical `pg_dump -Fc` (owner role, without the `pgboss` and `ratelimit` schemas) before each presentation and before risky deploys, kept off the server. Media are rows in the same dump. Restore drill: `OPERATIONS.md` §6, last run 2026-12-06 on a local Postgres 17 copy. Scheduled, encrypted backups with retention tiers (`DATABASE_DESIGN.md` §14) are not built. |
 
 ---
 
 ## 14. CI/CD
 
-GitHub Actions (third-party actions pinned by commit SHA):
+GitHub Actions (`.github/workflows/ci.yml`; actions are pinned by tag until the repository is on GitHub, then by commit SHA, `SECURITY.md` §14):
 
-1. **PR pipeline:** install (`npm ci`, cached) → lint → typecheck → unit → integration (service container `postgres:17`) → build → E2E (Playwright, built apps, seeded e2e DB, local tiles) → upload reports and screenshots as artifacts.
-2. **Main pipeline:** the PR pipeline, then build and push Docker images to GHCR, then Lighthouse CI on the preview build (recorded, not gating until baselines exist).
-3. **Deploy (manual approval):** pull images on the server, run migrations with the migrator role, rolling restart, then health-check gate.
-4. **Supply chain:** Dependabot or Renovate (grouped), `npm audit --omit=dev` in CI with an allow-list for reviewed advisories.
+1. **quality:** `npm ci` → Prisma generate → lint → typecheck → unit tests → OpenAPI drift check.
+2. **integration:** the API integration suite against a `postgres:17` service container with the same roles as local development.
+3. **build:** production build, then `npm audit --omit=dev --audit-level=high`.
+4. **docker:** builds the production image, starts it against a fresh `postgres:17` with a Neon-like owner role (CREATEROLE, no superuser), runs `scripts/docker-smoke.sh` (web app, headers, API, demo data), checks that only the runtime role is connected and that the API's environment holds no owner credentials, then restarts the container to prove that a second start keeps the data.
+5. **Deploy:** Render builds `main` from `render.yaml` only after the commit's checks pass (`autoDeployTrigger: checksPass`). Migrations run at container start, so they must stay backward compatible with the version still serving (`OPERATIONS.md` §2).
+
+Not in CI yet: the Playwright suite (it runs locally against the installed Chrome, `TESTING.md`) and Lighthouse CI (run by hand, `PERFORMANCE.md`). Dependency updates are manual: there is no Dependabot or Renovate configuration.
 
 ---
 
@@ -793,7 +799,7 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | ADR | Decision | Rationale |
 |---|---|---|
 | 001 | Modular monolith, one API process (+ in-process workers) | Spec §6. Lowest operational cost, clear module boundaries. |
-| 002 | Same-origin deployment behind Caddy | No CORS, first-party cookies, simple CSRF |
+| 002 | Same-origin deployment behind Caddy (amended by ADR 024: on the hosted demo the API serves the web app itself) | No CORS, first-party cookies, simple CSRF |
 | 003 | Custom DB-backed sessions (random 256-bit token, SHA-256 stored) | Revocation, session list, idle and absolute timeouts, hashed at rest. Express-session stores raw IDs. |
 | 004 | Origin check + per-session synchronizer CSRF token | Defense in depth beyond SameSite. Covers login CSRF. |
 | 005 | Shared zod schemas drive validation, forms and OpenAPI | One contract, no drift |
@@ -802,7 +808,7 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | 008 | lat/lng now, PostGIS-ready | Spec §5. §12 upgrade path. |
 | 009 | Denormalised counters with transactional maintenance | Feed sorting performance. Reconciled nightly (`DATABASE_DESIGN.md` §7). |
 | 010 | pg-boss for jobs, no Redis | Spec §5 (Redis only when needed). Failed-job history (spec §33). |
-| 011 | Local-disk / S3 storage driver | Spec §5 |
+| 011 | Local-disk / S3 storage driver (amended by ADR 024: local disk or Postgres; S3 not built) | Spec §5 |
 | 012 | Prisma 7.10.1, TS 6.0.3, ESLint 9 pinned | Verified compatibility (§5) |
 | 013 | Custom BottomSheet (no vaul) | vaul is unmaintained |
 | 014 | Headline-only news by default, official announcements as first-party source | Verified licensing situation (§11.3) |
@@ -815,6 +821,7 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | 021 | Brevo SMTP for real inboxes (2026-12-05) through the existing SMTP adapter, with a startup connection check | Owner's choice. No provider SDK, so switching providers is an env change. The startup check makes a wrong key visible at once instead of at the first registration. |
 | 022 | No 3D effects and a swoosh logo (2026-12-06): every CSS 3D shape is removed and nothing replaces it; the aurora stays; the logo mark becomes a swoosh that opens into a leaf, with a sparkle. Amends ADR 019. | Owner request. Details below. |
 | 023 | Development-only allowance for local-network origins in the origin guard (2026-12-06): with `NODE_ENV=development`, unsafe requests from `localhost`, `127.0.0.0/8`, `10/8`, `172.16/12` and `192.168/16` pass the origin check; every other environment still requires `Origin` = `APP_ORIGIN` | The owner opened the dev server through `127.0.0.1` and a LAN address (to test on a phone) and every sign-in failed with 403 `ORIGIN_NOT_ALLOWED`. Browsers set `Origin` to the page's own origin, so a public website cannot pass as a local address (only IP literals and `localhost` count; host names such as `*.nip.io` are refused). The per-session CSRF token and SameSite=Lax still apply, and every other environment keeps the strict check (`SECURITY.md` §4). |
+| 024 | Free hosting on Render and Neon (2026-12-06): one Docker web service serves the API, the web app and media on one origin; Neon's free Postgres 17; media in Postgres; e-mail through Brevo's HTTPS API; the container provisions the runtime role, migrates and seeds an empty database when it starts | Owner's answer to Q7 (free hosting, Render or Railway). Details below. |
 
 ### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
 
@@ -854,6 +861,18 @@ GitHub Actions (third-party actions pinned by commit SHA):
 
 ---
 
+### ADR 024: Free hosting on Render and Neon (2026-12-06)
+
+**Context.** The owner chose free hosting (Q7). Render's free web service (checked in Render's docs, 2026-12) runs Docker images but has no persistent disk, no pre-deploy command, no shell or one-off jobs, blocks outbound SMTP ports (25, 465, 587), sleeps after 15 minutes idle and may restart at any time. Render's own free Postgres expires 30 days after creation. Neon's free plan keeps a Postgres 17 database without expiry, scales the compute to zero after 5 minutes idle and lets the owner role create roles.
+
+**Decision.**
+- One Docker image (`Dockerfile`, `render.yaml`): the API process serves the built web app with its own security headers and CSP, `/api` and `/media`. No Caddy.
+- Neon free Postgres 17 in Frankfurt, next to the Render service. The container's start step (`apps/api/scripts/prepare-production.ts`) provisions the least-privilege role `mojgrad_app` with a generated password, applies migrations and loads the demo data into an empty database; the API then runs as `mojgrad_app` only.
+- Media in a Postgres table (`media_objects`, `STORAGE_DRIVER=database`): a demo's photos fit in the free plan's storage, while object storage would add a provider, a key and a bucket policy.
+- E-mail through Brevo's HTTPS API (`MAIL_DRIVER=brevo`), because SMTP ports are blocked.
+
+**Consequences.** The first request after an idle period waits about a minute (`PRESENTATION.md` tells the presenter to wake the app first). Restarts repeat the idempotent start step. Migrations run before the new version serves, so they must stay compatible with the version still running. The start step re-applies the append-only and no-delete grants after a restore. Another host or a paid plan needs no code change: the same image runs anywhere with `MIGRATOR_DATABASE_URL` and `MOJGRAD_APP_PASSWORD`, or with `DATABASE_URL` alone when migrations run elsewhere.
+
 ## 16. Open questions for the owner
 
 | # | Question | Default if no answer |
@@ -864,7 +883,7 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | Q4 | News: may the demo show headline + link from the verified official feeds (§11.3, excluding Tuzla), or should all external feeds stay off until permission is obtained? | Off. Demo items and official announcements only. |
 | Q5 | Photos: may I later download CC0/CC-BY city cover photos (Wikimedia Commons) with attribution, or will you supply your own? | Ask at Phase 3 with a concrete file list |
 | Q6 | Working cadence: a checkpoint for your review after each phase, or only at the P0 gate and the end? | After each phase |
-| Q7 | Will there be a real deployment (domain, VPS, managed DB), or is local plus CI enough for the course? | Answered 2026-12-05: free hosting (Render or Railway), Phase 13 |
+| Q7 | Will there be a real deployment (domain, VPS, managed DB), or is local plus CI enough for the course? | Answered 2026-12-05: free hosting (Render or Railway). Built in Phase 13 for Render and Neon (ADR 024). Going live needs the owner's accounts and secrets (`OPERATIONS.md` §1). |
 | Q8 | Which provider delivers e-mail to real inboxes? | Answered 2026-12-05: Brevo SMTP (ADR 021) |
 | Q9 | Nickname for people who sign in with Google: generated, or chosen? | Answered 2026-12-05: the person confirms or edits a suggestion (ADR 020) |
 | Q10 | Which sign-in methods? | Answered 2026-12-05: Google and e-mail with password; the same e-mail is one account (ADR 020) |
@@ -873,3 +892,50 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | Q13 | Are the names of an initiative's participants visible to everyone? | Default applied 2026-12-06: no. Everyone sees the count, the organiser sees display names (never e-mails). Built that way in 12.1. |
 | Q14 | Badge list and thresholds (12.3), and a volunteer badge (needs attendance confirmation by the organiser)? | Default applied 2026-12-06: the list in the mini-plan, without a volunteer badge. Built that way in 12.3 (definitions in §10.4). |
 | Q15 | A notification when a badge is earned? | Default applied 2026-12-06: none; the badge just appears on the profile. Built that way in 12.3. |
+
+---
+
+## 17. Known limitations and future improvements
+
+Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State on 2026-12-06, after Phase 13. Each item points to where it is described in detail.
+
+### 17.1 Known limitations
+
+**Hosting and operations** (ADR 024, `OPERATIONS.md`)
+
+- **Free plans.** The service sleeps after 15 minutes without requests and takes about a minute to wake. It has 512 MB of memory and 0.1 CPU. Neon caps storage per project, and photos are stored in the database.
+- **One process.** Background jobs run inside the API process (§6.2). The general per-address request limit is counted in memory per process; the abuse limits are durable in Postgres.
+- **Backups by hand.** A dump before each presentation and before risky deploys, plus Neon's point-in-time restore. There are no scheduled encrypted backups and no alerting (`DATABASE_DESIGN.md` §14).
+- **Not deployed yet.** These wait for the first real deploy (`OPERATIONS.md` §1.5): building and running the Docker image, the CI Docker job, Render's proxy hop count, Brevo from Render's addresses, and role creation on Neon.
+- **E-mail.** No domain of our own, so without SPF/DKIM some inboxes file messages as spam. Brevo's free plan sends 300 e-mails a day.
+- **Third-party services.** Map tiles come from the public OpenStreetMap servers and addresses from the public Nominatim. That suits a demo; a real deployment needs its own tile and geocoding capacity (§11).
+
+**Product**
+
+- **Simulated institutions.** Institutions, staff and their activity are simulated and labelled „Simulacija". No real institution has been onboarded (§4).
+- **Reference data.** The administrative units are a representative subset, not an official registry, and the city centres and boxes are approximate (`apps/api/prisma/seed/README.md`).
+- **News.** Only labelled demo news and official announcements; external feeds stay off (Q4, §11.3).
+- **Notifications.** In-app only: the unread count is polled every 60 s, with no e-mail notifications, Web Push or per-type settings.
+- **Language.** The interface is in Bosnian only.
+- **Background jobs.** Of the jobs in §7.4 only the media purge runs: no counter reconciliation and no reminders.
+- **Administration.** No screens to manage cities, units or categories (they come from the seed), no GeoJSON boundary upload, no failed-jobs viewer, and institutions cannot edit their own profile and departments (`PROGRESS.md`, Phase 8).
+- **Map.** No period filter, and the viewport is not in the URL. The heat map's grid is planar, without PostGIS (§12).
+- **Profiles.** Author names don't link to public profiles (`IMPLEMENTATION_PLAN.md`, 12.3).
+- **Initiatives.** Not built: photos at completion, messages between participants, calendar export, initiatives on the main map, attendance confirmation (`USER_FLOWS.md` J15).
+- **Legal.** The privacy policy and the terms of use are drafts that need legal review (`SECURITY.md`).
+
+**Quality evidence**
+
+- **Bundle size.** The entry and home route (223.1 kB gzip) and the analytics route (132.9 kB) are over their budgets of 200 kB and 130 kB (`PERFORMANCE.md` §1).
+- **Not tested by hand.** No real phone, and no screen-reader pass with NVDA or VoiceOver (`ACCESSIBILITY.md` §3). Lighthouse was last run before Phase 12 (`PERFORMANCE.md` §3).
+- **Authorization tests.** The route-by-route authorization matrix and its completeness test are not built. Authorization is tested per module (`TESTING.md`).
+
+### 17.2 Future improvements
+
+- **Hosting:** a paid instance or a small VPS (no sleep, more CPU); S3-compatible object storage for photos behind a CDN; a separate worker process; scheduled encrypted backups with retention tiers and short-interval point-in-time restore (`DATABASE_DESIGN.md` §14); error tracking and uptime alerts; a domain of our own with SPF, DKIM and DMARC.
+- **The rest of the Phase 12 backlog** (`IMPLEMENTATION_PLAN.md`): City Health Index, e-mail notifications with preferences and digests, Web Push, English localisation with groundwork for hr / sr-Latn / sr-Cyrl, open-data exports, share previews, dark mode, TOTP for staff.
+- **Institutions:** onboarding real institutions with verification of the institution and its staff; links to municipal systems.
+- **News:** official external feeds, headline and link only, once permission is recorded (§11.3).
+- **Data:** an official registry of administrative units with boundaries; PostGIS once the spatial queries need it (§12).
+- **Initiatives:** attendance confirmation, which would also allow a volunteer recognition (Q14); photos at completion; initiatives on the main map.
+- **Quality:** the authorization matrix test, a real-device and screen-reader pass, a Lighthouse re-run, and the bundles back under budget.

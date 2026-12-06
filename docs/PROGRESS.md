@@ -208,3 +208,42 @@ Built from the approved mini-plan (IMPLEMENTATION_PLAN, Phase 12 mini-plans, 12.
   - Links from author names to public profiles (IMPLEMENTATION_PLAN 12.3).
   - No demo user has „Provjerivač" (at most one accepted resolution feedback each) or the 20+ level of „Riješeno uz tvoju pomoć", so those states are covered only by the unit and integration tests. The e2e data has nobody at level 5 either, so the captures show no level pill; the „5+" pill was checked by hand on the dev server (desktop and 390 px).
   - Lighthouse was not re-run, and nothing was checked on a real phone.
+
+## Phase 13: Deployment, documentation, presentation readiness (built 2026-12-06, not deployed)
+
+Built for the owner's Q7 answer, free hosting: Render's free plan and Neon's free Postgres, both in Frankfurt (ADR 024). Going live needs the owner's Neon, Render and Brevo accounts, the Google redirect URI and a push (`OPERATIONS.md` §1). The differences from the original plan are listed under Phase 13 in IMPLEMENTATION_PLAN.
+
+- **Image and start:**
+  - `Dockerfile`: multi-stage on `node:24-bookworm-slim`. `npm ci --ignore-scripts`; the runtime stage has production dependencies only and runs as the non-root `node` user. It has a health check, and no source maps or test tile.
+  - Start: `docker/start.sh` runs `dist/prepare.mjs` (`apps/api/scripts/prepare-production.ts`) as the database owner. That step provisions `mojgrad_app` with the same grants and timeouts as locally, runs `prisma migrate deploy` and seeds an empty database (`--if-empty`). The server then starts without the owner's credentials in its environment.
+  - `render.yaml`: a Blueprint for one free web service with health check `/api/health`, deploying only after the GitHub checks pass.
+- **One origin:** the API serves the built web app (`WEB_DIST_DIR`, `core/http/web-app.ts`) with its CSP and headers. The rules live in `packages/shared/src/web-security.ts`, and `vite preview` sends the same headers, so the e2e suite runs under the production CSP. Hashed assets are cached as immutable; `index.html` revalidates.
+- **Storage and mail:**
+  - `STORAGE_DRIVER=database` keeps image variants in `media_objects` (migration `20261207090000_media_objects`), served under `/media`.
+  - `MAIL_DRIVER=brevo` sends through Brevo's HTTPS API, with a startup check.
+- **Rate limits:** `RATE_LIMIT_IP_FACTOR` (1–50) multiplies only the per-network limits, for events. The rate-limit table is created once at startup.
+- **CI:** a new `docker` job builds the image and runs it against a Postgres 17 service with a non-superuser owner. It then runs the smoke script (`scripts/docker-smoke.sh`), checks that only `mojgrad_app` is connected and that the server's environment holds no owner credentials, restarts the container and smoke-tests it again.
+- **Operations and presentation:**
+  - `docs/OPERATIONS.md`: going live, start sequence, Brevo, client address check, events, backup and restore, base image, rotation, incidents, free-plan limits.
+  - `docs/PRESENTATION.md`: checklist, demo reset, rehearsal script, wake-up, offline plan, audience.
+  - `npm run demo:reset`: only a `*_demo` database, never `MIGRATOR_DATABASE_URL`.
+  - Other docs: ARCHITECTURE §6.2, ADR 024 and §17 (known limitations, future improvements); `media_objects` in the ER diagram; the README hosting section; `.env.example`; the design docs' status lines (they still said "proposed").
+- **Found and fixed while building:**
+  - The restore drill crashed the server at startup: on a database without the rate-limit table, the limiters ran `CREATE TABLE IF NOT EXISTS` at the same moment, and Postgres failed the losers with 42710 or 42P07. A probe of 20 cold starts with 19 limiters each had 4 of the 380 table creations fail. Fix: `prepareRateLimitStore` creates the table once before the limiters start (T-ABUSE-06).
+  - `pg_dump` as the owner cannot read the `pgboss` and `ratelimit` schemas, which `mojgrad_app` owns. Dumps exclude them; they rebuild themselves.
+  - An empty Docker build argument replaced the map defaults with an empty string, so `map-config.ts` now treats empty as unset.
+  - T-NOTIF-E2E-01 read the bell's count before it had loaded (expected 1, got 3). The starting count now comes from the API.
+- **Tests (2026-12-06):**
+  - Lint and typecheck (incl. e2e) clean.
+  - Unit 194: shared 115 (incl. T-DEPLOY-01), API 48 (incl. T-DEPLOY-03, T-MAIL-02/03, T-ABUSE-05), web 31.
+  - Integration: 223 in 17 files (incl. T-DEPLOY-02, T-STORE-01/02). The new file with T-ABUSE-06, written after that run, passed on its own (1 of 1). The 18 files have not run together.
+  - Playwright, first run of the whole suite on both projects: 89 passed, 56 skipped by design, 1 failed (T-NOTIF-E2E-01, fixed above; the spec then passed on its own). No CSP violations.
+  - The second full run was cut short. Docker Desktop shut down at 15:39 while the suite ran (no Docker command was running from this session then), taking the test database with it. The first 67 of 146 tests ran without a failure. The 68th (visual capture, admin @390) got HTTP 500 `INTERNAL_ERROR` from the API while the database was gone. The run was stopped there, and the full suite has not been re-run since the fix.
+  - By hand, against a throwaway local Postgres 17 with a non-superuser owner: the production bundles' first start (role, 4 migrations, demo seed, 7 s), the smoke script, only `mojgrad_app` connected, an idempotent second start (3 s), the restore drill (`OPERATIONS.md` §6.3) and `npm run demo:reset` with its three refusals.
+  - `npm run build` passes.
+- **Not built or not verified:**
+  - Building and running the Docker image (the base image has not been downloaded on this machine).
+  - The CI `docker` job, which runs after a push.
+  - Everything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1.5), including the proxy hop count.
+  - The manual rehearsal on the presentation machine, and anything on a real phone.
+  - Lighthouse was not re-run.

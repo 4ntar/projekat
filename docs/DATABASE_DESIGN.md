@@ -1,6 +1,6 @@
 # MojGrad.ba — Database Design
 
-Status: **proposed** (2026-11-29). Target: PostgreSQL 17 + Prisma ORM 7.10.1 (`prisma-client` generator, `@prisma/adapter-pg`).
+Status: **approved** and built (written 2026-11-29, kept current with the code). Target: PostgreSQL 17 + Prisma ORM 7.10.1 (`prisma-client` generator, `@prisma/adapter-pg`).
 
 ---
 
@@ -81,9 +81,13 @@ erDiagram
   CITIZEN_INITIATIVE ||--o{ INITIATIVE_PARTICIPANT : "P2"
 
   USER |o--o{ AUDIT_LOG : "actor"
+
+  MEDIA_OBJECT {
+    varchar key PK
+  }
 ```
 
-The diagram is simplified: actor, assigner and moderator FKs to `USER` on lifecycle, assignment and moderation tables are omitted for readability and listed in §4.
+The diagram is simplified: actor, assigner and moderator FKs to `USER` on lifecycle, assignment and moderation tables are omitted for readability and listed in §4. `MEDIA_OBJECT` (Phase 13) stands alone: one row per stored image variant, keyed by its storage path, with no foreign keys (§4.8).
 
 ---
 
@@ -630,6 +634,17 @@ IX `(occurred_at DESC)`; `(entity_type, entity_id, occurred_at DESC)`; `(actor_i
 | attribution | varchar(200) | |
 | created_at, expires_at | timestamptz | 30 days forward, 90 days reverse (only where the provider allows storage) |
 
+**`media_objects`** (Phase 13, ADR 024): image variant files when `STORAGE_DRIVER=database`, for hosts without a persistent disk (Render's free plan). Development and tests keep files on local disk; the table then stays empty.
+
+| Column | Type | Notes |
+|---|---|---|
+| key | varchar(200) | PK. The storage key including the variant file, e.g. `reports/<imageId>/640.webp`. CHECK: lowercase letters, digits, `/ _ . -`, no `..`, no `//` (the storage layer validates keys too). |
+| content_type | varchar(100) | `image/webp` |
+| body | bytea | Storage `EXTERNAL`: WebP is already compressed, so Postgres keeps it out of line without trying to compress it again |
+| created_at | timestamptz | |
+
+Purging an image deletes its key and every key under `<key>/` in one statement (`starts_with`, so `_` and `%` in keys are taken literally, T-STORE-02). Responses carry the same immutable cache headers and ETag as files from disk (T-STORE-01).
+
 ### 4.9 Citizen initiatives (P2)
 
 | Table | Key columns |
@@ -801,22 +816,24 @@ See ARCHITECTURE §12 for the PostGIS path. Location validation, in order: (1) i
 
 - `prisma migrate dev` (local) creates migrations. Hand edits add §5 SQL. Migrations are reviewed in PRs.
 - `prisma migrate deploy` runs in CI/CD against staging and production, using the **migrator** role.
-- Prisma 7 specifics: `prisma.config.ts` holds `datasource.url = env("DATABASE_URL")` (migrator URL for CLI), the schema path and the seed command. `migrate dev` no longer seeds or generates, so the scripts call `prisma generate` and `prisma db seed` explicitly.
-- **Roles** (created by `docker/postgres/init.sql`):
+- Prisma 7 specifics: `prisma.config.ts` holds `datasource.url = env("MIGRATOR_DATABASE_URL")` (the CLI connects as the owner), the schema path and the seed command. `migrate dev` no longer seeds or generates, so the scripts call `prisma generate` and `prisma db seed` explicitly. `env()` throws when the variable is missing, so the Docker build passes a placeholder URL to `prisma generate` (nothing connects).
+- **Hosted demo** (Neon, ADR 024): migrations run when the container starts (`prisma migrate deploy` in `apps/api/scripts/prepare-production.ts`), as Neon's database owner. They must stay backward compatible with the version still serving (`OPERATIONS.md` §2).
+- **Roles** (locally created by `docker/postgres/init/01-roles-and-databases.sh`):
 
 | Role | Privileges | Used by |
 |---|---|---|
 | `mojgrad_migrator` | Owner of schema `public`: DDL | `prisma migrate deploy`, seed |
 | `mojgrad_app` | CONNECT; USAGE on `public`; SELECT/INSERT/UPDATE/DELETE on tables; **no UPDATE/DELETE on `audit_logs` and `report_status_history`; no DELETE on `reports` and `users`**; USAGE on sequences; full rights on schemas `pgboss` and `ratelimit` | The API at runtime |
-| `mojgrad_readonly` | SELECT (optional) | Ad-hoc analysis, backups verification |
+| `mojgrad_readonly` | SELECT (optional, not created) | Ad-hoc analysis, backups verification |
 
-- Databases: `mojgrad_dev`, `mojgrad_test` (reset per test run), `mojgrad_e2e` (seeded deterministically).
+- **On Neon** there is no superuser and no init script. Neon's owner role (for example `neondb_owner`) owns the database and plays the migrator. The container's start step logs in as the owner and, when `MOJGRAD_APP_PASSWORD` is set: creates `mojgrad_app` (or sets its password when it cannot sign in with the configured one); grants CONNECT and TEMPORARY on the database, USAGE on `public` and default privileges for tables, sequences and functions the owner creates later; creates the schemas `pgboss` and `ratelimit` (owned by the owner) with USAGE and CREATE for `mojgrad_app`, which then owns the tables it creates there; sets the role's timeouts; and, when the tables exist but `mojgrad_app` cannot read `users` (a restore with `--no-privileges`, or migrations that ran before the role existed), re-applies the init migration's grants and revocations. The run is idempotent and repeats on every start.
+- Databases: `mojgrad_dev`, `mojgrad_test` (reset per test run), `mojgrad_e2e` (seeded deterministically), and on Neon `mojgrad_demo` (the hosted demo; the `_demo` suffix is what the seed's and the reset command's guards look for).
 
 ---
 
 ## 13. Seed and demo data plan
 
-Seeds are TypeScript scripts (`apps/api/prisma/seed/`) driven by a **deterministic PRNG** (fixed seed), so screenshots and E2E runs are reproducible. The seed refuses to run when `NODE_ENV=production` unless `--allow-production-seed` is passed.
+Seeds are TypeScript scripts (`apps/api/prisma/seed/`) driven by a **deterministic PRNG** (fixed seed), so screenshots and E2E runs are reproducible. **Hosted demo guard:** a database counts as hosted when `NODE_ENV=production` or its name ends with `_demo`. Then the seed needs `--allow-production-seed` and `SEED_DEMO_PASSWORD` (at least 12 characters, not the repository's local demo password), so the public demo's accounts never use a password published in the repository. `--if-empty` (the container's first start) seeds only a database without cities. `--fresh` empties the tables first and accepts only `*_dev`, `*_test`, `*_e2e` and, when hosted, `*_demo` databases. `npm run demo:reset` wraps `--fresh` for the hosted demo (`PRESENTATION.md` §2). The bundled seed (`dist/seed.mjs`) is the same code.
 
 | Dataset | Content |
 |---|---|
@@ -839,14 +856,17 @@ Seeds are TypeScript scripts (`apps/api/prisma/seed/`) driven by a **determinist
 
 ## 14. Backup and recovery
 
+What the hosted demo actually has (Phase 13). The procedures are in `OPERATIONS.md` §6.
+
 | Item | Policy |
 |---|---|
-| Logical backups | `pg_dump -Fc` daily at 02:00 Europe/Sarajevo, uploaded to a separate bucket with server-side encryption. Retention 7 daily / 4 weekly / 6 monthly. |
-| Point-in-time recovery | With managed Postgres: enable the provider's PITR (target RPO ≤ 15 min). Self-hosted: pgBackRest/WAL archiving as a P2 hardening. |
-| Media | Bucket versioning plus a 30-day lifecycle on non-current versions |
-| Restore drill | Monthly: restore the latest dump into `mojgrad_restore_check`, run `prisma migrate status` plus smoke queries (counts per table, latest report timestamp), and record the outcome |
-| Targets | RPO 24 h (dump-only) or ≤ 15 min (PITR); RTO ≤ 2 h for the reference deployment |
-| Runbook | `docs/OPERATIONS.md` (written in Phase 13): restore steps, credential rotation, incident checklist |
+| Point-in-time restore | Neon's history on the free plan: restore a branch to an earlier moment within the plan's window (check the current window in Neon's console) |
+| Logical backups | `pg_dump -Fc` as the owner role, without the schemas `pgboss` and `ratelimit` (their tables belong to `mojgrad_app`, so the owner cannot read them, and they hold only the job queue and rate counters that rebuild themselves), with `--no-owner --no-privileges`. Taken by hand before each presentation and before risky deploys, kept off the server. Not scheduled. |
+| Media | Rows of `media_objects`, so they are in the same dump and the same point-in-time history |
+| Restore | `pg_restore --no-owner --no-privileges` into an empty database, then the container's start step repairs the runtime role's grants. Verified 2026-12-06 on a local Postgres 17 copy: 420 KB dump of the full demo data, identical row counts in ten tables, grants repaired (append-only and no-delete restrictions back), smoke test green. |
+| Targets | No formal RPO/RTO for the demo. A presentation-day restore takes minutes: the dump is small. |
+
+Not built (earlier plan, still the target for a real deployment): scheduled encrypted dumps with 7 daily / 4 weekly / 6 monthly retention, PITR with RPO ≤ 15 min on a paid plan, and a monthly restore drill.
 
 ---
 

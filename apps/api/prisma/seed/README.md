@@ -10,8 +10,17 @@ npm run db:seed -w @mojgrad/api -- --fresh      # empty all tables first (only *
 npm run db:seed -w @mojgrad/api -- --fresh --now=2026-11-30T12:00:00Z   # fixed reference time (E2E, screenshots)
 ```
 
-The seed connects with `MIGRATOR_DATABASE_URL` and refuses to run with `NODE_ENV=production`
-unless `--allow-production-seed` is passed (only for a public demo deployment).
+The seed connects with `MIGRATOR_DATABASE_URL`.
+
+**Hosted demo** (`docs/OPERATIONS.md`). With `NODE_ENV=production`, or on a database whose name ends
+in `_demo`, the seed refuses to run unless `--allow-production-seed` is passed, and it then gives every
+demo account the password from `SEED_DEMO_PASSWORD` (at least 12 characters, never the local demo
+password below). Two more options exist for it:
+
+- `--if-empty`: seeds only a database without cities. The container's start step uses it when
+  `SEED_DEMO_IF_EMPTY=true`, so only the first start loads demo data.
+- `--fresh` also accepts a `*_demo` database (with `--allow-production-seed`). `npm run demo:reset`
+  wraps exactly that for the hosted demo (`docs/PRESENTATION.md` §2).
 
 ## What it creates
 
@@ -53,12 +62,12 @@ on a database without demo reports.
 - **Accounts:** demo users' `created_at` and staff memberships are backdated so that nobody acts
   before their account or membership exists.
 
-## Demo accounts (local development only)
+## Demo accounts
 
-All demo accounts use the domain `demo.mojgrad.local` (not deliverable) and share one test
-password, defined as `DEMO_PASSWORD` in `data/people.ts`. These are test values for local
-development and demos; never reuse them anywhere else and never seed them into a real
-production database.
+All demo accounts use the domain `demo.mojgrad.local` (not deliverable). Locally they share one
+test password, defined as `DEMO_PASSWORD` in `data/people.ts`. These are test values for local
+development; never reuse them anywhere else and never seed them into a real production database.
+On the hosted demo the same accounts get `SEED_DEMO_PASSWORD` instead.
 
 | Role | E-mail |
 |---|---|

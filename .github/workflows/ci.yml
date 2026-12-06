@@ -88,3 +88,55 @@ jobs:
       - run: npm run build
       - name: Dependency audit (production dependencies)
         run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker image (build, start, smoke test)
+    runs-on: ubuntu-latest
+    needs: [quality]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Owner role and database as on Neon (CREATEROLE, no superuser)
+        env:
+          PGPASSWORD: postgres_ci
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE demo_owner LOGIN CREATEROLE PASSWORD 'owner_ci'"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE mojgrad_demo OWNER demo_owner"
+      - run: docker build -t mojgrad:ci .
+      - name: Start the container (runtime role, migrations, demo seed, API)
+        run: |
+          docker run -d --name mojgrad --network host \
+            -e APP_ORIGIN=https://mojgrad.example.org -e COOKIE_SECURE=true -e TRUST_PROXY=1 -e DEMO_MODE=true \
+            -e MIGRATOR_DATABASE_URL=postgresql://demo_owner:owner_ci@localhost:5432/mojgrad_demo \
+            -e MOJGRAD_APP_PASSWORD="$(openssl rand -hex 24)" \
+            -e SEED_DEMO_IF_EMPTY=true -e SEED_DEMO_PASSWORD="$(openssl rand -hex 12)" \
+            mojgrad:ci
+      - run: bash scripts/docker-smoke.sh http://localhost:10000
+      - name: The API runs as the runtime role, without the owner's credentials
+        env:
+          PGPASSWORD: postgres_ci
+        run: |
+          users="$(psql -h localhost -U postgres -tA -c "SELECT string_agg(DISTINCT usename, ',') FROM pg_stat_activity WHERE datname = 'mojgrad_demo'")"
+          echo "connected roles: $users"
+          [ "$users" = "mojgrad_app" ]
+          # (`! cmd` would not fail the step: bash -e ignores negated commands.)
+          if docker exec mojgrad sh -c 'tr "\0" "\n" < /proc/1/environ' | grep -qE '^(MIGRATOR_DATABASE_URL|MOJGRAD_APP_PASSWORD|SEED_DEMO_PASSWORD)='; then
+            echo "the API process still has owner credentials in its environment"; exit 1
+          fi
+      - name: A restart keeps the data (no second seed)
+        run: |
+          docker restart mojgrad
+          bash scripts/docker-smoke.sh http://localhost:10000
+          docker logs mojgrad 2>&1 | grep -q "already has data; skipped the demo seed"
+      - name: Container logs
+        if: always()
+        run: docker logs mojgrad

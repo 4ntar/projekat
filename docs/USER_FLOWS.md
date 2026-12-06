@@ -1,6 +1,6 @@
 # MojGrad.ba — User Flows & Information Architecture
 
-Status: **proposed** (2026-11-29). Screens reference the routes in `ARCHITECTURE.md` §8.2 and the components in `DESIGN_SYSTEM.md` §10.
+Status: **approved** and built (written 2026-11-29, kept current with the code). Screens reference the routes in `ARCHITECTURE.md` §8.2 and the components in `DESIGN_SYSTEM.md` §10.
 
 ---
 

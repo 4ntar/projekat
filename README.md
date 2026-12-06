@@ -7,6 +7,7 @@ Civic-tech platform for cities in Bosnia and Herzegovina. Citizens report urban 
 - Product specification: [`PROJECT_SPEC.md`](PROJECT_SPEC.md)
 - Architecture and design: [`docs/`](docs/) (start with [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md))
 - Status and plan: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
+- Hosting and operations: [`docs/OPERATIONS.md`](docs/OPERATIONS.md); presentation day: [`docs/PRESENTATION.md`](docs/PRESENTATION.md)
 
 ## Stack
 
@@ -52,6 +53,8 @@ Out of the box every e-mail (verification, password reset) lands in Mailpit at h
 
 Without your own domain (SPF/DKIM records), some providers may file the first messages under spam. Check that folder when testing.
 
+The hosted demo cannot use SMTP (Render's free plan blocks SMTP ports). It sends through Brevo's HTTPS API instead: `MAIL_DRIVER=brevo` with an API key (`BREVO_API_KEY`, not the SMTP key). Setup: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) §1.2 and §3.
+
 ### Sign in with Google
 
 "Nastavi s Google-om" appears on the sign-in and registration pages once a Google OAuth client is configured:
@@ -60,7 +63,7 @@ Without your own domain (SPF/DKIM records), some providers may file the first me
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type *Web application*. Authorized redirect URI: `http://localhost:5173/api/v1/auth/google/callback` (for a hosted copy: `<APP_ORIGIN>/api/v1/auth/google/callback`).
 3. Put the client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (never commit them) and restart `npm run dev`.
 
-In development, use Google at **http://localhost:5173**. Google allows plain http only for `localhost` and accepts no raw IP addresses in redirect URIs, so it cannot work through `127.0.0.1` or a network address (a phone on the same Wi-Fi); on phones it works once the app runs on an https domain (Phase 13). In development builds the sign-in page says so, or says that the client is not configured yet, where the button would be.
+In development, use Google at **http://localhost:5173**. Google allows plain http only for `localhost` and accepts no raw IP addresses in redirect URIs, so it cannot work through `127.0.0.1` or a network address (a phone on the same Wi-Fi); on phones it works once the app runs on an https domain, such as the hosted demo ([`docs/OPERATIONS.md`](docs/OPERATIONS.md) §1.3). In development builds the sign-in page says so, or says that the client is not configured yet, where the button would be.
 
 A new person picks a nickname after Google (suggested from their name, e.g. "Amra K."); the same e-mail as an existing account signs in to that account. How it works and what is stored: `docs/SECURITY.md` §3.7.
 
@@ -77,6 +80,7 @@ A new person picks a nickname after Google (suggested from their name, e.g. "Amr
 | `npm run db:migrate` | Create and apply a migration in development (`prisma migrate dev`) |
 | `npm run db:deploy` | Apply pending migrations (non-destructive) |
 | `npm run db:seed` | Load demo data |
+| `npm run demo:reset` | Rebuild the hosted demo's data (a `*_demo` database only; [`docs/PRESENTATION.md`](docs/PRESENTATION.md) §2) |
 | `npm run openapi` | Write `apps/api/openapi.json` |
 
 ## Database roles
@@ -85,4 +89,10 @@ A new person picks a nickname after Google (suggested from their name, e.g. "Amr
 
 ## Demo data
 
-Demo data is simulated and labelled as such in the UI: reports, institutions and their activity, and news. No real institution or person is represented.
+Demo data is simulated and labelled as such in the UI: reports, institutions and their activity, and news. No real institution or person is represented. Accounts and options: [`apps/api/prisma/seed/README.md`](apps/api/prisma/seed/README.md).
+
+## Hosted demo
+
+The production image (`Dockerfile`) runs the API, the web app and the uploaded photos in one Node process on one origin. The Blueprint `render.yaml` deploys it to Render's free plan, with a Neon Postgres database. Photos are stored in the database because the free plan has no disk, and e-mail goes through Brevo's HTTPS API (ADR 024 in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)). On every start the container creates the least-privilege runtime role if needed, applies migrations and, on an empty database, loads the demo data with a password set in Render (never the one in this repository).
+
+Going live needs accounts at Neon, Render and Brevo and the repository on GitHub. Steps, checks, backups, secret rotation and incidents: [`docs/OPERATIONS.md`](docs/OPERATIONS.md). Before deploying a change, CI builds the image and smoke-tests it against Postgres 17 (`scripts/docker-smoke.sh`).

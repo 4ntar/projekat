@@ -12,7 +12,7 @@ import type { MediaStorage } from "../../core/storage/storage.ts";
 import { mediaUrl } from "../../core/storage/urls.ts";
 import { HOUR_MS, type Clock } from "../../core/time/clock.ts";
 
-type UrlConfig = Pick<AppConfig, "STORAGE_DRIVER" | "MEDIA_PUBLIC_PATH" | "S3_PUBLIC_BASE_URL">;
+type UrlConfig = Pick<AppConfig, "MEDIA_PUBLIC_PATH">;
 
 export interface StoredImageRow {
   id: string;
