@@ -1,7 +1,8 @@
 // Seed v1: cities, administrative units, categories, simulated institutions (with departments,
 // categories and jurisdictions), demo users and staff memberships.
 // Seed v2 (reports.ts): about 360 demo reports with replayed lifecycles, votes, comments, follows,
-// saves, resolution feedback and notifications.
+// saves, resolution feedback and notifications. news.ts adds demo news and announcements, and
+// initiatives.ts demo citizen initiatives (only while none exist, like v2).
 //
 // v1 is idempotent: every row is upserted by its natural key, so running it again restores the
 // demo state without duplicating anything. v2 runs only while the database has no demo reports
@@ -21,6 +22,7 @@ import { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { SEED_CITIES } from "./data/cities.ts";
 import { SEED_INSTITUTIONS } from "./data/institutions.ts";
 import { DEMO_PASSWORD, SEED_ADMINS, SEED_CITIZENS, SEED_STAFF } from "./data/people.ts";
+import { seedInitiatives } from "./initiatives.ts";
 import { seedNews } from "./news.ts";
 import { seedReports } from "./reports.ts";
 
@@ -253,6 +255,12 @@ async function main(): Promise<void> {
     }
     const news = await seedNews(db, now);
     console.log(`Seeded news: ${news.articles} demo articles (upserted), ${news.announcements} new announcements.`);
+    const initiatives = await seedInitiatives(db, now);
+    console.log(
+      initiatives.skipped
+        ? `${database} already has ${initiatives.existing} demo initiatives; run with --fresh to rebuild. Skipped initiative seeding.`
+        : `Seeded initiatives: ${initiatives.initiatives} demo initiatives, ${initiatives.supports} supports, ${initiatives.participants} sign-ups.`,
+    );
   } finally {
     await db.$disconnect();
     await pool.end();

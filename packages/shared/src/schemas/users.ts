@@ -23,7 +23,7 @@ export const publicProfileSchema = z
     avatarUrl: z.string().nullable(),
     primaryCity: z.strictObject({ slug: z.string(), name: z.string() }).nullable(),
     joinedAt: isoDateTime,
-    stats: z.strictObject({ reportsCount: z.int().min(0), resolvedReportsCount: z.int().min(0) }),
+    stats: z.strictObject({ reportsCount: z.int().min(0), resolvedReportsCount: z.int().min(0), supportedInitiativesCount: z.int().min(0) }),
   })
   .meta({ id: "PublicProfile" });
 export type PublicProfile = z.infer<typeof publicProfileSchema>;

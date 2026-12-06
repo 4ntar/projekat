@@ -126,5 +126,20 @@ export type FlagReason = (typeof FLAG_REASONS)[number];
 export const FLAG_STATUSES = ["OPEN", "ACTION_TAKEN", "DISMISSED"] as const;
 export type FlagStatus = (typeof FLAG_STATUSES)[number];
 
+export const INITIATIVE_CATEGORIES = [
+  "CLEANUP",
+  "TREE_PLANTING",
+  "PLAYGROUND",
+  "PUBLIC_SPACE",
+  "ACCESSIBILITY",
+  "VOLUNTEERING",
+  "ENVIRONMENT",
+  "OTHER",
+] as const;
+export type InitiativeCategory = (typeof INITIATIVE_CATEGORIES)[number];
+
+export const INITIATIVE_STATUSES = ["OPEN", "SCHEDULED", "COMPLETED", "CANCELLED"] as const;
+export type InitiativeStatus = (typeof INITIATIVE_STATUSES)[number];
+
 export const FLAG_TARGET_TYPES = ["report", "comment", "image", "initiative", "user"] as const;
 export type FlagTargetType = (typeof FLAG_TARGET_TYPES)[number];

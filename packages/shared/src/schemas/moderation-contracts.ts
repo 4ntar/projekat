@@ -8,7 +8,7 @@ const page = z.coerce.number().int().min(1).default(1);
 const pageSize = z.coerce.number().int().min(1).max(100).default(25);
 const reasonText = z.string().trim().min(3).max(500);
 
-export const FLAGGABLE_TYPES = ["report", "comment", "image", "user"] as const;
+export const FLAGGABLE_TYPES = ["report", "comment", "image", "initiative", "user"] as const;
 export type FlaggableType = (typeof FLAGGABLE_TYPES)[number];
 
 export const createFlagBodySchema = z.strictObject({
@@ -55,7 +55,7 @@ export type FlagQueueItem = z.infer<typeof flagQueueItemSchema>;
 
 export const resolveFlagBodySchema = z.strictObject({ outcome: z.enum(["ACTION_TAKEN", "DISMISSED"]), note: z.string().trim().min(1).max(1000) });
 export const moderationActionBodySchema = z.strictObject({
-  targetType: z.enum(["report", "comment", "image"]),
+  targetType: z.enum(["report", "comment", "image", "initiative"]),
   targetId: z.uuid(),
   action: z.enum(["HIDE", "RESTORE"]),
   reason: reasonText,

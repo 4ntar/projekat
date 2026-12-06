@@ -269,13 +269,13 @@ Status: **proposed** (2026-11-29). Criteria are testable. "Verified by" points a
 | AC-DEMO-04 | Demo mode shows a global "simulirano" banner. Institutions carry „Simulacija". Demo news is labelled. No real company or person is impersonated. | Visual + review |
 | AC-DEMO-05 | The seed is deterministic (same output for the same seed) and refuses to run in production without an explicit flag | Seed test |
 
-### 3.20 Citizen initiatives (P2)
+### 3.20 Citizen initiatives (built in Phase 12.1)
 
 | ID | Criterion | Verified by |
 |---|---|---|
-| AC-INIT-01 | Users can propose initiatives with title, description, goal, location, date and photos. Others can support and sign up to participate. | P2 tests |
-| AC-INIT-02 | Initiatives are visually distinct from problem reports and show „Nije službeno odobreno" unless endorsed by an institution | Visual |
-| AC-INIT-03 | Important organiser updates notify supporters and participants | P2 tests |
+| AC-INIT-01 | Users can propose initiatives with title, description, goal, location, date and photos. Others can support and sign up to participate. | T-INIT-01, 01b, 03, 04, 09; E2E T-INIT-E2E-02, 03, 04 |
+| AC-INIT-02 | Initiatives are visually distinct from problem reports and show „Nije službeno odobreno" unless endorsed by an institution | Visual capture (initiative pages, `VISUAL_AUDIT.md`); T-INIT-08; E2E T-INIT-E2E-01, 05 |
+| AC-INIT-03 | Important organiser updates notify supporters and participants | T-INIT-07; E2E T-INIT-E2E-05 |
 
 ---
 

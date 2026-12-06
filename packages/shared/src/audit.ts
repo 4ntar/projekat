@@ -44,6 +44,11 @@ export const AUDIT_ACTIONS = [
   "news_source.created",
   "news_source.updated",
   "announcement.published",
+  "initiative.created",
+  "initiative.edited",
+  "initiative.status_changed",
+  "initiative.endorsed",
+  "initiative.endorsement_removed",
   "config.changed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -62,6 +67,7 @@ export const AUDIT_ENTITY_TYPES = [
   "category",
   "news_source",
   "announcement",
+  "initiative",
   "config",
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

@@ -1,4 +1,4 @@
-import { CircleCheckBig, FileText, Lock, MapPin } from "lucide-react";
+import { CircleCheckBig, FileText, HandHeart, Lock, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { EmptyState } from "@/components/patterns/EmptyState";
@@ -39,7 +39,7 @@ export function Component() {
               )}
               <span>{t("publicProfile.joined", { date: formatDate(p.joinedAt) })}</span>
             </p>
-            <dl className="mt-6 grid grid-cols-2 gap-3 text-left">
+            <dl className="mt-6 grid grid-cols-2 gap-3 text-left sm:grid-cols-3">
               <div className="rounded-3xl bg-brand-50 p-4">
                 <dt className="flex items-center gap-1.5 text-caption font-bold text-brand-700">
                   <FileText className="size-4" aria-hidden="true" /> {t("publicProfile.reports")}
@@ -51,6 +51,12 @@ export function Component() {
                   <CircleCheckBig className="size-4" aria-hidden="true" /> {t("publicProfile.resolved")}
                 </dt>
                 <dd className="mt-1 text-kpi text-ink-900">{formatNumber(p.stats.resolvedReportsCount)}</dd>
+              </div>
+              <div className="col-span-2 rounded-3xl bg-iris-50 p-4 sm:col-span-1">
+                <dt className="flex items-center gap-1.5 text-caption font-bold text-iris-800">
+                  <HandHeart className="size-4" aria-hidden="true" /> {t("publicProfile.supportedInitiatives")}
+                </dt>
+                <dd className="mt-1 text-kpi text-ink-900">{formatNumber(p.stats.supportedInitiativesCount)}</dd>
               </div>
             </dl>
           </>

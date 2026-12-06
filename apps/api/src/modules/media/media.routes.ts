@@ -1,4 +1,4 @@
-import { LIMITS, uploadedImageSchema, uploadQuerySchema } from "@mojgrad/shared";
+import { LIMITS, uploadedImageSchema, uploadedInitiativeImageSchema, uploadQuerySchema } from "@mojgrad/shared";
 import type { RequestHandler } from "express";
 import multer from "multer";
 import { z } from "zod";
@@ -19,6 +19,14 @@ const preflight: RequestHandler = (req, res, next) => {
   if (STAFF_KINDS.has(query.data.kind) && !res.locals.actor?.memberships.length) {
     throw forbidden("Ovu vrstu fotografije mogu dodati samo službenici institucija.");
   }
+  if (!req.is("multipart/form-data")) {
+    throw new AppError(415, "UNSUPPORTED_MEDIA_TYPE", "Fotografiju pošalji kao multipart/form-data (polje „file“).");
+  }
+  next();
+};
+
+/** Initiative photos have no kind; only the multipart check runs before the body is read. */
+const multipartOnly: RequestHandler = (req, _res, next) => {
   if (!req.is("multipart/form-data")) {
     throw new AppError(415, "UNSUPPORTED_MEDIA_TYPE", "Fotografiju pošalji kao multipart/form-data (polje „file“).");
   }
@@ -86,6 +94,33 @@ export function mediaRoutes(deps: ResolvedAppDeps) {
           throw badRequest("VALIDATION_FAILED", "Odaberi fotografiju.", [{ path: "file", code: "required", message: "Odaberi fotografiju." }]);
         }
         const data = await media.upload({ uploaderId: actor!.userId, kind: query.kind, file: req.file.buffer, mimeType: req.file.mimetype });
+        return { status: 201, body: { data } };
+      },
+    }),
+    defineRoute({
+      method: "post",
+      path: "/initiatives/images",
+      summary: "Upload one initiative photo (multipart field `file`). The image stays PENDING until an initiative claims it.",
+      description: "Same checks and processing as POST /uploads/images (format sniffing, EXIF/GPS stripped, WebP variants). Verified e-mail required.",
+      tags: ["Media", "Initiatives"],
+      auth: "verified",
+      middlewares: [
+        deps.rateLimits.middleware("upload", (req) => req.res?.locals.actor?.userId),
+        multipartOnly,
+        concurrencyLimit(MAX_CONCURRENT_UPLOADS),
+        multipart.single("file"),
+      ],
+      request: { body: uploadBodySchema, bodyContentType: "multipart/form-data" },
+      responses: {
+        201: { description: "Stored as PENDING", schema: envelope(uploadedInitiativeImageSchema) },
+        ...problems(400, 401, 403, 413, 415, 422, 429),
+      },
+      handler: async ({ req, res, actor }) => {
+        res.setHeader("Cache-Control", "private, no-store");
+        if (!req.file) {
+          throw badRequest("VALIDATION_FAILED", "Odaberi fotografiju.", [{ path: "file", code: "required", message: "Odaberi fotografiju." }]);
+        }
+        const data = await media.uploadInitiativeImage({ uploaderId: actor!.userId, file: req.file.buffer, mimeType: req.file.mimetype });
         return { status: 201, body: { data } };
       },
     }),

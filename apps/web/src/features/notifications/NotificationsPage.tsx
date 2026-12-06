@@ -1,7 +1,7 @@
-import type { AppNotification, ReportStatus } from "@mojgrad/shared";
-import { REPORT_STATUSES } from "@mojgrad/shared";
+import type { AppNotification, InitiativeStatus, ReportStatus } from "@mojgrad/shared";
+import { INITIATIVE_STATUSES, REPORT_STATUSES } from "@mojgrad/shared";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, BellOff, Building2, CheckCheck, MessageCircle, RefreshCcw, ShieldAlert, Sparkles } from "lucide-react";
+import { BadgeCheck, BellOff, Building2, CheckCheck, HandHeart, MessageCircle, RefreshCcw, ShieldAlert, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -19,6 +19,7 @@ import { unreadQueryKey } from "./unread";
 type Page = { data: AppNotification[]; meta: { nextCursor: string | null; hasMore: boolean } };
 
 const isStatus = (v: unknown): v is ReportStatus => typeof v === "string" && (REPORT_STATUSES as readonly string[]).includes(v);
+const isInitiativeStatus = (v: unknown): v is InitiativeStatus => typeof v === "string" && (INITIATIVE_STATUSES as readonly string[]).includes(v);
 const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date(iso));
 
 function useNotifications(unreadOnly: boolean) {
@@ -48,6 +49,8 @@ function Icon({ n }: { n: AppNotification }) {
       return tile(<ShieldAlert className="size-5" aria-hidden="true" />, "bg-warning-tint text-warning-fg");
     case "RESOLUTION_FEEDBACK_RECEIVED":
       return tile(<RefreshCcw className="size-5" aria-hidden="true" />, "bg-success-tint text-success-fg");
+    case "INITIATIVE_UPDATED":
+      return tile(<HandHeart className="size-5" aria-hidden="true" />, "bg-brand-100 text-brand-700");
     default:
       return tile(<Sparkles className="size-5" aria-hidden="true" />, "bg-ink-100 text-ink-700");
   }
@@ -97,6 +100,15 @@ export function Component() {
         return t("notifications.types.feedback");
       case "CONTENT_MODERATED":
         return t("notifications.types.moderated");
+      case "INITIATIVE_UPDATED": {
+        const title = typeof n.data.title === "string" ? n.data.title : "";
+        const status = n.data.status;
+        if (n.data.kind === "update") return t("notifications.types.initiativeUpdate", { title });
+        if (n.data.kind === "schedule") return t("notifications.types.initiativeSchedule", { title });
+        if (n.data.kind === "status" && isInitiativeStatus(status)) return t("notifications.types.initiativeStatus", { title, status: t(`initiatives.statuses.${status}`) });
+        if (n.data.kind === "endorsed" && typeof n.data.institutionName === "string") return t("notifications.types.initiativeEndorsed", { title, institution: n.data.institutionName });
+        return t("notifications.types.initiative");
+      }
       default:
         return t("notifications.types.other");
     }

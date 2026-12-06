@@ -1,9 +1,9 @@
 // Resource-level authorization (docs/SECURITY.md §5.2). Pure functions: services call them after
 // loading the resource, and ReportDetail.permissions is computed by the very same functions, so
 // the UI never offers an action the API would refuse.
-import { FEEDBACK_WINDOW_DAYS, isTerminal, type ContentState, type ReportStatus } from "@mojgrad/shared";
+import { FEEDBACK_WINDOW_DAYS, isInitiativeActive, isTerminal, type ContentState, type InitiativeStatus, type ReportStatus } from "@mojgrad/shared";
 import { DAY_MS } from "../time/clock.ts";
-import { isModerator, isStaffOf, type Actor } from "./actor.ts";
+import { hasMembership, isModerator, isStaffOf, isSuperAdmin, type Actor } from "./actor.ts";
 
 export interface ReportPolicyTarget {
   authorId: string;
@@ -51,4 +51,44 @@ export const reportPolicy = {
     ctx.now.getTime() - r.resolvedAt.getTime() <= FEEDBACK_WINDOW_DAYS * DAY_MS,
   /** Lifecycle actions: active staff of an institution in the report's city (not Super Admin by role). */
   manage: (a: Actor | null, r: ReportPolicyTarget): boolean => isActiveActor(a) && isStaffOf(a, r.cityId),
+} as const;
+
+export interface InitiativePolicyTarget {
+  organizerId: string;
+  cityId: string;
+  status: InitiativeStatus;
+  contentState: ContentState;
+}
+
+/** The institution whose endorsement an initiative carries (null when none). */
+export interface EndorsementTarget {
+  endorsedByInstitutionId: string | null;
+}
+
+export const isOrganizer = (a: Actor | null, i: Pick<InitiativePolicyTarget, "organizerId">): boolean => !!a && a.userId === i.organizerId;
+
+const visibleInitiative = (i: InitiativePolicyTarget) => i.contentState === "VISIBLE";
+/** Only the endorsing institution (or a Super Admin) may change or withdraw an existing endorsement. */
+const ownsEndorsement = (a: Actor, i: EndorsementTarget) => !i.endorsedByInstitutionId || isSuperAdmin(a) || hasMembership(a, i.endorsedByInstitutionId);
+
+/** Citizen initiatives (Phase 12.1). Endorsement: staff of an institution in the city or a Super Admin (ARCHITECTURE Q12). */
+export const initiativePolicy = {
+  /** Hidden initiatives stay readable for the organiser, staff of the city and moderators. */
+  read: (a: Actor | null, i: InitiativePolicyTarget): boolean =>
+    visibleInitiative(i) || isOrganizer(a, i) || isStaffOf(a, i.cityId) || isModerator(a),
+  create: (a: Actor | null, ctx: Pick<PolicyContext, "mailEnabled">): boolean => canActAsCitizen(a, ctx),
+  /** Edit, change status and post updates: the organiser, while active and visible. */
+  manage: (a: Actor | null, i: InitiativePolicyTarget): boolean =>
+    isActiveActor(a) && isOrganizer(a, i) && isInitiativeActive(i.status) && visibleInitiative(i),
+  /** Support and sign-up: verified citizens other than the organiser, while active and visible. */
+  engage: (a: Actor | null, i: InitiativePolicyTarget, ctx: Pick<PolicyContext, "mailEnabled">): boolean =>
+    canActAsCitizen(a, ctx) && !isOrganizer(a, i) && isInitiativeActive(i.status) && visibleInitiative(i),
+  /** Endorse (or switch institution): staff of the city or a Super Admin, unless another institution already endorsed it. */
+  endorse: (a: Actor | null, i: InitiativePolicyTarget & EndorsementTarget): boolean =>
+    isActiveActor(a) && (isSuperAdmin(a) || isStaffOf(a, i.cityId)) && ownsEndorsement(a, i) && i.status !== "CANCELLED" && visibleInitiative(i),
+  flag: (a: Actor | null, i: InitiativePolicyTarget, ctx: Pick<PolicyContext, "mailEnabled">): boolean =>
+    canActAsCitizen(a, ctx) && !isOrganizer(a, i) && visibleInitiative(i),
+  /** Withdraw an endorsement: staff of the endorsing institution or a Super Admin. */
+  withdrawEndorsement: (a: Actor | null, i: EndorsementTarget): boolean =>
+    isActiveActor(a) && !!i.endorsedByInstitutionId && ownsEndorsement(a, i),
 } as const;

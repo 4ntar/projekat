@@ -257,9 +257,11 @@ Starting values. All are configurable and logged when they trigger.
 | Register | 5 / h | IP |
 | Forgot password | 3 / h per e-mail; 10 / h per IP | e-mail, IP |
 | Create report | 10 / day per user (verified), 30 / day per IP | user, IP |
-| Upload image | 40 / h per user | user |
+| Upload image (report and initiative photos together) | 40 / h per user | user |
 | Comment | 30 / h per user; 1 identical body per 24 h | user |
-| Vote changes | 120 / h per user | user |
+| Vote changes (also initiative support and sign-ups) | 120 / h per user | user |
+| Create initiative | 5 / day per user (verified) | user |
+| Initiative news post | 30 / day per user | user |
 | Flags | 20 / day per user | user |
 | Resolution feedback | 10 / day per user | user |
 | Geocoder search / reverse | 20 / min per user or IP **and** a global 1 req/s provider queue | user/IP, global |

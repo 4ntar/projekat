@@ -13,12 +13,18 @@ rule 5: no OpenStreetMap tiles in automated measurements).
 `node apps/web/scripts/bundle-report.mjs` (gzip level 9, from the Vite build manifest; a route's
 "extra" is what it adds on top of the entry).
 
-| Budget item | Start of Phase 10 | Now | Budget | Status |
-|---|---:|---:|---:|---|
-| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | **217.7 kB** | 200 kB | over by 17.7 kB (8.9 %) |
-| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 90 kB | within |
-| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 130 kB | over by 2.1 kB (1.6 %) |
-| CSS total | 29.8 kB | 30.4 kB | 35 kB | within |
+| Budget item | Start of Phase 10 | End of Phase 10 | Now (2026-12-06, after Phase 12.1) | Budget | Status |
+|---|---:|---:|---:|---:|---|
+| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | **222.0 kB** (entry 196.0 JS + 23.9 CSS) | 200 kB | over by 22.0 kB (11.0 %) |
+| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 90 kB | within |
+| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 130 kB | over by 2.4 kB (1.8 %) |
+| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 35 kB | within |
+
+Since Phase 10 the entry JS grew from 192.5 to 196.0 kB over the Google sign-in, the new logo and
+Phase 12.1; the phases were not measured one by one. Phase 12.1's part of the entry is mainly its
+Bosnian strings (the added catalogue lines compress to about 2.5 kB on their own, an upper estimate).
+The home page's initiatives section loads as its own 0.9 kB chunk: imported directly it put the home
+route at 226.0 kB. Vite's "chunks larger than 500 kB" warning is about the entry chunk (617 kB minified).
 
 What moved the entry from 270 kB to 192.5 kB:
 

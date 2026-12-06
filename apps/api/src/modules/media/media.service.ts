@@ -1,8 +1,9 @@
 // Uploads and image references (docs/API_DESIGN.md §5.9, §8; docs/SECURITY.md §7). Images start
 // PENDING (owned by the uploader, expiring after PENDING_UPLOAD_TTL_HOURS) and become ATTACHED when
-// a report (or later a status change or feedback) claims them. Expired PENDING rows are purged.
+// a report (or later a status change or feedback) claims them, or an initiative claims its own
+// photos (initiative_images). Expired PENDING rows of both tables are purged.
 import { randomUUID } from "node:crypto";
-import { PENDING_UPLOAD_TTL_HOURS, type ImageKind, type ImageRef, type UploadedImage } from "@mojgrad/shared";
+import { PENDING_UPLOAD_TTL_HOURS, type ImageKind, type ImageRef, type UploadedImage, type UploadedInitiativeImage } from "@mojgrad/shared";
 import type { AppConfig } from "../../config/env.ts";
 import type { DbClient } from "../../core/db/database.ts";
 import { processUploadedImage } from "../../core/images/image-pipeline.ts";
@@ -52,46 +53,62 @@ export function toImageRef(config: UrlConfig, img: StoredImageRow, fallbackAlt: 
   };
 }
 
+type ProcessedUpload = Awaited<ReturnType<typeof processUploadedImage>>;
+type StoredUpload = { key: string; widths: number[]; expiresAt: Date; processed: ProcessedUpload };
+
 export function createMediaService(deps: { db: DbClient; config: AppConfig; clock: Clock; storage: MediaStorage; logger: Logger }) {
   const { db, config, clock, storage, logger } = deps;
 
+  /** Processes and stores the WebP variants under `<prefix>/YYYY/MM/<uuid>`, then lets `createRow` insert the PENDING row. */
+  async function store<T>(prefix: "reports" | "initiatives", file: Buffer, mimeType: string, createRow: (s: StoredUpload) => Promise<T>): Promise<T> {
+    const processed = await processUploadedImage(file, mimeType);
+    const now = clock.now();
+    const key = `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}`;
+    try {
+      for (const v of processed.variants) await storage.put(`${key}/${v.slot}.webp`, v.body, "image/webp");
+      const expiresAt = new Date(now.getTime() + PENDING_UPLOAD_TTL_HOURS * HOUR_MS);
+      return await createRow({ key, widths: processed.variants.map((v) => v.slot), expiresAt, processed });
+    } catch (err) {
+      await storage.deletePrefix(key).catch((cleanupErr: unknown) => logger.warn({ err: cleanupErr, key }, "upload cleanup failed"));
+      throw err;
+    }
+  }
+
+  const rowData = (uploaderId: string, s: StoredUpload) => ({
+    uploaderId,
+    state: "PENDING" as const,
+    storageKey: s.key,
+    widths: s.widths,
+    width: s.processed.width,
+    height: s.processed.height,
+    sizeBytes: s.processed.sizeBytes,
+    placeholder: s.processed.placeholder,
+    expiresAt: s.expiresAt,
+  });
+
+  const uploaded = (id: string, s: StoredUpload) => ({
+    imageId: id,
+    urls: imageUrls(config, s.key, s.widths),
+    width: s.processed.width,
+    height: s.processed.height,
+    placeholder: s.processed.placeholder,
+    expiresAt: s.expiresAt.toISOString(),
+  });
+
   return {
     async upload(input: { uploaderId: string; kind: ImageKind; file: Buffer; mimeType: string }): Promise<UploadedImage> {
-      const processed = await processUploadedImage(input.file, input.mimeType);
-      const now = clock.now();
-      const key = `reports/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}`;
-      try {
-        for (const v of processed.variants) await storage.put(`${key}/${v.slot}.webp`, v.body, "image/webp");
-        const expiresAt = new Date(now.getTime() + PENDING_UPLOAD_TTL_HOURS * HOUR_MS);
-        const widths = processed.variants.map((v) => v.slot);
-        const row = await db.reportImage.create({
-          data: {
-            uploaderId: input.uploaderId,
-            kind: input.kind,
-            state: "PENDING",
-            storageKey: key,
-            widths,
-            width: processed.width,
-            height: processed.height,
-            sizeBytes: processed.sizeBytes,
-            placeholder: processed.placeholder,
-            expiresAt,
-          },
-          select: { id: true },
-        });
-        return {
-          imageId: row.id,
-          kind: input.kind,
-          urls: imageUrls(config, key, widths),
-          width: processed.width,
-          height: processed.height,
-          placeholder: processed.placeholder,
-          expiresAt: expiresAt.toISOString(),
-        };
-      } catch (err) {
-        await storage.deletePrefix(key).catch((cleanupErr: unknown) => logger.warn({ err: cleanupErr, key }, "upload cleanup failed"));
-        throw err;
-      }
+      return store("reports", input.file, input.mimeType, async (s) => {
+        const row = await db.reportImage.create({ data: { ...rowData(input.uploaderId, s), kind: input.kind }, select: { id: true } });
+        return { ...uploaded(row.id, s), kind: input.kind };
+      });
+    },
+
+    /** Initiative photos live in their own table (initiative_images) and follow the same PENDING → ATTACHED rules. */
+    async uploadInitiativeImage(input: { uploaderId: string; file: Buffer; mimeType: string }): Promise<UploadedInitiativeImage> {
+      return store("initiatives", input.file, input.mimeType, async (s) => {
+        const row = await db.initiativeImage.create({ data: rowData(input.uploaderId, s), select: { id: true } });
+        return uploaded(row.id, s);
+      });
     },
   };
 }
@@ -124,6 +141,28 @@ export async function purgeExpiredPendingUploads(
       } catch (err) {
         fileErrors += 1;
         deps.logger.warn({ err, imageId: row.id }, "could not delete the files of an expired upload");
+      }
+    }
+    deleted += rows.length;
+    if (rows.length < batchSize) break;
+  }
+  for (;;) {
+    const rows = await deps.db.$queryRaw<{ id: string; storage_key: string }[]>`
+      DELETE FROM initiative_images
+      WHERE id IN (
+        SELECT id FROM initiative_images
+        WHERE state = 'PENDING' AND initiative_id IS NULL AND expires_at <= ${now}
+        ORDER BY expires_at
+        LIMIT ${batchSize}
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING id, storage_key`;
+    for (const row of rows) {
+      try {
+        await deps.storage.deletePrefix(row.storage_key);
+      } catch (err) {
+        fileErrors += 1;
+        deps.logger.warn({ err, imageId: row.id }, "could not delete the files of an expired initiative upload");
       }
     }
     deleted += rows.length;

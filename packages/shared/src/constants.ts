@@ -21,6 +21,11 @@ export const LIMITS = {
   mapPointCap: 2000,
   nearbyRadiusMeters: { default: 1500, max: 5000 },
   similarRadiusMeters: 250,
+  initiativeTitle: { min: 8, max: 120 },
+  initiativeDescription: { min: 20, max: 4000 },
+  initiativeGoal: { min: 10, max: 300 },
+  initiativeUpdate: { min: 3, max: 2000 },
+  imagesPerInitiative: 4,
 } as const;
 
 export const FEEDBACK_WINDOW_DAYS = 30;

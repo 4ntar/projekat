@@ -133,9 +133,20 @@ export function useGeocodeSearch() {
  * Resolves with the PENDING image; rejects with ApiError on Problem Details responses.
  */
 export function uploadImage(file: Blob, kind: ImageKind, onProgress: (ratio: number) => void, signal?: AbortSignal): Promise<UploadedImage> {
+  return uploadMultipart<UploadedImage>("/uploads/images", { kind }, file, onProgress, signal);
+}
+
+/** Multipart POST of one file (field `file`) with upload progress; shared by report and initiative photos. */
+export function uploadMultipart<T>(
+  path: string,
+  query: Record<string, string> | undefined,
+  file: Blob,
+  onProgress: (ratio: number) => void,
+  signal?: AbortSignal,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", buildUrl("/uploads/images", { kind }));
+    xhr.open("POST", buildUrl(path, query ?? {}));
     xhr.withCredentials = true;
     xhr.setRequestHeader("Accept", "application/json");
     const csrf = getCsrfToken();
@@ -150,7 +161,7 @@ export function uploadImage(file: Blob, kind: ImageKind, onProgress: (ratio: num
       } catch {
         // non-JSON error page
       }
-      if (xhr.status >= 200 && xhr.status < 300) resolve((payload as { data: UploadedImage }).data);
+      if (xhr.status >= 200 && xhr.status < 300) resolve((payload as { data: T }).data);
       else {
         const problem = (payload ?? {}) as ConstructorParameters<typeof ApiError>[2];
         reject(new ApiError(xhr.status, problem?.code ?? "UNKNOWN", problem));

@@ -16,7 +16,9 @@ function decodeCursor(raw: string): { createdAt: Date; id: string } {
 }
 
 /** Where tapping the notification leads (relative app URL). */
-function hrefFor(type: NotificationType, reportNumber: number | null): string {
+function hrefFor(type: NotificationType, reportNumber: number | null, data: Record<string, string | number | null>): string {
+  const initiativeId = typeof data.initiativeId === "string" && /^[0-9a-f-]{36}$/i.test(data.initiativeId) ? data.initiativeId : null;
+  if (initiativeId) return type === "INITIATIVE_UPDATED" && data.kind === "update" ? `/inicijative/${initiativeId}#novosti` : `/inicijative/${initiativeId}`;
   if (!reportNumber) return "/aktivnosti";
   if (type === "REPORT_OFFICIAL_RESPONSE" || type === "COMMENT_REPLY") return `/prijave/${reportNumber}#komentari`;
   return `/prijave/${reportNumber}#tok`;
@@ -65,15 +67,18 @@ export function notificationsRoutes(deps: AppDeps) {
         const last = page.at(-1);
         return {
           body: {
-            data: page.map((n) => ({
-              id: n.id,
-              type: n.type,
-              createdAt: n.createdAt.toISOString(),
-              readAt: n.readAt?.toISOString() ?? null,
-              report: n.report,
-              data: { ...toData(n.data), ...(n.actorInstitution ? { institutionName: n.actorInstitution.name } : {}) },
-              href: hrefFor(n.type, n.report?.number ?? null),
-            })),
+            data: page.map((n) => {
+              const data = { ...toData(n.data), ...(n.actorInstitution ? { institutionName: n.actorInstitution.name } : {}) };
+              return {
+                id: n.id,
+                type: n.type,
+                createdAt: n.createdAt.toISOString(),
+                readAt: n.readAt?.toISOString() ?? null,
+                report: n.report,
+                data,
+                href: hrefFor(n.type, n.report?.number ?? null, data),
+              };
+            }),
             meta: { nextCursor: rows.length > query.limit && last ? encodeCursor(last.createdAt, last.id) : null, hasMore: rows.length > query.limit },
           },
         };

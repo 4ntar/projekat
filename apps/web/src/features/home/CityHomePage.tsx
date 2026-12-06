@@ -1,5 +1,5 @@
 import { Building2, ChevronDown, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
@@ -20,6 +20,10 @@ import { InstallCard } from "@/pwa/InstallUi";
 import { cn } from "@/lib/utils";
 
 const PREVIEW_CATEGORIES = 8;
+
+// Below the first screen and empty until its list loads, so it stays out of the home route's bundle
+// (entry + home is over its budget, docs/PERFORMANCE.md §1).
+const HomeInitiatives = lazy(() => import("@/features/initiatives/HomeInitiatives").then((m) => ({ default: m.HomeInitiatives })));
 
 function greetingKey(hour: number) {
   if (hour < 11) return "home.greetingMorning";
@@ -111,6 +115,11 @@ export function Component() {
           space from the first paint. Announcements (unknown height until loaded) come after it, below the
           first screen on phones, so their arrival never pushes visible content (CLS). */}
       {citySlug && <HomeReportSections citySlug={citySlug} afterLatest={<HomeAnnouncementsStrip citySlug={citySlug} />} />}
+      {citySlug && (
+        <Suspense fallback={null}>
+          <HomeInitiatives citySlug={citySlug} />
+        </Suspense>
+      )}
 
       <section aria-labelledby="cats-title" className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">

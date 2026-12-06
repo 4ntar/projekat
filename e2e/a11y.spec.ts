@@ -36,6 +36,8 @@ function expectNoSerious(findings: Finding[]): void {
 test("T-A11Y-01 public pages have no serious axe violations", async ({ page, request }) => {
   const reports = await (await request.get("/api/v1/reports?city=sarajevo&limit=1")).json();
   const number = reports.data[0].number as number;
+  const initiatives = await (await request.get("/api/v1/initiatives?city=sarajevo&limit=1")).json();
+  const initiativeId = initiatives.data[0].id as string;
   const findings: Finding[] = [];
   for (const path of [
     "/",
@@ -50,6 +52,8 @@ test("T-A11Y-01 public pages have no serious axe violations", async ({ page, req
     "/sarajevo/institucije",
     "/institucije/gradska-uprava-sarajevo",
     `/prijave/${number}`,
+    "/sarajevo/inicijative",
+    `/inicijative/${initiativeId}`,
     "/izvori-podataka",
     "/privatnost",
     "/uslovi-koristenja",
@@ -64,7 +68,7 @@ test("T-A11Y-01 public pages have no serious axe violations", async ({ page, req
 });
 
 const ROLE_PAGES = {
-  citizen: ["/profil", "/postavke", "/moje-prijave", "/aktivnosti", "/prijavi"],
+  citizen: ["/profil", "/postavke", "/moje-prijave", "/aktivnosti", "/prijavi", "/sarajevo/inicijative/nova"],
   staff: ["/radni-prostor", "/radni-prostor/prijave", "/radni-prostor/ponovno-otvaranje", "/radni-prostor/obavjestenja"],
   moderator: ["/moderacija"],
   admin: ["/admin"],

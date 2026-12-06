@@ -280,9 +280,13 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 
 `/:city/vijesti`: merged list (official announcements first when currently valid, then external headlines and demo items), filters (Sve / Službene obavijesti / Lokalni izvori), each item with source, date and an external-link icon („otvara izvorni članak"), „Izvori i ažuriranje" link → `/izvori-podataka`. If every source is down: a cached list plus „Vijesti trenutno nisu dostupne — posljednje ažuriranje prije 3 h". The rest of the app is unaffected.
 
-### J15. Citizen initiatives (P2)
+### J15. Citizen initiatives (built in Phase 12.1)
 
-List → detail (organiser, endorsement status „Nije službeno odobreno" unless endorsed) → „Podržavam" / „Prijavi učešće" → organiser updates (important ones notify) → completion with photos.
+- **Find:** sidebar „Inicijative" on desktop; on phones the home section „Inicijative građana" (up to three active ones, or a short empty state with the link). List „Aktivne / Završene" with a kind filter, both in the URL.
+- **Take part:** detail (organiser, when and where, goal, updates, „Nije službeno odobreno" unless endorsed) → „Podržavam" / „Učestvujem" as pressed toggles (signed in with a verified e-mail; a guest gets „Prijavi se" with a way back). Others see only the number of participants.
+- **Organise:** „Pokreni inicijativu" → form (kind, title, goal, description, optional time and place, up to four photos) → the detail with the organiser's panel: edit, schedule (once a start time is set), post updates (an important one notifies supporters and participants), complete or cancel behind a confirmation (both notify). The organiser sees who signed up by display name.
+- **Endorse:** staff of an institution in that city open the detail and choose „Službeno podrži" for their institution; the organiser, supporters and participants are notified. Only that institution or a Super Admin can withdraw or change it.
+- Not built: photos added at completion, messages between participants, calendar export, initiatives on the main map, attendance confirmation.
 
 ### J16. Account settings
 

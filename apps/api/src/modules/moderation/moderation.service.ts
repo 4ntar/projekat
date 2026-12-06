@@ -3,7 +3,7 @@
 import { FLAG_REASONS, type AuditEntityType, type CreateFlagBody, type FlagQueueItem, type FlagReason, type ModerationActionBody } from "@mojgrad/shared";
 import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
-import { canActAsCitizen, reportPolicy } from "../../core/auth/policies.ts";
+import { canActAsCitizen, initiativePolicy, reportPolicy } from "../../core/auth/policies.ts";
 import { conflict, forbidden, notFound, unprocessable } from "../../core/errors/app-error.ts";
 import { mediaUrl } from "../../core/storage/urls.ts";
 import { cleanUserText } from "../../core/text/user-text.ts";
@@ -11,7 +11,7 @@ import { recordAudit } from "../audit/audit.ts";
 import { Prisma } from "../../generated/prisma/client.ts";
 
 type Meta = { requestId: string; ip: string | undefined };
-type TargetKey = { reportId?: string | null; commentId?: string | null; imageId?: string | null; targetUserId?: string | null };
+type TargetKey = { reportId?: string | null; commentId?: string | null; imageId?: string | null; targetUserId?: string | null; initiativeId?: string | null };
 
 /** The flag columns that identify a target (exactly one is set). */
 const targetWhere = (f: TargetKey) => ({
@@ -19,9 +19,13 @@ const targetWhere = (f: TargetKey) => ({
   commentId: f.commentId ?? null,
   imageId: f.imageId ?? null,
   targetUserId: f.targetUserId ?? null,
-  initiativeId: null,
+  initiativeId: f.initiativeId ?? null,
 });
-const keyOf = (f: TargetKey) => [f.reportId, f.commentId, f.imageId, f.targetUserId].join("|");
+const keyOf = (f: TargetKey) => [f.reportId, f.commentId, f.imageId, f.targetUserId, f.initiativeId].join("|");
+
+/** The flag columns for a hide/restore target. */
+const actionTarget = (type: ModerationActionBody["targetType"], id: string): TargetKey =>
+  type === "report" ? { reportId: id } : type === "comment" ? { commentId: id } : type === "image" ? { imageId: id } : { initiativeId: id };
 
 export function createModerationService(deps: AppDeps) {
   const { db, clock, config, rateLimits } = deps;
@@ -61,6 +65,13 @@ export function createModerationService(deps: AppDeps) {
           key = { imageId: i.id };
           break;
         }
+        case "initiative": {
+          const i = await db.citizenInitiative.findUnique({ where: { id: body.targetId }, select: { id: true, organizerId: true, cityId: true, status: true, contentState: true } });
+          if (!i || !initiativePolicy.read(actor, i) || i.contentState !== "VISIBLE") throw notFound("Inicijativa nije pronađena.");
+          if (i.organizerId === actor.userId) throw own();
+          key = { initiativeId: i.id };
+          break;
+        }
         case "user": {
           const u = await db.user.findUnique({ where: { id: body.targetId }, select: { id: true, status: true } });
           if (!u || u.status === "DELETED") throw notFound("Korisnik nije pronađen.");
@@ -92,7 +103,7 @@ export function createModerationService(deps: AppDeps) {
 
     async queue(q: { status: "OPEN" | "ACTION_TAKEN" | "DISMISSED"; reason?: FlagReason | undefined; targetType?: string | undefined; page: number; pageSize: number }) {
       const typeFilter =
-        q.targetType === "report" ? { reportId: { not: null } } : q.targetType === "comment" ? { commentId: { not: null } } : q.targetType === "image" ? { imageId: { not: null } } : q.targetType === "user" ? { targetUserId: { not: null } } : {};
+        q.targetType === "report" ? { reportId: { not: null } } : q.targetType === "comment" ? { commentId: { not: null } } : q.targetType === "image" ? { imageId: { not: null } } : q.targetType === "user" ? { targetUserId: { not: null } } : q.targetType === "initiative" ? { initiativeId: { not: null } } : {};
       const rows = await db.contentFlag.findMany({
         where: { status: q.status, ...(q.reason ? { reason: q.reason } : {}), ...typeFilter },
         orderBy: { createdAt: "asc" },
@@ -107,12 +118,14 @@ export function createModerationService(deps: AppDeps) {
           commentId: true,
           imageId: true,
           targetUserId: true,
+          initiativeId: true,
           reporter: { select: { id: true, displayName: true } },
           candidateReport: { select: { number: true, title: true } },
           report: { select: { id: true, number: true, title: true, contentState: true } },
           comment: { select: { id: true, body: true, contentState: true, deletedAt: true, report: { select: { number: true } } } },
           image: { select: { id: true, storageKey: true, state: true, widths: true, report: { select: { number: true } } } },
           targetUser: { select: { id: true, displayName: true, status: true } },
+          initiative: { select: { id: true, title: true, contentState: true } },
         },
       });
       // Privacy complaints first (personal data on public pages), then oldest first.
@@ -134,6 +147,9 @@ export function createModerationService(deps: AppDeps) {
           const w = f.image.widths.includes(400) ? 400 : (f.image.widths[0] ?? 400);
           return { ...base, target: { type: "image" as const, id: f.image.id, state: f.image.state, text: null, imageUrl: mediaUrl(config, f.image.storageKey, `${w}.webp`), reportNumber: f.image.report?.number ?? null, href: f.image.report ? `/prijave/${f.image.report.number}` : null } };
         }
+        if (f.initiative) {
+          return { ...base, target: { type: "initiative" as const, id: f.initiative.id, state: f.initiative.contentState, text: f.initiative.title, imageUrl: null, reportNumber: null, href: `/inicijative/${f.initiative.id}` } };
+        }
         const u = f.targetUser!;
         return { ...base, target: { type: "user" as const, id: u.id, state: u.status, text: u.displayName, imageUrl: null, reportNumber: null, href: `/korisnici/${u.id}` } };
       });
@@ -141,7 +157,7 @@ export function createModerationService(deps: AppDeps) {
     },
 
     async resolve(actor: Actor, flagId: string, body: { outcome: "ACTION_TAKEN" | "DISMISSED"; note: string }, meta: Meta) {
-      const flag = await db.contentFlag.findUnique({ where: { id: flagId }, select: { id: true, status: true, reportId: true, commentId: true, imageId: true, targetUserId: true } });
+      const flag = await db.contentFlag.findUnique({ where: { id: flagId }, select: { id: true, status: true, reportId: true, commentId: true, imageId: true, targetUserId: true, initiativeId: true } });
       if (!flag) throw notFound("Prijava sadržaja nije pronađena.");
       if (flag.status !== "OPEN") throw conflict("CONFLICT", "Ova prijava je već riješena.");
       const note = cleanUserText(body.note, { multiline: true });
@@ -160,8 +176,9 @@ export function createModerationService(deps: AppDeps) {
       const hide = body.action === "HIDE";
       await db.$transaction(async (tx) => {
         let authorId: string;
-        let reportId: string;
+        let reportId: string | null;
         let entityType: AuditEntityType;
+        let cityId: string | null = null;
         if (body.targetType === "report") {
           const r = await tx.report.findUnique({ where: { id: body.targetId }, select: { id: true, number: true, title: true, authorId: true, contentState: true } });
           if (!r || r.contentState === "DELETED") throw notFound("Prijava nije pronađena.");
@@ -185,6 +202,15 @@ export function createModerationService(deps: AppDeps) {
           authorId = c.authorId;
           reportId = c.reportId;
           entityType = "comment";
+        } else if (body.targetType === "initiative") {
+          const i = await tx.citizenInitiative.findUnique({ where: { id: body.targetId }, select: { id: true, organizerId: true, cityId: true, contentState: true } });
+          if (!i || i.contentState === "DELETED") throw notFound("Inicijativa nije pronađena.");
+          if ((hide && i.contentState !== "VISIBLE") || (!hide && i.contentState !== "HIDDEN")) throw conflict("CONFLICT", hide ? "Inicijativa je već sakrivena." : "Inicijativa nije sakrivena.");
+          await tx.citizenInitiative.update({ where: { id: i.id }, data: hide ? { contentState: "HIDDEN", hiddenReason: reason } : { contentState: "VISIBLE", hiddenReason: null } });
+          authorId = i.organizerId;
+          reportId = null;
+          cityId = i.cityId;
+          entityType = "initiative";
         } else {
           const i = await tx.reportImage.findUnique({ where: { id: body.targetId }, select: { id: true, uploaderId: true, reportId: true, state: true } });
           if (!i?.reportId) throw notFound("Fotografija nije pronađena.");
@@ -196,11 +222,19 @@ export function createModerationService(deps: AppDeps) {
         }
         if (hide) {
           await tx.contentFlag.updateMany({
-            where: { status: "OPEN", ...targetWhere(body.targetType === "report" ? { reportId: body.targetId } : body.targetType === "comment" ? { commentId: body.targetId } : { imageId: body.targetId }) },
+            where: { status: "OPEN", ...targetWhere(actionTarget(body.targetType, body.targetId)) },
             data: { status: "ACTION_TAKEN", resolvedById: actor.userId, resolvedAt: now, resolutionNote: reason },
           });
           await tx.notification.createMany({
-            data: [{ userId: authorId, type: "CONTENT_MODERATED", reportId, dedupeKey: `moderated:${entityType}:${body.targetId}:${now.getTime()}`, data: { targetType: entityType, reason } }],
+            data: [
+              {
+                userId: authorId,
+                type: "CONTENT_MODERATED",
+                reportId,
+                dedupeKey: `moderated:${entityType}:${body.targetId}:${now.getTime()}`,
+                data: { targetType: entityType, reason, ...(entityType === "initiative" ? { initiativeId: body.targetId } : {}) },
+              },
+            ],
             skipDuplicates: true,
           });
         }
@@ -209,6 +243,7 @@ export function createModerationService(deps: AppDeps) {
           entityType,
           entityId: body.targetId,
           actor,
+          cityId,
           metadata: { reason },
           requestId: meta.requestId,
           ip: meta.ip,

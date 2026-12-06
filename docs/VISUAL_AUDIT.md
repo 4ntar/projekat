@@ -1,4 +1,4 @@
-# Visual and usability audit (Phase 11)
+# Visual and usability audit (Phase 11, extended for Phase 12.1)
 
 Protocol: `docs/TESTING.md` §8. Rubric: `docs/DESIGN_SYSTEM.md` §15 (16 anti-generic points) plus
 Nielsen's 10 usability heuristics. Started 2026-12-01.
@@ -34,13 +34,16 @@ news, institutions, institution profile, data sources, privacy, terms, login, re
 reset and verify without a token, 404, 403, offline shell, notifications (with and without items),
 profile, my reports, settings, the report wizard (all six steps and success), workspace overview,
 queue, report sheet, reopen requests, announcements and the announcement editor, moderation, admin
-(overview, users, institutions, audit).
+(overview, users, institutions, audit). Since Phase 12.1 also initiatives: the list (active, past, empty
+filter), the detail as guest, citizen and staff, the organiser's panel, and the start and edit forms.
 
 Not captured, because the state does not exist in the product (yet): edit report (no edit screen; the
 API supports edits while SUBMITTED), saved reports list, workspace analytics, stale news (no external
 feeds, owner decision Q4), a hidden report seen by its author (no hidden seed data), before/after photos
-on a resolved report (the seed has no photos), initiatives (P2), map with a selected marker (selection
-is not in the URL; the list/marker sync is covered by the map's own behaviour, not by a capture).
+on a resolved report (the seed has no photos), map with a selected marker (selection is not in the URL;
+the list/marker sync is covered by the map's own behaviour, not by a capture), the home section without
+active initiatives (every seeded city has one; checked by hand, VA-30), an initiative with photos (the
+seed has none; the e2e form test uploads one).
 
 ## Findings
 
@@ -75,6 +78,14 @@ heuristics to Nielsen (H1–H10). Evidence: `docs/visual-audit/<page>@<width>.pn
 | VA-23 | low | admin audit @ all | Entity IDs were shortened to their first 8 characters, which for UUIDv7 is the timestamp: entries a minute apart showed the same "ID" (seen in the final capture). | The last 8 characters (random part), full ID on hover. | fixed |
 | VA-24 | medium | admin audit @ 390, 768 | The table scrolls sideways there but holds no focusable control (pagination disabled on one page), so keyboard users could not scroll it (axe `scrollable-region-focusable`, WCAG 2.1.1; caught by the admin re-capture). | The scroller is a focusable, labelled region with a visible focus ring. | fixed |
 | VA-25 | medium | Google nickname step @ 390 | A 34-character e-mail address (no spaces, so no line break) pushed the auth layout to 391 px (caught by the 2026-12-05 guest capture). The demo addresses were just short enough to hide it on the other pages that show an e-mail. | `wrap-anywhere` on every displayed e-mail: Google step, profile, registration and password-reset confirmations, admin users and members. | fixed |
+| VA-26 | medium | initiative detail (guest, citizen, organiser, staff) @ 768, 1920 | axe `definition-list` and `dlitem` (serious, WCAG 1.3.1): the goal's term and value sat in an extra flex wrapper next to the icon, so they were not a term–value pair of the list, and the icon tile was a stray child of the `dl` (first Phase 12.1 capture). | Every fact is a `div` holding only its `dt` and `dd`; the decorative icon sits inside the `dt`. | fixed |
+| VA-27 | medium | initiatives list (active, past, empty filter) @ 320 | „Prijavi se da pokreneš inicijativu" stayed on one line and pushed the page to 334 px. | The start button wraps its label (at least 48 px tall). | fixed |
+| VA-28 | medium | initiative detail (citizen, staff) @ 320 | „Podržavam" and „Učestvujem" sat side by side and could not wrap: 370 px. | The pair wraps; each toggle grows from a 9 rem basis and stays 48 px tall. | fixed |
+| VA-29 | medium | initiative detail (staff) @ all | Staff whose institution already endorsed the initiative still got „Službeno podrži" with that institution preselected, a button that changed nothing (rubric 8, H1). Following it up showed that the API let staff of another institution in the city replace someone else's endorsement. | Only the endorsing institution or a Super Admin may change or withdraw an endorsement (policy and service, T-INIT-08). The panel offers only institutions other than the current endorser; otherwise it names the endorser and offers „Povuci službenu podršku" (T-INIT-E2E-05). | fixed |
+| VA-30 | medium | city home @ 390 | Found in review, not in a capture (every seeded city has an active initiative): phones had no way to the initiatives when a city had none active, because the pill nav has no room for them and the home section disappeared when its list was empty. | The section always renders once loaded: up to three initiatives, or a short empty state with „Otvori inicijative". Checked by hand on the e2e stack at 390 px with Trebinje's only initiative completed: the home shows the empty state and the button opens the list. | fixed |
+| VA-31 | low | initiative detail (organiser, staff) @ 1440, 1920 | Found in review: the side column was sticky for everyone. With the organiser's panel it is about 880 px tall before anyone has signed up (capture at 1440), more than the 812 px left under the header in a 1440 × 900 window, so a sticky column keeps its lower part (participants, share) out of view until the main column ends. | Sticky only while the column is short (guests and citizens); with the organiser's or the staff panel it scrolls with the page. | fixed |
+| VA-32 | low | initiative organiser panel, initiative start and edit forms @ all | From the informational list of controls under 24 px: the „Važno" checkbox was a native 20 px box (squeezed to 17 px wide by its label on phones) instead of the shared 24 px checkbox (VA-13), and the back link above the form was 22 px tall without the design system's focus ring. | The shared `Checkbox`; the back link is a tertiary button (36 px), as on the forgot-password page. | fixed |
+| VA-33 | low | initiative start form @ all | „Nije obavezno" followed the „Fotografije" label directly, while every other optional field shows it at the right end of its label row (H4). | The same label row as the other fields. | fixed |
 
 ## Evidence
 
@@ -99,17 +110,17 @@ Visual review of every captured page at the four widths; "pass" means no "yes" l
 | 5 | Decoration on task screens | Pass. No 3D anywhere since ADR 022 (2026-12-06; VA-12 had already taken it out of the wizard); the soft aurora is the shell canvas, the vivid one stays on onboarding and auth (§8.2). Re-checked on the 2026-12-06 capture (guest, citizen). |
 | 6 | Emoji icons, mixed strokes, unlabeled icon buttons | Pass. Lucide icons only; icon-only controls are named (axe clean), the phone workspace tabs also have tooltips. |
 | 7 | English, Title Case, inconsistent terms | Pass after VA-02 and VA-21. |
-| 8 | Fabricated numbers, dead buttons, fake interaction | Pass. Numbers come from the e2e database; demo content is labelled (banner, "Simulacija", demo news note); analytics shows its denominators and withholds medians below 5 (VA-18 adds the missing definition). |
+| 8 | Fabricated numbers, dead buttons, fake interaction | Pass. Numbers come from the e2e database; demo content is labelled (banner, "Simulacija", demo news note; demo initiatives carry „Demo" and their simulated endorsements „Simulacija"); analytics shows its denominators and withholds medians below 5 (VA-18 adds the missing definition). The one dead button found in Phase 12.1 (VA-29) is gone. |
 | 9 | Weak hierarchy | Pass. One primary action per region; KPI tiles lead with one number; page purpose is stated in each lead. |
 | 10 | Contrast, small text, long lines | Pass. axe clean at 768 and 1920 (`a11y.spec.ts` covers 1440 and Pixel 7); reading pages cap line length. |
 | 11 | Rainbow overload | Pass. Status pills and category tints coexist on cards; filtered feeds get colourful but stay legible. |
 | 12 | Desktop emptiness at 1440/1920 | Pass. Content containers cap width; news, activity, legal pages and settings are centred reading columns and the wizard a centred focus column, by design. |
-| 13 | Layout shift, spinners, missing states | Pass with VA-15 open (offline lists without cache stay skeletons). Empty and error states captured: empty feed, no notifications, empty moderation queue, 403, 404. |
+| 13 | Layout shift, spinners, missing states | Pass with VA-15 open (offline lists without cache stay skeletons). Empty and error states captured: empty feed, no notifications, empty moderation queue, empty initiative filter, 403, 404. |
 | 14 | Default Leaflet markers, missing attribution | Pass after VA-11. Brand pins and clusters; attribution visible on every map. |
 | 15 | Overflow, touch targets, covered focus | Pass. No overflow at 320 or 390, key targets ≥ 44 px, and the 24-step focus walk on the key pages (city home, feed, report detail, login) never lands under a sticky bar. |
 | 16 | Motion that delays or ignores reduced motion | Pass after VA-01 and VA-10. |
 
-Heuristics (Nielsen) that produced findings: H1 visibility of system status (VA-19, VA-20), H2 match with the real world (VA-02, VA-21), H4 consistency (VA-09, VA-19), H6 recognition rather than recall (VA-02), H8 minimalist design (VA-06), H10 help and documentation (VA-18).
+Heuristics (Nielsen) that produced findings: H1 visibility of system status (VA-19, VA-20, VA-29), H2 match with the real world (VA-02, VA-21), H4 consistency (VA-09, VA-19, VA-33), H6 recognition rather than recall (VA-02), H8 minimalist design (VA-06), H10 help and documentation (VA-18).
 
 ## Automated results
 
@@ -119,6 +130,9 @@ Heuristics (Nielsen) that produced findings: H1 visibility of system status (VA-
 | intermediate (first fixes) | 205 | 204 | 8 | 4 × VA-02 (secondary code line, now `<code>` and skipped by the text scan), 4 × axe contrast on wizard steps 5–6 measured mid-fade (VA-10). |
 | final (all fixes, 2026-12-01) | 205 | 204 | 0 | 21 of 21 capture tests passed (6.3 min). The 320 px pass found no overflow. After VA-23 the admin pages were re-captured (with citizen 390/768 first, so the audit log has rows): axe caught VA-24; after its fix 6 of 6 passed with 0 defects. |
 | 3D removal and new logo (2026-12-06) | 136 | 136 | 0 | Subset after ADR 022: guest at all four widths and citizen at 390 and 1440, 6 of 6 tests passed (5.0 min). The reports list only inline text links under 24 px tall (institution names, „Sarajevo", „Zaboravljena lozinka?"), which WCAG 2.5.8 exempts as inline targets; none of them changed. The other roles were not re-captured. |
+| Phase 12.1, first run (2026-12-06) | 245 | 249 | 21 | 12 of 21 tests passed. Every defect was on the new initiative pages: 16 axe results (`definition-list` and `dlitem` on the detail at 768 and 1920 for all four viewers, VA-26) and 5 overflows at 320 (VA-27, VA-28). |
+| Phase 12.1, after the fixes (2026-12-06) | 245 | 244 | 0 | Full matrix, 21 of 21 tests passed (7.5 min), 61 page states. Under 24 px the report lists the same inline links as the previous row, the breadcrumb „Sarajevo" on the detail pages (as on report detail), and the „Važno" checkbox and the form's back link, which led to VA-32. |
+| Phase 12.1, citizen re-captures (2026-12-06) | 64, 64 | 64, 64 | 0, 0 | After VA-32 and again after VA-33: the citizen role at all four widths, 4 of 4 tests passed both times (2.0 and 2.1 min). The checkbox and the back link left the under-24 px list. Only the citizen sees those pages, so the other roles were not re-captured. |
 
 ## Limitations
 

@@ -208,7 +208,7 @@ Run the complete protocol in `TESTING.md` §8: capture **every major page at 390
 
 Each P2 item gets its own mini-plan, acceptance criteria and checkpoint before starting.
 
-#### Phase 12 mini-plans (written 2026-12-06, waiting for the owner's checkpoint)
+#### Phase 12 mini-plans (written 2026-12-06, approved by the owner the same day with the defaults for Q12–Q15)
 
 The owner picked three items (ARCHITECTURE §16 Q11). Order: initiatives first (the largest; badges build on it), then the heat map, then badges. Each ships on its own with tests, a visual capture of its pages, docs and a local commit, and none starts before the owner approves its plan. No new dependency is planned.
 
@@ -221,6 +221,14 @@ The owner picked three items (ARCHITECTURE §16 Q11). Order: initiatives first (
 - *Demo seed:* 2–4 initiatives per larger city, labelled as demo and „Nije službeno odobreno", one with a simulated endorsement (DATABASE_DESIGN, seed).
 - *Tests:* T-INIT-01… (validation and the verified-e-mail rule, idempotent support and participation under concurrency, organiser-only edits and updates, one notification per important update, endorsement only by staff of that city, hidden initiatives leave every list, the profile count), `e2e/initiatives.spec.ts` (create → another person supports and signs up → update → notification), visual capture and axe for the three pages.
 - *Not in scope:* messages between participants, calendar export, initiatives as markers on the main map, attendance confirmation.
+- **Status: built 2026-12-06.** Differences from this plan, on purpose or for lack of a base to build on:
+  - The join button says „Učestvujem", not „Prijavi učešće": „Prijavi" already means reporting a problem and signing in (DESIGN_SYSTEM §1.3).
+  - Starting an initiative lives at `/:citySlug/inicijative/nova`, with the city in the URL like the list. Editing is `/inicijative/:id/uredi`.
+  - Endorsement is `PUT/DELETE /initiatives/:id/endorsement`, not under `/admin`. An endorsement given by one institution can be changed or withdrawn only by that institution or a Super Admin.
+  - Initiative photos upload through `POST /initiatives/images`, the same pipeline as report photos.
+  - No pulse tile: since visual direction v2 the city home has one KPI (active reports), and the multi-tile pulse endpoint was never built. The home page instead gets an „Inicijative građana" section with up to three active initiatives. When there are none it shows a short empty state with the link, because on phones the bottom nav has no room for initiatives and this section is the way in (VISUAL_AUDIT VA-30).
+  - No notification setting: the app has no per-type notification settings yet.
+  - No nightly counter reconciliation: no reconciliation job exists for any counter (ARCHITECTURE §7.4). Counters are maintained in the same transaction under a row lock, and T-INIT-04 checks this under concurrency.
 
 **12.2 Problem heat map (M).** Spec §11 („Opcionalni heatmap prikaz"), AC-MAP-10, ARCHITECTURE §10.3.
 

@@ -8,9 +8,14 @@ const targets = [
   { name: "web", color: "\x1b[36m", args: ["run", "dev", "-w", "@mojgrad/web"] },
 ];
 
+// Preview tools announce the web port as PORT. The API would take it (the shell's value wins over
+// --env-file), so both servers would claim 5173: the API port comes from .env, the web port from MG_WEB_PORT.
+const childEnv = { ...process.env };
+delete childEnv.PORT;
+
 let stopping = false;
 const children = targets.map(({ name, color, args }) => {
-  const child = spawn("npm", args, { shell: isWin, stdio: ["ignore", "pipe", "pipe"], env: process.env });
+  const child = spawn("npm", args, { shell: isWin, stdio: ["ignore", "pipe", "pipe"], env: childEnv });
   const prefix = `${color}[${name}]\x1b[0m `;
   for (const [stream, out] of [
     [child.stdout, process.stdout],

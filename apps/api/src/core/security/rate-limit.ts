@@ -22,6 +22,8 @@ const LIMITS = {
   comment: { points: 30, duration: HOUR },
   vote: { points: 120, duration: HOUR },
   flag: { points: 20, duration: DAY },
+  initiativeCreate: { points: 5, duration: DAY },
+  initiativeUpdate: { points: 30, duration: DAY },
   feedback: { points: 10, duration: DAY },
   geocode: { points: 20, duration: 60 },
   csvExport: { points: 10, duration: HOUR },

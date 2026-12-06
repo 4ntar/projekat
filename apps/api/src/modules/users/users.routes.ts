@@ -266,9 +266,10 @@ export function usersRoutes(deps: AppDeps) {
         if (!u || u.status === "DELETED" || !u.isProfilePublic) throw notFound("Profil nije dostupan.");
         // Anonymous reports never count towards (or appear on) a public profile (AC-PROF-02).
         const visible = { authorId: u.id, isAnonymousPublic: false, contentState: "VISIBLE" as const };
-        const [reportsCount, resolvedReportsCount] = await Promise.all([
+        const [reportsCount, resolvedReportsCount, supportedInitiativesCount] = await Promise.all([
           db.report.count({ where: visible }),
           db.report.count({ where: { ...visible, status: "RESOLVED" } }),
+          db.initiativeSupport.count({ where: { userId: u.id, initiative: { contentState: "VISIBLE" } } }),
         ]);
         return {
           body: {
@@ -278,7 +279,7 @@ export function usersRoutes(deps: AppDeps) {
               avatarUrl: u.avatarKey ? mediaUrl(config, u.avatarKey, "256.webp") : null,
               primaryCity: u.primaryCity,
               joinedAt: u.createdAt.toISOString(),
-              stats: { reportsCount, resolvedReportsCount },
+              stats: { reportsCount, resolvedReportsCount, supportedInitiativesCount },
             },
           },
         };

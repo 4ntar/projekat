@@ -8,6 +8,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { apiAs } from "./support/api.ts";
 import { ACCOUNTS, expect, signIn, test } from "./support/test.ts";
 
 const TAG = process.env.VISUAL_TAG ?? "latest";
@@ -21,6 +22,8 @@ interface Data {
   submitted: number;
   progress: number;
   resolved: number;
+  /** A Sarajevo initiative with an official (simulated) endorsement. */
+  initiative: string;
 }
 type Capture = (id: string) => Promise<void>;
 interface Shot {
@@ -53,7 +56,7 @@ interface Result {
 
 // Top-level i18n namespaces (apps/web/src/i18n/bs.ts): a visible "nav.home" means a missing key.
 const I18N_KEY =
-  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|sources|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
+  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|sources|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
 const RAW_TEXT = /\{\{|\bundefined\b|\bNaN\b|\[object Object\]|Lorem ipsum/g;
 
 const SHOTS: Record<Role, Shot[]> = {
@@ -70,6 +73,10 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "detail-submitted", path: (d) => `/prijave/${d.submitted}` },
     { id: "detail-in-progress", path: (d) => `/prijave/${d.progress}` },
     { id: "detail-resolved", path: (d) => `/prijave/${d.resolved}`, focusCheck: true },
+    { id: "initiatives", path: () => "/sarajevo/inicijative", focusCheck: true },
+    { id: "initiatives-past", path: () => "/sarajevo/inicijative?prikaz=zavrsene" },
+    { id: "initiatives-empty", path: () => "/trebinje/inicijative?vrsta=ACCESSIBILITY" },
+    { id: "initiative-detail", path: (d) => `/inicijative/${d.initiative}`, focusCheck: true },
     { id: "analytics", path: () => "/sarajevo/analitika?period=365d" },
     { id: "analytics-small-city", path: () => "/trebinje/analitika?period=7d" },
     { id: "news", path: () => "/sarajevo/vijesti" },
@@ -111,6 +118,21 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "profile", path: () => "/profil" },
     { id: "my-reports", path: () => "/moje-prijave" },
     { id: "settings", path: () => "/postavke" },
+    { id: "initiative-new", path: () => "/sarajevo/inicijative/nova" },
+    { id: "initiative-detail-citizen", path: (d) => `/inicijative/${d.initiative}` },
+    {
+      // The organiser's panel and the edit form, on the citizen's own initiative.
+      id: "initiative-organizer",
+      flow: async (page, capture) => {
+        const id = await ownInitiative(page);
+        await page.goto(`/inicijative/${id}`);
+        await expect(page.getByRole("heading", { name: "Upravljanje" })).toBeVisible();
+        await capture("initiative-organizer");
+        await page.goto(`/inicijative/${id}/uredi`);
+        await expect(page.getByRole("button", { name: "Sačuvaj izmjene" })).toBeVisible();
+        await capture("initiative-edit");
+      },
+    },
     {
       id: "wizard",
       flow: async (page, capture, width) => {
@@ -174,6 +196,7 @@ const SHOTS: Record<Role, Shot[]> = {
   staff: [
     { id: "ws-overview", path: () => "/radni-prostor" },
     { id: "ws-queue", path: () => "/radni-prostor/prijave" },
+    { id: "initiative-detail-staff", path: (d) => `/inicijative/${d.initiative}` },
     {
       id: "ws-report-sheet",
       flow: async (page, capture) => {
@@ -382,11 +405,39 @@ async function reportData(page: Page): Promise<Data> {
     const res = await page.request.get(`/api/v1/reports?city=sarajevo&status=${status}&limit=1`);
     return ((await res.json()).data[0]?.number ?? 1) as number;
   };
+  const initiatives = (await (await page.request.get("/api/v1/initiatives?city=sarajevo&limit=50")).json()).data as {
+    id: string;
+    endorsement: unknown;
+  }[];
   return {
     submitted: await first("SUBMITTED"),
     progress: await first("IN_PROGRESS"),
     resolved: await first("RESOLVED"),
+    initiative: (initiatives.find((i) => i.endorsement) ?? initiatives[0])?.id ?? "nema",
   };
+}
+
+/** The signed-in citizen's own active Sarajevo initiative, created once if they have none (organiser view). */
+async function ownInitiative(page: Page): Promise<string> {
+  const me = (await (await page.request.get("/api/v1/auth/session")).json()).data.user.id as string;
+  const list = (await (await page.request.get("/api/v1/initiatives?city=sarajevo&limit=50")).json()).data as {
+    id: string;
+    organizer: { kind: string; id?: string };
+  }[];
+  const own = list.find((i) => i.organizer.kind === "user" && i.organizer.id === me);
+  if (own) return own.id;
+  const start = new Date(Date.now() + 9 * 86_400_000);
+  start.setUTCHours(9, 0, 0, 0); // a plausible morning time in Sarajevo
+  const { data } = await (await apiAs(page)).post<{ data: { id: string } }>("/initiatives", {
+    citySlug: "sarajevo",
+    category: "PUBLIC_SPACE",
+    title: "Uređenje klupa i cvijeća na Trgu djece Sarajeva",
+    goal: "Obojiti šest klupa i zasaditi cvijeće u žardinjere",
+    description: "Tražimo komšije koji mogu pomoći jedne subote: brušenje i farbanje klupa, sadnja cvijeća. Boju i alat obezbjeđujemo.",
+    addressText: "Trg djece Sarajeva",
+    eventStartAt: start.toISOString(),
+  });
+  return data.id;
 }
 
 test.describe("visual capture", () => {

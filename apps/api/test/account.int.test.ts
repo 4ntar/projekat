@@ -294,7 +294,7 @@ describe("GET /users/{userId}", () => {
       avatarUrl: null,
       primaryCity: { slug: city.slug, name: "Zenica" },
       joinedAt: expect.any(String),
-      stats: { reportsCount: 2, resolvedReportsCount: 1 },
+      stats: { reportsCount: 2, resolvedReportsCount: 1, supportedInitiativesCount: 0 },
     });
     expect(JSON.stringify(res.body)).not.toContain(user.email);
   });

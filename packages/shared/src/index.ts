@@ -1,5 +1,6 @@
 export * from "./enums";
 export * from "./lifecycle";
+export * from "./initiatives";
 export * from "./search";
 export * from "./scoring";
 export * from "./constants";
@@ -15,6 +16,7 @@ export * from "./schemas/institution-contracts";
 export * from "./schemas/workspace-contracts";
 export * from "./schemas/moderation-contracts";
 export * from "./schemas/news-contracts";
+export * from "./schemas/initiative-contracts";
 export * from "./catalog/categories";
 export * from "./schemas/auth";
 export * from "./schemas/places";

@@ -35,6 +35,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { key: "map", icon: Map, to: (c) => cityPath(c, "/mapa") },
   { key: "feed", icon: ListChecks, to: (c) => cityPath(c, "/prijave") },
   { key: "resolved", icon: CircleCheckBig, to: (c) => cityPath(c, "/rijeseno") },
+  { key: "initiatives", icon: HandHeart, to: (c) => cityPath(c, "/inicijative") },
   { key: "analytics", icon: BarChart3, to: (c) => cityPath(c, "/analitika") },
   { key: "news", icon: Newspaper, to: (c) => cityPath(c, "/vijesti") },
   { key: "institutions", icon: Building2, to: (c) => cityPath(c, "/institucije") },
@@ -49,5 +50,3 @@ export const ACCOUNT_NAV: NavItem[] = [
 
 export const MODERATION_NAV: NavItem = { key: "moderation", icon: ShieldCheck, to: () => "/moderacija" };
 export const ADMIN_NAV: NavItem = { key: "admin", icon: Settings2, to: () => "/admin" };
-
-export const INITIATIVES_NAV: NavItem = { key: "initiatives", icon: HandHeart, to: (c) => cityPath(c, "/inicijative") };

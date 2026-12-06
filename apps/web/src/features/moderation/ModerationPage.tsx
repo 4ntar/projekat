@@ -1,7 +1,7 @@
 import type { FlagQueueItem, FlagReason, ModerationSummary } from "@mojgrad/shared";
 import { FLAG_REASONS } from "@mojgrad/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EyeOff, Image as ImageIcon, MessageCircle, RotateCcw, ShieldCheck, User, X } from "lucide-react";
+import { EyeOff, HandHeart, Image as ImageIcon, MessageCircle, RotateCcw, ShieldCheck, User, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -34,7 +34,7 @@ function Item({ f }: { f: FlagQueueItem }) {
     onSuccess: () => (toast.success(t("moderation.resolved")), done()),
     onError: fail,
   });
-  const Icon = f.target.type === "comment" ? MessageCircle : f.target.type === "image" ? ImageIcon : f.target.type === "user" ? User : ShieldCheck;
+  const Icon = f.target.type === "comment" ? MessageCircle : f.target.type === "image" ? ImageIcon : f.target.type === "user" ? User : f.target.type === "initiative" ? HandHeart : ShieldCheck;
   const hidden = f.target.state === "HIDDEN" || f.target.state === "QUARANTINED";
   const canHide = f.target.type !== "user" && !hidden && f.target.state !== "DELETED";
   return (

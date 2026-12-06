@@ -112,7 +112,7 @@ The spec is strong, but it leaves out or contradicts the points below. Each one 
 | G-26 | Concurrent staff edits of the same report. | Optimistic concurrency: status changes carry `expectedStatus`, and a conflict returns 409. |
 | G-27 | Users on flaky mobile networks resubmit reports. | Each report POST carries a client-generated `clientSubmissionId`. The server returns the same report on retry (idempotent). |
 | G-28 | Spec §32 needs "nedostupnost news API-ja", but the real feeds are third-party sites. | News tests run against a local mock HTTP server. CI never fetches real feeds. |
-| G-29 | Profile statistic "Broj podržanih inicijativa" depends on a P2 module. | Hidden until the initiatives module ships. No placeholder zeros. |
+| G-29 | Profile statistic "Broj podržanih inicijativa" depends on a P2 module. | Shipped with the initiatives module (Phase 12.1): „Podržane inicijative" counts visible initiatives the person supports, from the DB. |
 | G-30 | Registration can be used for account enumeration. | When mail is configured, registration always answers "provjeri e-mail". Without mail, the explicit error is rate-limited (`SECURITY.md` §3.6). |
 
 ### 2.4 Risk register
@@ -459,6 +459,8 @@ Middleware order (top to bottom):
 | `mail.send` | on demand | Verification, reset and (P2) notification e-mails, with retry and backoff | P0/P2 |
 | `analytics.reconcileCounters` | nightly | Recomputes vote, comment and follower counters and **logs** any drift (it does not hide drift silently) | P1 |
 
+**Built so far (checked in the code on 2026-12-06):** only `media.purgeOrphans` runs as a scheduled pg-boss job (`purge-pending-uploads`, hourly; since Phase 12.1 it also purges PENDING initiative photos). E-mail goes out through `mailer.sendLater` from the request (in process, no queue job). `sessions.purgeExpired`, `reports.scrubDeleted`, `notifications.purgeOld` and `analytics.reconcileCounters` are **not built**; `news.refreshSource` is deferred with the external feeds (Q4). Until the reconciliation job exists, vote and initiative counters rely on their transactional maintenance alone (row lock plus delta, covered by the concurrency tests T-VOTE-03 and T-INIT-04).
+
 ---
 
 ## 8. Frontend architecture
@@ -530,7 +532,7 @@ Bosnian, human-readable URLs. City-scoped pages live under `/:citySlug`. City sl
 | 28 | Not found | `*` | public | PublicShell |
 | 29 | Access denied | rendered by guards; `/zabranjen-pristup` | public | PublicShell |
 | — | Offline fallback | served by the service worker | public | minimal |
-| P2 | Initiatives | `/:citySlug/inicijative`, `/inicijative/:id`, `/inicijative/nova` | public / citizen | PublicShell |
+| 12.1 | Initiatives | `/:citySlug/inicijative` (list), `/inicijative/:id` (detail), `/:citySlug/inicijative/nova` (start, signed in), `/inicijative/:id/uredi` (organiser) | public / signed in | PublicShell |
 | dev | UI gallery | `/dev/ui` (excluded from production builds) | dev only | — |
 
 Guards fetch the session once (TanStack Query `['session']`). Client guards are a UX convenience only. **Every rule is enforced by the API.**
@@ -851,7 +853,7 @@ GitHub Actions (third-party actions pinned by commit SHA):
 | Q9 | Nickname for people who sign in with Google: generated, or chosen? | Answered 2026-12-05: the person confirms or edits a suggestion (ADR 020) |
 | Q10 | Which sign-in methods? | Answered 2026-12-05: Google and e-mail with password; the same e-mail is one account (ADR 020) |
 | Q11 | Which optional innovations (Phase 12)? | Answered 2026-12-05: initiatives and volunteering, a problem heat map, badges and recognition. Each gets a mini-plan and a checkpoint before it is built. |
-| Q12 | Who may mark an initiative as officially endorsed? (`IMPLEMENTATION_PLAN.md`, Phase 12 mini-plans) | Staff of an institution in that city, and the Super Admin |
-| Q13 | Are the names of an initiative's participants visible to everyone? | No: everyone sees the count, the organiser sees display names (never e-mails) |
-| Q14 | Badge list and thresholds (12.3), and a volunteer badge (needs attendance confirmation by the organiser)? | The list in the mini-plan, without a volunteer badge |
-| Q15 | A notification when a badge is earned? | None; the badge just appears on the profile |
+| Q12 | Who may mark an initiative as officially endorsed? (`IMPLEMENTATION_PLAN.md`, Phase 12 mini-plans) | Default applied 2026-12-06 (the owner approved the work without answering): staff of an institution in that city, for their own institution, and the Super Admin. Built that way in 12.1; only the endorsing institution or a Super Admin may change or withdraw an endorsement. |
+| Q13 | Are the names of an initiative's participants visible to everyone? | Default applied 2026-12-06: no. Everyone sees the count, the organiser sees display names (never e-mails). Built that way in 12.1. |
+| Q14 | Badge list and thresholds (12.3), and a volunteer badge (needs attendance confirmation by the organiser)? | Default applied 2026-12-06: the list in the mini-plan, without a volunteer badge (12.3 not built yet) |
+| Q15 | A notification when a badge is earned? | Default applied 2026-12-06: none; the badge just appears on the profile (12.3 not built yet) |

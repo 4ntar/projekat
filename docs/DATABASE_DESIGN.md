@@ -830,7 +830,7 @@ Seeds are TypeScript scripts (`apps/api/prisma/seed/`) driven by a **determinist
 | Notifications | Generated from the replayed events for demo citizens |
 | Images | Default: none. Cards use the category media placeholder. Optional: a small set of CC0/CC-BY illustrative photos with stored attribution, labelled "Ilustrativna fotografija", only after the owner approves the downloads. |
 | News | Labelled demo items per city (`is_demo`, titles prefixed with the "Demo" badge in the UI, fictional content), plus simulated official announcements. Real sources are seeded **inactive**, with verified feed URLs and their permission status. |
-| Initiatives (P2) | 2–4 per larger city, labelled "Nije službeno odobreno" except one simulated endorsement |
+| Initiatives (Phase 12.1, `seed/initiatives.ts`) | 17, all `is_demo`: Sarajevo, Tuzla and Banja Luka get three each (a scheduled clean-up endorsed by the city's coordinating institution, which is `SIMULATED` so the UI shows „Simulacija"; a tree planting still collecting support; a completed playground repair), the other eight cities one volunteering initiative each. The rest show „Nije službeno odobreno". Supports (89) and sign-ups (69) are real rows of demo citizens and the counters are set from them. Organiser updates are included; no photos. Seeded only while no demo initiative exists (`--fresh` rebuilds). |
 
 **Honesty markers:** a global banner in `DEMO_MODE` ("Demo verzija — prijave, institucije i aktivnosti su simulirane"), a "Simulacija" badge on institutions, a "Simulirani podaci" footnote on report pages in demo mode, and "Demo" on demo news.
 

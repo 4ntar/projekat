@@ -125,8 +125,18 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | Change user platform role | — | — | — | — | — | — | — | ✓ (not self; last-admin guard) |
 | Cities, units, categories, news sources | — | — | — | — | — | — | — | ✓ |
 | Read audit logs | — | — | — | — | — | — | — | ✓ (read-only; nobody can edit) |
+| Read visible initiatives (list, detail) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Read a HIDDEN initiative | — | — | ✓ organiser (with reason) | ✓ | — | ○ same city | ✓ | ✓ |
+| Start an initiative | — | ✓ (5 a day) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Edit an initiative, change its status, post updates | — | — | ○ organiser, OPEN or SCHEDULED, visible | — | — | — | — | — |
+| Support / sign up for an initiative | — | ○ not own, OPEN or SCHEDULED | — | ○ | ○ | ○ | ○ | ○ |
+| See who signed up (display names, never e-mails) | — | — | ✓ organiser | — | — | — | — | — |
+| Endorse an initiative | — | — | — | ○ own institution, not CANCELLED, not endorsed by another institution | — | ○ same as staff | — | ✓ any active institution of the city |
+| Withdraw an endorsement | — | — | — | ○ endorsing institution only | — | ○ endorsing institution only | — | ✓ |
 
-"Citizen" write actions (create report, vote, comment, flag, resolution feedback) require a **verified e-mail** whenever a mail driver is configured (`SECURITY.md` §3.4). Unverified accounts can browse, follow and save.
+In the initiative rows "Author" means the organiser.
+
+"Citizen" write actions (create report, vote, comment, flag, resolution feedback, start, support or join an initiative) require a **verified e-mail** whenever a mail driver is configured (`SECURITY.md` §3.4). Unverified accounts can browse, follow and save.
 
 Super Admin is **not** implicitly city staff: lifecycle actions require a membership. This keeps "who acted for which institution" unambiguous. Super Admin reads workspace data for support purposes.
 
@@ -183,7 +193,7 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 | GET | `/me/following` | S | Followed reports, cursor | P0 |
 | GET | `/me/activity` | S | Own activity timeline (reports, comments, feedback, initiative actions), cursor | P1 |
 | DELETE | `/me` | S | `{ password, confirm: "OBRIŠI" }` → `202`. Anonymises the account (`DATABASE_DESIGN.md` §9). | P1 |
-| GET | `/:userId` | — | Public profile: displayName, avatar, primary city, joinedAt, stats `{ reportsCount, resolvedReportsCount, supportedInitiativesCount? }`, recognitions (P2). 404 if not public or deleted. | P0 |
+| GET | `/:userId` | — | Public profile: displayName, avatar, primary city, joinedAt, stats `{ reportsCount, resolvedReportsCount, supportedInitiativesCount }` (visible initiatives the person supports, since Phase 12.1), recognitions (P2). 404 if not public or deleted. | P0 |
 | GET | `/:userId/reports` | — | Public, **non-anonymous** reports only, cursor | P0 |
 
 ### 5.4 Cities and geography
@@ -346,18 +356,22 @@ Owner decision Q4 (2026-11-29): external feeds (RSS/Atom, World News API) stay o
 | GET | `/admin/audit-logs/export.csv` | Same filters | P1 |
 | GET | `/admin/jobs/failed` / POST `/admin/jobs/:id/retry` | Failed pg-boss jobs | P1 |
 
-### 5.17 Initiatives (`/api/v1/initiatives`, P2)
+### 5.17 Initiatives (`/api/v1/initiatives`, built in Phase 12.1)
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| GET | `/initiatives?city=&status=&category=&cursor=` | — | List |
-| GET | `/initiatives/:id` | — | Detail (organiser, endorsement status, counts, my support/participation) |
-| POST | `/initiatives` | S✓ | Create |
-| PATCH | `/initiatives/:id` | Organiser | Edit (major edits notify supporters) |
-| PUT / DELETE | `/initiatives/:id/support` | S | Support |
-| PUT / DELETE | `/initiatives/:id/participation` | S | Sign up / cancel |
-| POST | `/initiatives/:id/updates` | Organiser | `{ body, isImportant }` (important updates notify) |
-| PUT | `/admin/initiatives/:id/endorsement` | Staff (city), SA | `{ institutionId }` official endorsement |
+Lifecycle: OPEN (collecting support, no date yet) → SCHEDULED (has a start time) → COMPLETED, and OPEN or SCHEDULED → CANCELLED (`packages/shared/src/initiatives.ts`). Completed and cancelled initiatives are read-only. Counters (`supportCount`, `participantCount`) change inside the same transaction as the row under a `SELECT … FOR UPDATE` lock, like votes. There is no reconciliation job (none exists for any counter yet, see ARCHITECTURE §7.4).
+
+| Method | Path | Auth | Request | Response | Errors |
+|---|---|---|---|---|---|
+| GET | `/initiatives?city=&status=active\|past&category=&cursor=&limit=` | — | `status` defaults to `active` (OPEN, SCHEDULED); `past` is COMPLETED and CANCELLED. Visible initiatives only, newest first, keyset cursor. Guests get `Cache-Control: public, max-age=60`. | `{ data: InitiativeCard[], meta: { nextCursor } }` | 400, 404 (city) |
+| GET | `/initiatives/:initiativeId` | — | | `InitiativeDetail`: organiser, schedule, place, photos, goal, updates, endorsement, counts, `viewer` (supported, participating), `permissions` (manage, endorse, withdrawEndorsement, flag), `participants` (organiser only), `endorsableInstitutions` (`id`, `slug`, `name`; empty unless `permissions.endorse`) | 404 (also for a hidden one the viewer may not read) |
+| POST | `/initiatives` | S✓ | `{ citySlug, category, title, description, goal, latitude?, longitude?, addressText?, eventStartAt?, eventEndAt?, imageIds? }`. A start time (in the future) makes it SCHEDULED, otherwise OPEN. 5 a day per person. | `201` + `Location`, `InitiativeDetail` | 403 EMAIL_NOT_VERIFIED, 422 VALIDATION_FAILED / LOCATION_OUT_OF_COVERAGE / PENDING_IMAGE_INVALID, 429 |
+| PATCH | `/initiatives/:initiativeId` | Organiser | Any editable field, `status` (SCHEDULED, COMPLETED, CANCELLED), `expectedStatus`. Status and schedule changes notify supporters and participants (once per change). | `InitiativeDetail` | 403, 409 INITIATIVE_CLOSED / INITIATIVE_STATUS_CONFLICT, 422 INITIATIVE_INVALID_TRANSITION / VALIDATION_FAILED |
+| POST | `/initiatives/:initiativeId/updates` | Organiser | `{ body, isImportant }`. An important update notifies supporters and participants once. | `201`, `InitiativeDetail` | 403, 409 INITIATIVE_CLOSED, 429 |
+| PUT / DELETE | `/initiatives/:initiativeId/support` | S✓ | — (idempotent) | `InitiativeEngagement` | 403 CANNOT_SUPPORT_OWN_INITIATIVE / EMAIL_NOT_VERIFIED, 409 INITIATIVE_CLOSED, 429 |
+| PUT / DELETE | `/initiatives/:initiativeId/participation` | S✓ | — (idempotent; cancelling keeps the row with `cancelledAt`) | `InitiativeEngagement` | as for support |
+| PUT | `/initiatives/:initiativeId/endorsement` | Staff (city), SA | `{ institutionId }`: staff endorse only for an institution they belong to; an initiative another institution endorsed can be changed only by that institution or a Super Admin. Notifies the organiser, supporters and participants. | `InitiativeDetail` | 403, 409 INITIATIVE_CLOSED (cancelled or hidden), 422 (institution inactive or from another city) |
+| DELETE | `/initiatives/:initiativeId/endorsement` | Staff of the endorsing institution, SA | — | `InitiativeDetail` | 403 |
+| POST | `/initiatives/images` | S✓ | `multipart/form-data` `file` (same pipeline and limits as report photos) | `201`, `UploadedInitiativeImage` (PENDING for 24 h, claimed by `imageIds` on create) | 413, 415, 422, 429 |
 
 ---
 

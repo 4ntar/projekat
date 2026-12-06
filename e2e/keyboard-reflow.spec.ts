@@ -75,6 +75,7 @@ test.describe("reflow at 320 and 640 CSS px", () => {
 
   test("T-REFLOW-01 no page needs horizontal scrolling at 320 px (400 % zoom) or 640 px (200 % zoom)", async ({ page, request }) => {
     const number = ((await (await request.get("/api/v1/reports?city=sarajevo&limit=1")).json()).data[0].number) as number;
+    const initiativeId = ((await (await request.get("/api/v1/initiatives?city=sarajevo&limit=1")).json()).data[0].id) as string;
     const paths = [
       "/",
       "/gradovi",
@@ -87,6 +88,8 @@ test.describe("reflow at 320 and 640 CSS px", () => {
       "/sarajevo/institucije",
       "/institucije/gradska-uprava-sarajevo",
       `/prijave/${number}`,
+      "/sarajevo/inicijative",
+      `/inicijative/${initiativeId}`,
       "/izvori-podataka",
       "/prijavi-se",
       "/registracija",

@@ -22,6 +22,14 @@ const startReport: LoaderFunction = ({ params }) => {
   return null;
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The query module is imported on demand, so the entry chunk does not grow by the initiatives API. */
+const startInitiative: LoaderFunction = ({ params }) => {
+  const id = params.id;
+  if (id && UUID.test(id)) void import("@/features/initiatives/initiatives-api").then((m) => queryClient.prefetchQuery(m.initiativeQuery(id)));
+  return null;
+};
+
 const devRoutes: RouteObject[] = import.meta.env.DEV
   ? [{ path: "dev/ui", lazy: () => import("@/features/dev/UiGalleryPage") }]
   : [];
@@ -57,8 +65,11 @@ export const routes: RouteObject[] = [
               { path: "moje-prijave", lazy: () => import("@/features/account/MyReportsPage") },
               { path: "aktivnosti", lazy: () => import("@/features/notifications/NotificationsPage") },
               { path: "postavke", lazy: () => import("@/features/account/SettingsPage") },
+              { path: ":citySlug/inicijative/nova", loader: startCity, lazy: () => import("@/features/initiatives/InitiativeFormPage") },
+              { path: "inicijative/:id/uredi", loader: startInitiative, lazy: async () => ({ Component: (await import("@/features/initiatives/InitiativeFormPage")).EditComponent }) },
             ],
           },
+          { path: "inicijative/:id", loader: startInitiative, lazy: () => import("@/features/initiatives/InitiativeDetailPage") },
           { path: "prijave/:number", loader: startReport, lazy: () => import("@/features/reports/ReportDetailPage") },
           { element: <RequireModerator />, children: [{ path: "moderacija", lazy: () => import("@/features/moderation/ModerationPage") }] },
           { element: <RequireSuperAdmin />, children: [{ path: "admin", lazy: () => import("@/features/admin/AdminPage") }] },
@@ -69,6 +80,7 @@ export const routes: RouteObject[] = [
           { path: "institucije/:slug", lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).ProfileComponent }) },
           { path: ":citySlug/rijeseno", loader: startCity, lazy: async () => ({ Component: (await import("@/features/reports/FeedPage")).ResolvedComponent }) },
           { path: ":citySlug/vijesti", loader: startCity, lazy: () => import("@/features/news/NewsPage") },
+          { path: ":citySlug/inicijative", loader: startCity, lazy: () => import("@/features/initiatives/InitiativesPage") },
           ...devRoutes,
           { path: "*", element: <NotFoundPage /> },
         ],
