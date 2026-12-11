@@ -329,3 +329,22 @@ Quality items that ARCHITECTURE §17.2 listed as remaining.
 - **Checked by eye in Mailpit** at 320, 390 and 1440 px: all four e-mails, no sideways scroll at 320. Mailpit's HTML check: 92% supported, 7% partial, 1% unsupported across clients; for Gmail, `word-break`, `margin` and the `<body>` element are partial, and the preheader's `display:none` is not supported in Gmail's mobile web view, where the preheader text could show.
 - **Not verified:** real Gmail (web, Android, iOS), including its dark mode. That needs a real inbox through Brevo (`OPERATIONS.md` §1) and was not done.
 
+
+## Phase 14.2: City air quality (done 2026-12-11)
+
+- **Source:** the World Air Quality Index project (WAQI) with the owner's personal token (`WAQI_TOKEN` in the local `.env`, not in the repository or the chat), official stations only (Q16). Real answers confirmed the shapes before the code was written (ARCHITECTURE §11.5): errors arrive with HTTP 200, `"-"` means no value, `time.v` is local time written as UTC (never used), and one station (12656 „Visoko centar") is listed at Zenica's coordinates, so it shows in Zenica.
+- **API:** `GET /api/v1/air-quality/cities/:citySlug` (public, API_DESIGN §5.18), `airQuality` in `/meta`, and the module `modules/air-quality` (WAQI client and parsers, service, route, job). Two tables, `air_quality_stations` and `air_quality_city_states` (migration `20261211090000_air_quality`, also applied to `mojgrad_dev`), hold only the latest reading per station; a refresh deletes stations that left the box. Refreshes: a job at :05 and :35, and on demand when a page finds the cache 30 minutes old, one per city at a time, with a 5-minute pause after a failure. Nothing older than 3 hours is served. The token never leaves the server and no user's location is sent.
+- **Web:** „Zrak danas" on the city home (its own chunk, only while the feature is on): the city's highest current index with its category (icon, label and colour, DESIGN_SYSTEM §2.5), the station, the time, links to WAQI and the agencies, and „Podaci nisu u potpunosti provjereni". `/:citySlug/zrak` lists every station with its pollutant indices, a chip for old readings and its sources, then what the categories mean (the US EPA's descriptions in Bosnian, credited). „Izvori podataka" explains the source and the terms. Without a token none of it shows.
+- **Against the real WAQI on the dev stack (2026-12-11):** Sarajevo showed its 5 official stations (at 12:00, for example, Ilidža 163 „Nezdrav" and Bjelave 27 „Dobar"), Trebinje „Nema mjerne stanice", an unknown city 404. The job ran at 13:05 and refreshed the 9 cities not refreshed in the previous 30 minutes, without a failure; it skipped Sarajevo and Trebinje, which the pages had refreshed at 12:54.
+- **Tests** (TESTING §4.3f and §6.2), every one against a local fake WAQI, never WAQI itself:
+  - unit: T-AIR-01 (shared, 2 tests), T-AIR-02..03 (WAQI parsers, 4), T-AIR-10..11 (web, 2);
+  - integration: T-AIR-04..09 (`test/air-quality.int.test.ts`, 6);
+  - e2e: T-AIR-E2E-01..02, 4 passed (desktop and mobile) against `e2e/support/fake-waqi.mjs`. The e2e API now gets a fake token and base URL, so a developer's real token never reaches the e2e stack. `a11y.spec.ts` covers `/sarajevo/zrak` and `/tuzla/zrak`: 10 of 10 passed;
+  - the authorization matrix: 771 of 771 with the new public row;
+  - the whole integration suite: 1,001 tests, 999 passed. The 2 failures were `/meta` tests in `places.int.test.ts` that still expected the old body; with `airQuality` added, that file passed 6 of 6. Lint, typecheck and every unit suite pass (117, 61 and 36 tests).
+- **Visual review:** the new pages, the city home and data sources at 390, 768, 1440 and 1920 (+320), with the new `VISUAL_PAGES` filter of the capture: no automated defects. Looking at the captures gave five small fixes (VISUAL_AUDIT VA-37 to VA-41), checked in two re-captures.
+- **Bundle:** entry and home route 199.4 of 200 kB (197.8 after the bundle pass), mainly the new Bosnian strings; the card and the page are separate chunks (1.2 and 2.0 kB, plus 2.0 kB shared). Splitting the catalogue comes next, before 14.3 (PERFORMANCE §1).
+- **Limits:**
+  - WAQI's terms require a prior e-mail to WAQI for public use by a non-profit. The app stays on localhost (Q22); before any public deployment, e-mail WAQI or leave the token empty (OPERATIONS §1.4).
+  - A real WAQI outage was not observed; errors, slowness and over-quota answers were tested against the fakes only.
+  - The figures above are from one moment: the values change every hour.

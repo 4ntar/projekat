@@ -55,6 +55,8 @@ test("T-A11Y-01 public pages have no serious axe violations", async ({ page, req
     `/prijave/${number}`,
     "/sarajevo/inicijative",
     `/inicijative/${initiativeId}`,
+    "/sarajevo/zrak",
+    "/tuzla/zrak",
     "/izvori-podataka",
     "/privatnost",
     "/uslovi-koristenja",

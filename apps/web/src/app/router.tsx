@@ -81,6 +81,7 @@ export const routes: RouteObject[] = [
           { path: ":citySlug/rijeseno", loader: startCity, lazy: async () => ({ Component: (await import("@/features/reports/FeedPage")).ResolvedComponent }) },
           { path: ":citySlug/vijesti", loader: startCity, lazy: () => import("@/features/news/NewsPage") },
           { path: ":citySlug/inicijative", loader: startCity, lazy: () => import("@/features/initiatives/InitiativesPage") },
+          { path: ":citySlug/zrak", loader: startCity, lazy: () => import("@/features/air-quality/AirQualityPage") },
           ...devRoutes,
           { path: "*", element: <NotFoundPage /> },
         ],

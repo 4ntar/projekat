@@ -6,6 +6,8 @@ interface PlatformMeta {
   demoMode: boolean;
   mailEnabled: boolean;
   googleSignIn: boolean;
+  /** City air quality (WAQI) is on. */
+  airQuality: boolean;
 }
 
 const platformMetaQuery = queryOptions({
@@ -18,7 +20,7 @@ const platformMetaQuery = queryOptions({
 /** Platform flags from the API (authoritative), with the build-time env as an offline fallback. */
 export function usePlatformMeta(): PlatformMeta {
   const { data } = useQuery(platformMetaQuery);
-  return data ?? { apiVersion: "1", demoMode: import.meta.env.VITE_DEMO_MODE === "true", mailEnabled: false, googleSignIn: false };
+  return data ?? { apiVersion: "1", demoMode: import.meta.env.VITE_DEMO_MODE === "true", mailEnabled: false, googleSignIn: false, airQuality: false };
 }
 
 /** True once the API has answered, so hints about a missing feature do not flash while it loads. */

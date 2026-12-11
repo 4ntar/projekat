@@ -330,7 +330,8 @@ There is no inline script: Vite's modulepreload polyfill is off, the service wor
 - Hosted demo: secrets are Render environment variables, entered in the dashboard (`sync: false` in `render.yaml`) and never baked into the image (`.dockerignore` keeps `.env*` out of the build context). Render generates `MOJGRAD_APP_PASSWORD`; nobody types or sees it in normal operation. The start script passes the owner's connection string and the passwords only to the prepare step: the API process gets the runtime role's URL and nothing else (the CI `docker` job checks the API's environment).
 - `VITE_*` variables are **public** (embedded in the bundle). Never put secrets there. Tile keys must be domain-restricted.
 - Secret scanning: GitHub secret scanning and push protection. The repository is on GitHub since 2026-12-06; whether both are switched on is visible only to the owner, in the repository's security settings, and has not been confirmed. `gitleaks` in CI is not set up.
-- Rotation runbook: `OPERATIONS.md` §8 (database owner, runtime role, Brevo, Google, demo password, and ending every session).
+- `WAQI_TOKEN` (Phase 14.2) is a personal key from aqicn.org: server-side only, never in `VITE_*` variables, responses or logs (the requests that carry it are not logged).
+- Rotation runbook: `OPERATIONS.md` §8 (database owner, runtime role, Brevo, Google, WAQI, demo password, and ending every session).
 
 ---
 
@@ -407,6 +408,7 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 |---|---|
 | News fetcher | Only Super Admin adds sources. `https:` URLs only. DNS is resolved and **every resolved IP is checked against private, loopback, link-local, CGNAT and metadata ranges** (`10/8`, `172.16/12`, `192.168/16`, `127/8`, `169.254/16`, `100.64/10`, `::1`, `fc00::/7`, `fe80::/10`) before connecting, using a custom `lookup` in the HTTP agent. Max 3 redirects, each re-validated. Connect timeout 5 s, total 15 s. Body cap 2 MB. Allowed content types: XML/RSS/Atom. Per-host 1 req/min. Exponential backoff on failure. Output stripped to text. |
 | Geocoder | Server-side only. Query length ≤ 120, bbox-restricted. Responses parsed with zod and reduced to label, coordinates and address parts. Timeout 5 s. Global 1 req/s queue for Nominatim. Cache. Attribution stored and displayed. |
+| Air quality (WAQI, Phase 14.2) | Server-side only. The token comes from the environment and goes only to WAQI (in the query string, WAQI's scheme), never into responses, logs or the bundle: request URLs are not logged, errors are logged by code. Only city boxes from the database are sent, never a user's location. The base URL comes from the environment (https required in production), timeout 5 s, one refresh per city at a time, a 5-minute pause after a failure. Answers are parsed with zod. Names are cut to 200 characters and rendered as text; links (station pages, agencies) are kept only as http(s) URLs of at most 500 characters and open with `rel="noopener noreferrer"`. |
 | SMTP | TLS required in production. Templates escape all interpolations. No user-controlled headers. |
 | Tile provider | Browser-direct. CSP-restricted host. No keys in the bundle except domain-restricted tile keys. |
 

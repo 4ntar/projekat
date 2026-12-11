@@ -2,6 +2,7 @@ import type { AppDeps } from "./app.ts";
 import { resolveAppDeps } from "./app-deps.ts";
 import type { AnyRoute } from "./core/http/define-route.ts";
 import { adminRoutes } from "./modules/admin/admin.routes.ts";
+import { airQualityRoutes } from "./modules/air-quality/air-quality.routes.ts";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
 import { citiesRoutes } from "./modules/cities/cities.routes.ts";
@@ -36,6 +37,7 @@ export function buildRoutes(input: AppDeps): AnyRoute[] {
     ...geocodingRoutes(deps),
     ...institutionsRoutes(deps),
     ...analyticsRoutes(deps),
+    ...airQualityRoutes(deps),
     ...notificationsRoutes(deps),
     ...moderationRoutes(deps),
     ...newsRoutes(deps),

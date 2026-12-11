@@ -359,6 +359,8 @@ model City {
   newsArticles  NewsArticle[]
   announcements OfficialAnnouncement[]
   initiatives   CitizenInitiative[]
+  airStations   AirQualityStation[]
+  airState      AirQualityCityState?
 
   @@map("cities")
 }
@@ -1064,4 +1066,42 @@ model InitiativeUpdate {
 
   @@index([initiativeId, createdAt])
   @@map("initiative_updates")
+}
+
+/// The latest official reading of each WAQI station in a city's box (Phase 14.2, ARCHITECTURE §11.5).
+/// WAQI's terms allow no archive: one row per station, replaced on every refresh and deleted when the
+/// station leaves the box.
+model AirQualityStation {
+  cityId            String    @map("city_id") @db.Uuid
+  waqiId            Int       @map("waqi_id")
+  name              String    @db.VarChar(200)
+  url               String?   @db.VarChar(500)
+  lat               Float
+  lng               Float
+  /// Null when WAQI has no current index for the station ("-").
+  aqi               Int?
+  dominantPollutant String?   @map("dominant_pollutant") @db.VarChar(10)
+  /// The index per pollutant, measured ones only: {"pm25": 96, "pm10": 33}.
+  pollutants        Json
+  /// The agencies and WAQI, as WAQI lists them: [{"name": "...", "url": "https://..."}].
+  attributions      Json
+  measuredAt        DateTime? @map("measured_at") @db.Timestamptz(3)
+  fetchedAt         DateTime  @map("fetched_at") @db.Timestamptz(3)
+
+  city City @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@id([cityId, waqiId])
+  @@map("air_quality_stations")
+}
+
+/// When a city's stations were last fetched from WAQI, and the last failure (a short code, never a message).
+model AirQualityCityState {
+  cityId    String    @id @map("city_id") @db.Uuid
+  checkedAt DateTime? @map("checked_at") @db.Timestamptz(3)
+  failedAt  DateTime? @map("failed_at") @db.Timestamptz(3)
+  failure   String?   @db.VarChar(30)
+
+  city City @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@map("air_quality_city_states")
 }

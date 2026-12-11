@@ -213,6 +213,21 @@ Status hues come from the palette plus the functional green, amber and orange, s
 - **Created vs resolved**: a Brand 600 line over a soft Brand gradient area (created) vs a Green 600 dashed line (resolved). Both lines are ≥ 5.2:1 on white.
 - **Category rings** (§12.6): each category's ink (`cat-*`) on its tint track.
 
+### 2.5 Air quality categories (Phase 14.2)
+
+The usual hues of the air quality index (green, yellow, orange, red, purple, maroon), taken from our ramps. A category is always icon + label + colour, never colour alone. The chip is the label on a tint. The swatches only decorate the scale bar (`aria-hidden`) and the legend, always next to text that says the same, so the light Amber 400 swatch carries no meaning on its own. The hues overlap with some report statuses, but air quality never appears on a report, and its chips carry their own icons and labels.
+
+| Category | Label (bs) | Range | Lucide icon | Chip: text on tint | Contrast | Swatch |
+|---|---|---|---|---|---|---|
+| good | Dobar | 0–50 | `smile` | Green 700 #14663A on Green 50 #EDF9F1 | 6.49 | Green 500 #1F9D55 |
+| moderate | Umjeren | 51–100 | `meh` | Amber 700 #8A5300 on Amber 50 #FFF8E6 | 5.97 | Amber 400 #FFC23D |
+| sensitive | Nezdrav za osjetljive grupe | 101–150 | `frown` | Orange 700 #A8461A on Orange 50 #FFF0E6 | 5.30 | Orange 500 #F26B2A |
+| unhealthy | Nezdrav | 151–200 | `triangle-alert` | Coral 700 #A1293C on Coral 50 #FFF4F4 | 6.73 | Coral 600 #C13D4F |
+| very_unhealthy | Vrlo nezdrav | 201–300 | `octagon-alert` | Brand 800 #552190 on Brand 50 #F8F5FF | 9.72 | Brand 700 #6F33B7 |
+| hazardous | Opasan | 301+ | `siren` | Coral 900 #5C0C1C on Coral 100 #FEE6E7 | 11.60 | Coral 900 #5C0C1C |
+
+The labels agree with „kvalitet zraka" (masculine). The meanings under „Šta znače kategorije" are the US EPA's descriptions in Bosnian, credited as such.
+
 ---
 
 ## 3. Typography
@@ -536,6 +551,8 @@ Sizes: `sm` 36 px (dense desktop only), `md` **48 px** (default), `lg` 56 px (mo
 
 \* only when the initiatives module is enabled. Never shown as 0 or a placeholder.
 
+„Zrak danas" (Phase 14.2, §12.11) comes after the report sections and before the initiatives, only while air quality is on.
+
 In the SubPilot spirit: one dominant number per card, generous white space, the canvas visible between cards. Deviation from spec §23: the greeting and the two highlight cards take the place of the photo hero („Zajedno za ljepši …" with the „Istraži mapu" secondary CTA); the map stays one tap away in the pill nav (ADR 019).
 
 ### 12.2 Map (`/:city/mapa`)
@@ -582,6 +599,10 @@ Visibly not a problem report: no report status markers or marker shapes; its own
 ### 12.10 Profiles and recognitions (`/profil`, `/korisnici/:userId`, Phase 12.3)
 
 **Own profile:** header card (avatar, name, e-mail, verified and public/private chips, „Pogledaj javni profil" while public) · „Priznanja" card · the menu. **Public profile:** header card (avatar, h1 name, city link, join date, three stat tiles) · „Priznanja" card. **„Priznanja" card** (h2): earned recognitions as a list, one column on phones and two from `sm`. Each item is a Brand 50 tile with the recognition's icon in a white 44 px rounded square (Footprints „Prvi korak", HeartHandshake „Riješeno uz tvoju pomoć", ShieldCheck „Pouzdan izvor", SearchCheck „Provjerivač", CalendarCheck „Organizator"), the name in bold and „Kako se dobija:" with the rule in caption text. Levels 5 and 20 of „Riješeno uz tvoju pomoć" add a Brand 700 pill „5+" / „20+" (white text, 7.41:1) whose spoken text is „nivo: najmanje 5 riješenih prijava"; level 1 has no pill. Recognitions use brand tints only, never status colours, and are never colour alone (icon + name). Below the list a caption note (no points, no ranking; on the own profile also that only reports under your name count). The own profile adds a disclosure „Sva priznanja i kako se dobijaju" (44 px summary, chevron) with all five rules as a definition list (each group holds only its term, which carries the icon, and its description; VA-35), so the ones not earned yet are explained without a progress checklist. States: skeleton tiles while the own list loads, a compact error with retry, and an empty text („Još nemaš priznanja. …" on the own profile, „Još nema priznanja." on a public one).
+
+### 12.11 Air quality (`/:city/zrak` and „Zrak danas" on the city home, Phase 14.2)
+
+Only while the feature is on (`/meta`). **„Zrak danas"** (h2, loaded lazily after the report sections): one white card. Left: the overline „Indeks kvaliteta zraka (AQI)", the number in `kpi`, the category chip (§2.5) and the scale bar, six equal segments with a marker (decorative). Right: „Najviša vrijednost u gradu: stanica …" (just „Stanica …" when there is one) · „danas u 12:00", the source line (WAQI and the agencies as links, then „Podaci nisu u potpunosti provjereni." in bold) and the link „Sve stanice i zagađivači". Other states: a skeleton, a compact error with retry, „Nema mjerne stanice" or „Podaci o zraku trenutno nisu dostupni" with an icon tile, and „Nema svježih mjerenja" when every reading is old. **Page:** h1 „Kvalitet zraka u …" (stored locative), the lead, the source note on Brand 50, then one card per station: the h2 name, „Stanica na aqicn.org" (the host of the station's page), the number in `h1` size with the chip and the scale bar, „Mjereno: …" with a grey „Mjerenje starije od 3 sata" chip when old, „Indeks po zagađivaču" as tiles in a definition list with a note that these are indices, not concentrations, and „Podaci: …" with that station's sources. Then „Preuzeto …" and „Šta znače kategorije": the six ranges, each with its swatch, chip and meaning (only next to readings: a city without a station gets the notice alone). Empty and error states use `EmptyState` and `ErrorState`. There is no chart: WAQI's terms allow no history.
 
 ### 12.8 Onboarding (`/` for guests, `/o-platformi` for everyone)
 

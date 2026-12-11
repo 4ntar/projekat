@@ -48,6 +48,7 @@ In the existing OAuth client (README, "Sign in with Google"), add the authorised
 | `BREVO_API_KEY` | The API key (§1.2) |
 | `MAIL_FROM` | `MojGrad.ba <the verified sender address>` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the OAuth client. Leave both empty to keep Google sign-in off. |
+| `WAQI_TOKEN` | Leave it empty: air quality on a public site needs WAQI's agreement by e-mail first (their terms for non-profits, ARCHITECTURE §11.5). Once they agree, the personal token from `aqicn.org/data-platform/token`. Not in `render.yaml` for this reason. |
 | `GEOCODER_USER_AGENT` | Identifies the app to Nominatim, e.g. `MojGrad.ba/1.0 (+https://<service>.onrender.com)`. Never a personal e-mail address. |
 
    Render generates `MOJGRAD_APP_PASSWORD` itself; nobody needs to know it. `APP_ORIGIN` stays unset: the container uses `RENDER_EXTERNAL_URL` (the `onrender.com` address). Set it only for a custom domain.
@@ -234,6 +235,7 @@ For each secret: create the new value, put it into Render, deploy, check, then r
 | `MOJGRAD_APP_PASSWORD` | Enter a new random value in Render (e.g. `openssl rand -base64 32` in Git Bash) and deploy. The start step notices that the runtime role cannot sign in with it and sets the new password. The old instance's open connections keep working until it stops. |
 | `BREVO_API_KEY` | Create a new API key in Brevo, put it into Render, deploy, wait for `e-mail delivery ready` in the log, then delete the old key in Brevo. |
 | `GOOGLE_CLIENT_SECRET` | Add a new secret to the OAuth client in the Google Cloud console, put it into Render, deploy, try "Nastavi s Google-om", then disable and delete the old secret. |
+| `WAQI_TOKEN` | Request a new token at `aqicn.org/data-platform/token`, replace the value (`.env` locally, Render once deployed), restart, and check that `/api/v1/air-quality/cities/sarajevo` answers with stations. After a leak, also ask WAQI to disable the old token. |
 | `SEED_DEMO_PASSWORD` | Used only when seeding. Set the new value in Render (for a future empty database) and rebuild the demo data with it (`PRESENTATION.md` §2), or change the accounts' passwords in the app. |
 
 **Ending every session** (after a leak, or before handing the demo to an audience). In Neon's SQL editor:

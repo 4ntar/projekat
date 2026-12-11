@@ -20,6 +20,7 @@ import { csrfGuard, originGuard } from "./core/security/request-guards.ts";
 import type { MediaStorage } from "./core/storage/storage.ts";
 import type { Clock } from "./core/time/clock.ts";
 import { resolveAppDeps } from "./app-deps.ts";
+import type { AirQualityService } from "./modules/air-quality/air-quality.service.ts";
 import type { Geocoder } from "./modules/geocoding/geocoder.ts";
 import { healthRouter } from "./modules/health/health.router.ts";
 import { buildRoutes } from "./routes.ts";
@@ -35,6 +36,8 @@ export interface AppDeps {
   storage?: MediaStorage;
   /** Geocoding provider. Defaults to GEOCODER_PROVIDER; tests inject a fake (never the real Nominatim). */
   geocoder?: Geocoder;
+  /** City air quality (WAQI). One per process, shared by the routes and the job; defaults to WAQI_TOKEN. */
+  airQuality?: AirQualityService;
 }
 
 // Validation messages in Bosnian for every zod schema (API Problem field errors).

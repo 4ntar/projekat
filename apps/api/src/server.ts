@@ -7,6 +7,8 @@ import { createMailer } from "./core/mail/mailer.ts";
 import { createRateLimits, prepareRateLimitStore } from "./core/security/rate-limit.ts";
 import { createStorage } from "./core/storage/storage.ts";
 import { systemClock } from "./core/time/clock.ts";
+import { airQualityJobs } from "./modules/air-quality/air-quality.jobs.ts";
+import { createAirQualityService } from "./modules/air-quality/air-quality.service.ts";
 import { createGeocoder } from "./modules/geocoding/geocoder.ts";
 import { mediaJobs } from "./modules/media/media.jobs.ts";
 
@@ -23,8 +25,10 @@ const db = database.prisma;
 const storage = createStorage(config, db);
 // One geocoder per process: its queue enforces the provider's 1 request/second for the whole app.
 const geocoder = createGeocoder(config, { db, clock, logger });
+// One per process: the routes and the job share its one-refresh-per-city rule.
+const airQuality = createAirQualityService({ config, db, clock, logger });
 
-const app = createApp({ config, logger, db, clock, mailer, rateLimits, storage, geocoder });
+const app = createApp({ config, logger, db, clock, mailer, rateLimits, storage, geocoder, airQuality });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT, env: config.NODE_ENV, storage: storage.driver, web: Boolean(config.WEB_DIST_DIR) }, "MojGrad.ba API listening");
   if (config.MAIL_DRIVER === "smtp" || config.MAIL_DRIVER === "brevo") {
@@ -43,7 +47,7 @@ const server = app.listen(config.PORT, () => {
 
 let jobs: JobRunner | null = null;
 if (config.JOBS_ENABLED) {
-  jobs = createJobRunner({ connectionString: config.DATABASE_URL, logger, jobs: [...mediaJobs({ db, storage, logger, clock })] });
+  jobs = createJobRunner({ connectionString: config.DATABASE_URL, logger, jobs: [...mediaJobs({ db, storage, logger, clock }), ...airQualityJobs(airQuality)] });
   jobs.start().catch((err: unknown) => logger.error({ err }, "background jobs failed to start"));
 }
 

@@ -19,6 +19,10 @@ export const API_PORT = 4100;
 export const FAKE_GOOGLE_PORT = 4199; // not 4190: that one is on the Fetch standard's blocked "bad ports" list
 export const FAKE_GOOGLE_URL = `http://localhost:${FAKE_GOOGLE_PORT}`;
 export const FAKE_GOOGLE_CLIENT_ID = "e2e-client.apps.googleusercontent.com";
+export const FAKE_WAQI_PORT = 4198;
+// 127.0.0.1, not localhost: the API calls it from Node, which may resolve "localhost" to ::1 first.
+export const FAKE_WAQI_URL = `http://127.0.0.1:${FAKE_WAQI_PORT}`;
+export const FAKE_WAQI_TOKEN = "e2e-waqi-token";
 export const WEB_PORT = 4174;
 export const BASE_URL = `http://localhost:${WEB_PORT}`;
 
@@ -55,6 +59,10 @@ export const apiEnv = (): Record<string, string> => ({
   GOOGLE_AUTH_URL: `${FAKE_GOOGLE_URL}/o/oauth2/v2/auth`,
   // The API calls the token endpoint itself: 127.0.0.1, since Node may resolve "localhost" to ::1 first.
   GOOGLE_TOKEN_URL: `http://127.0.0.1:${FAKE_GOOGLE_PORT}/token`,
+  // Air quality from the local fake (e2e/support/fake-waqi.mjs, port 4198), never api.waqi.info. Both are set
+  // here because Playwright passes the developer's environment (with .env loaded above) to the API.
+  WAQI_TOKEN: FAKE_WAQI_TOKEN,
+  WAQI_BASE_URL: FAKE_WAQI_URL,
   JOBS_ENABLED: "false",
   COOKIE_SECURE: "false",
   STORAGE_DRIVER: "local",

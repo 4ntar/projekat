@@ -657,6 +657,15 @@ Purging an image deletes its key and every key under `<key>/` in one statement (
 
 The UI labels endorsement explicitly: "Nije službeno odobreno" unless `endorsed_by_institution_id` is set.
 
+### 4.10 City air quality (Phase 14.2)
+
+The latest official reading per WAQI station and the fetch state per city (ARCHITECTURE §11.5). WAQI's terms allow no archive: a refresh replaces the city's rows, and nothing older is kept. Migration `20261211090000_air_quality`.
+
+| Table | Key columns |
+|---|---|
+| `air_quality_stations` | PK `(city_id, waqi_id)`, city_id FK (CASCADE), name (≤ 200), url ✓ (≤ 500, http(s) only, checked before it is stored), lat, lng, aqi ✓ (CK ≥ 0; null when the station has no current index), dominant_pollutant ✓, pollutants jsonb (`{ "pm25": 163, … }`, indices), attributions jsonb (`[{ name, url }]`), measured_at ✓, fetched_at |
+| `air_quality_city_states` | PK city_id (FK, CASCADE), checked_at ✓ (last successful refresh), failed_at ✓, failure ✓ (≤ 30, an error code such as `over_quota`; never a URL or the token) |
+
 ---
 
 ## 5. Constraints and triggers added in raw SQL migrations
@@ -790,6 +799,7 @@ All transactions use READ COMMITTED (the PostgreSQL default) with explicit locks
 | Notifications | Read notifications are purged after 180 days |
 | News articles | Purged after 90 days (headline cache only) |
 | Geocode cache | Purged at `expires_at` |
+| Air quality readings (Phase 14.2) | Only the latest reading per station. Each refresh replaces it and deletes stations that left the city's box (WAQI's terms: no archive). |
 | Audit logs | Append-only. Retained 3 years, then archived by an operator using DB-level tooling outside the app. Never editable via the application. |
 | Content flags | Retained 2 years after resolution |
 

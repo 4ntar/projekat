@@ -1,6 +1,6 @@
 import type { NewsSource } from "@mojgrad/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Database, Info, Map as MapIcon, Newspaper, Search } from "lucide-react";
+import { Database, Info, Map as MapIcon, Newspaper, Search, Wind } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -105,6 +105,9 @@ export function DataSourcesComponent() {
       </SourceBlock>
       <SourceBlock icon={Database} title={t("sources.data.title")}>
         <p className="mt-2 text-body text-ink-700">{t("sources.data.body")}</p>
+      </SourceBlock>
+      <SourceBlock icon={Wind} title={t("sources.air.title")}>
+        <p className="mt-2 text-body text-ink-700">{t("sources.air.body")}</p>
       </SourceBlock>
       <SourceBlock icon={Newspaper} title={t("sources.news.title")}>
         <p className="mt-2 text-body text-ink-700">{t("sources.news.body")}</p>

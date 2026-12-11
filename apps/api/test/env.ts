@@ -10,6 +10,8 @@ export function applyTestEnv(): void {
   // A developer's real Google OAuth client must never reach the tests: Google sign-in is off unless a
   // test opts in with its own fake-Google overrides (test/google-auth.int.test.ts).
   for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_AUTH_URL", "GOOGLE_TOKEN_URL", "GOOGLE_ISSUER"]) delete process.env[key];
+  // Likewise a real WAQI token: air quality is off unless a test opts in with a local fake (test/air-quality.int.test.ts).
+  for (const key of ["WAQI_TOKEN", "WAQI_BASE_URL"]) delete process.env[key];
   const testUrl = process.env.TEST_DATABASE_URL;
   const testMigratorUrl = process.env.TEST_MIGRATOR_DATABASE_URL;
   if (!testUrl || !testMigratorUrl) {

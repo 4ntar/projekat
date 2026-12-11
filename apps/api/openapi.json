@@ -43,13 +43,18 @@
               "googleSignIn": {
                 "type": "boolean",
                 "description": "\"Nastavi s Google-om\" is available (Google client configured)."
+              },
+              "airQuality": {
+                "type": "boolean",
+                "description": "City air quality (WAQI) is on: a token is configured."
               }
             },
             "required": [
               "apiVersion",
               "demoMode",
               "mailEnabled",
-              "googleSignIn"
+              "googleSignIn",
+              "airQuality"
             ],
             "additionalProperties": false
           }
@@ -4967,6 +4972,202 @@
           "address"
         ],
         "additionalProperties": false
+      },
+      "AirQuality": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "fetchedAt": {
+                "type": "string"
+              },
+              "stations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    },
+                    "aqi": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "category": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "good",
+                        "moderate",
+                        "sensitive",
+                        "unhealthy",
+                        "very_unhealthy",
+                        "hazardous",
+                        null
+                      ]
+                    },
+                    "dominantPollutant": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "pm25",
+                        "pm10",
+                        "no2",
+                        "o3",
+                        "so2",
+                        "co",
+                        null
+                      ]
+                    },
+                    "pollutants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "pm25",
+                              "pm10",
+                              "no2",
+                              "o3",
+                              "so2",
+                              "co"
+                            ]
+                          },
+                          "aqi": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "aqi"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "measuredAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "stale": {
+                      "type": "boolean"
+                    },
+                    "attributions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "url",
+                    "lat",
+                    "lng",
+                    "aqi",
+                    "category",
+                    "dominantPollutant",
+                    "pollutants",
+                    "measuredAt",
+                    "stale",
+                    "attributions"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "available",
+              "fetchedAt",
+              "stations"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "no_station",
+                  "unreachable"
+                ]
+              },
+              "fetchedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "available",
+              "reason",
+              "fetchedAt"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "Notification": {
         "type": "object",
@@ -13421,6 +13622,69 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/AnalyticsDensity"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (Problem Details with field errors)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/air-quality/cities/{citySlug}": {
+      "get": {
+        "summary": "The latest air quality from the official stations in the city (WAQI)",
+        "description": "The latest reading of each official station that the World Air Quality Index project lists inside the city's box: the index (US EPA scale), its category, the index per pollutant (indices, not concentrations) and when the station measured. No history: WAQI's terms allow none. Every display must name WAQI and the agencies in `attributions` and say that the data are not fully verified. `available: false` with `reason`: off (no WAQI token on this server), no_station (no official station in the box) or unreachable (WAQI did not answer and nothing recent is cached). The server refreshes a city at most once per 30 minutes; the token and no visitor's location ever reach WAQI.",
+        "tags": [
+          "Air quality"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "required": true,
+            "name": "citySlug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Air quality in the city",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AirQuality"
                     }
                   },
                   "required": [

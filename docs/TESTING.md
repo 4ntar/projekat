@@ -39,7 +39,7 @@ Status: **approved** and built (written 2026-11-29, kept current with the code).
 | Seed for E2E and screenshots | The demo seed with a fixed PRNG seed (`DATABASE_DESIGN.md` §13) and a fixed reference "now" |
 | Clock | `core/time` injectable clock for the API. Playwright `page.clock` for the UI (stable relative times in screenshots). |
 | Time zone | `TZ=UTC` for processes. Bucketing assertions use explicit `Europe/Sarajevo`, including DST transition fixtures. |
-| External services | Mock news server (node:http) with scripted responses. Mock geocoder. Local blank tiles (`apps/web/public/test-tiles`). **Mailpit** container in CI for e-mail flows (its REST API retrieves verification and reset links, so the app needs no test-only endpoints). |
+| External services | Mock news server (node:http) with scripted responses. Mock geocoder. Fake WAQI servers for air quality (`test/air-quality.int.test.ts`, `e2e/support/fake-waqi.mjs`). Local blank tiles (`apps/web/public/test-tiles`). **Mailpit** container in CI for e-mail flows (its REST API retrieves verification and reset links, so the app needs no test-only endpoints). |
 | Network isolation | E2E contexts route-block every non-localhost request, so an accidental third-party call fails the test |
 | Secrets | Tests use generated values only. No real keys in CI for automated tests. |
 
@@ -127,6 +127,22 @@ Facts inserted straight into the database, the list read through the public prof
 
 Not verified: anything that needs the real Render, Neon or Brevo accounts (`OPERATIONS.md` §1 lists the checks after the first deploy).
 
+### 4.3f City air quality (Phase 14.2)
+
+Every test runs against a local fake WAQI that answers in the shapes of the real API (checked 2026-12-11), never against WAQI.
+
+| ID | Where | What it protects |
+|---|---|---|
+| T-AIR-01 | `packages/shared/src/air-quality.test.ts` (unit) | The category boundaries 0, 50/51, 100/101, 150/151, 200/201, 300/301 and above (fractions count as rounded; negative and NaN refused); one contiguous band per category, in order |
+| T-AIR-02..03 | `src/modules/air-quality/waqi.test.ts` (unit) | Reading a station: the index, the pollutants without weather, missing pollutants and `"-"`, the time from `iso` or `s` + `tz` (never `v`), attributions with http(s) links only; only stations inside the box, once each; WAQI's errors sent with HTTP 200 (invalid key, over quota, unknown station) |
+| T-AIR-04 | `test/air-quality.int.test.ts` | Off without a token: `/meta` says so, the endpoint answers `off`, WAQI is never asked |
+| T-AIR-05 | same | The answer: categories, pollutants, the stale flag, attributions, stations sorted by name, the token nowhere in it |
+| T-AIR-06 | same | One request per city at a time (concurrent pages share it), none while the cache is younger than 30 minutes |
+| T-AIR-07 | same | WAQI's errors: a 5-minute pause, a recent cache kept, one older than 3 hours never served |
+| T-AIR-08 | same | No archive: a station that leaves the box is deleted; a box without stations answers `no_station` |
+| T-AIR-09 | same | A slow WAQI: the page answers within its wait limit; the job refreshes every active city, skips one refreshed in the last 30 minutes and counts failures |
+| T-AIR-10..11 | `apps/web/src/features/air-quality/air-quality.test.ts` (unit) | The home card's value is the highest current index (old readings and stations without one left out); the scale marker sits inside its own category's segment |
+
 ### 4.4 Database constraint tests
 
 Direct SQL through the app role, asserting the DB rejects what the app should never send:
@@ -182,6 +198,7 @@ T-NEWS-01..07 and T-SSRF-* belong to external feed ingestion, which is deferred 
 | T-MAIL-01 | SMTP failure on registration | User created. The job retries. Response unchanged (no enumeration leak). |
 | T-MAIL-02..03 | Brevo HTTPS API driver against a local fake (§4.3e) | One e-mail per call with the verified sender; startup key check without sending; refusals reported without the key |
 | T-MAIL-04..07 | The designed e-mails (14.1) | Escaped values; local times across daylight-saving changes; Gmail-safe markup under 102 kB; the inline logo (`cid:`) through SMTP, none through Brevo |
+| T-AIR-03, 07, 09 | WAQI errors sent with HTTP 200, WAQI down or slow (§4.3f) | Logged by code, never with the token; a 5-minute pause; a recent cache served, one older than 3 hours never; pages answer within 8 s |
 
 ### 4.7 Upload tests
 
@@ -260,6 +277,7 @@ Setup: build web and API, migrate and seed `mojgrad_e2e`, start Mailpit and the 
 | `keyboard-reflow.spec.ts` (built, Phase 10) | T-KBD-01 skip link; T-KBD-02 radio-group filters (one tab stop, arrows); T-KBD-03 dialog focus trap and return on Escape; T-KBD-04 keyboard-only start of a report; T-REFLOW-01 no horizontal scrolling at 320 and 640 px; T-MOTION-01/02 OS and in-app reduced motion |
 | `visual-capture.spec.ts` (built, Phase 11) | §8 screenshot matrix (51 page states in Phase 11, 52 with the Google nickname step, 61 since Phase 12.1 added nine initiative states, 64 since Phase 12.2 added the heat map, its table and a selected cell, 67 since Phase 12.3 added the open list of all recognitions, the public profile and a profile without recognitions, × 390/768/1440/1920, 320 overflow pass, offline shell) plus automated layout checks; desktop project only, it builds its own contexts per width |
 | `recognitions.spec.ts` (built, Phase 12.3) | T-REC-E2E-01 the demo citizen's own profile lists the recognitions the API computes, in order, each with „Kako se dobija:" (and the spoken level for 5 and 20), the disclosure shows all five rules, and „Pogledaj javni profil" shows the same list to everyone; 02 a private demo profile (every seventh demo citizen) still shows its owner the list, while a guest gets „Profil nije dostupan" and no recognitions. The UI is compared with the API, nothing is hardcoded from the seed. Desktop and mobile. |
+| `air-quality.spec.ts` (built, Phase 14.2) | Against the local fake WAQI (`e2e/support/fake-waqi.mjs`, port 4198; the e2e API gets a fake token, never a developer's). T-AIR-E2E-01 „Zrak danas" on the Sarajevo home shows the API's highest current value with its category, station, the WAQI link, every agency and „Podaci nisu u potpunosti provjereni"; „Sve stanice i zagađivači" opens `/sarajevo/zrak`, which lists the API's stations in its order, each with its index and category (or „Nema trenutnog indeksa"), the old-reading chip only where the API says so, its per-pollutant values and its sources, then the six categories with their ranges; the fake's station just outside the city's box is not shown; 02 Tuzla (no station in the fake) says „Nema mjerne stanice" on the home card and on the page. Desktop and mobile. |
 | `initiatives.spec.ts` (built, Phase 12.1) | T-INIT-E2E-01 guests see demo-labelled initiatives, the active/past switch and the kind filter live in the URL, the detail shows the simulated endorsement and a sign-in path; 02 a citizen starts one through the form (validation first, photo upload, then the organiser's view); 03 support and sign-up are pressed toggles that persist, only the organiser sees the display name; 04 a support that fails to save rolls back with the error toast (`route.abort`); 05 an important update reaches a supporter (notification → `#novosti`), city staff endorse it and the organiser is notified, completing it closes support and notifies. Desktop only. |
 | `google-auth.spec.ts` (built) | T-OAUTH-E2E-01 a new person through the local fake Google (`e2e/support/fake-google.mjs`, port 4199): suggested nickname „Lejla T.", edited, account without a password (Settings shows the note); 02 an existing account's e-mail is linked and signs in. Desktop only. |
 | `demo-scenario.spec.ts` (built) | T-DEMO-01, the **17-step presentation scenario** (`USER_FLOWS.md` §5) across four browser contexts (citizen A on a phone with a new account, a guest on desktop, citizen B on a phone, the coordinator's officer on desktop) |
@@ -306,7 +324,7 @@ At the end of Phases 1, 3, 4, 6, 7 and 10 (gates), and the full audit in Phase 1
 
 ### 8.2 Page matrix
 
-Landing · City selection · City home (guest and signed in) · Map (default, marker selected, filters open) · Feed (default, filtered, empty) · Report detail (submitted, in progress, resolved with before/after, hidden as the author) · Create wizard (each of the 6 steps, success) · Edit report · City overview · Analytics (data, insufficient data) · Resolved · News (normal, stale) · Institutions list · Institution profile · Notifications (with and without items) · Profile · My reports · Saved · Settings (each tab) · Login · Register · Forgot / reset · Verify · Privacy · Terms · Data sources · Workspace overview · Workspace queue · Workspace report management · Workspace analytics · Moderation · Admin dashboard and sub-pages · 404 · 403 · Offline fallback · Initiatives (Phase 12.1: list active, past and empty-filtered; detail as guest, citizen, organiser and staff; start form; edit form).
+Landing · City selection · City home (guest and signed in) · Map (default, marker selected, filters open) · Feed (default, filtered, empty) · Report detail (submitted, in progress, resolved with before/after, hidden as the author) · Create wizard (each of the 6 steps, success) · Edit report · City overview · Analytics (data, insufficient data) · Resolved · News (normal, stale) · Institutions list · Institution profile · Notifications (with and without items) · Profile · My reports · Saved · Settings (each tab) · Login · Register · Forgot / reset · Verify · Privacy · Terms · Data sources · Workspace overview · Workspace queue · Workspace report management · Workspace analytics · Moderation · Admin dashboard and sub-pages · 404 · 403 · Offline fallback · Initiatives (Phase 12.1: list active, past and empty-filtered; detail as guest, citizen, organiser and staff; start form; edit form) · Air quality (Phase 14.2: every station, a city without a station; the home card is part of City home).
 
 ### 8.3 Capture
 
@@ -314,7 +332,7 @@ Landing · City selection · City home (guest and signed in) · Map (default, ma
 
 - State: `mojgrad_e2e` reseeded per run, reduced motion on, fonts awaited (`document.fonts.ready`), no skeletons left, finite animations finished, map tiles from the local test tile set, every non-local request aborted. The clock is not frozen: relative times ("prije 14 sati") follow the run.
 - Viewports: plain viewports at every width, touch enabled at 320/390, device scale factor 1. Phone emulation is not used because its full-page screenshots paint sticky and fixed bars mid-page; the layout depends on width only.
-- Run: `VISUAL_TAG=<tag> npx playwright test e2e/visual-capture.spec.ts --project=desktop` (about 7 minutes).
+- Run: `VISUAL_TAG=<tag> npx playwright test e2e/visual-capture.spec.ts --project=desktop` (about 7 minutes). `VISUAL_PAGES=air,air-no-station` limits a run to those page ids (and skips the offline shell).
 - Output: `artifacts/visual/<tag>/<page>@<width>.png` (full page) and `report-<role>-<width>.json` (check results). `node scripts/visual-contact-sheet.mjs <tag>` prints the defect summary and writes `index.html` plus downscaled review sheets; `--compare <before-tag> --pages … --widths …` writes before/after evidence to `docs/visual-audit/`. No CI upload yet (CI arrives with Phase 13).
 
 ### 8.4 Automated checks per screenshot

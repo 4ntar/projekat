@@ -170,6 +170,9 @@ export const MATRIX: Record<string, MatrixRow> = {
   "GET /analytics/cities/{citySlug}/statuses": row("public", missing),
   "GET /analytics/cities/{citySlug}/density": row("public", missing),
 
+  // air quality (Phase 14.2)
+  "GET /air-quality/cities/{citySlug}": row("public", missing),
+
   // notifications
   "GET /notifications": row("user", ok()),
   "GET /notifications/unread-count": row("user", ok()),

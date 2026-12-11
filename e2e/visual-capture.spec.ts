@@ -3,6 +3,7 @@
 // failed requests, axe (768 and 1920; a11y.spec covers 1440 and the Pixel 7 width), raw-text scan and,
 // on key pages, focus never hidden under sticky bars.
 //   VISUAL_TAG=before npx playwright test e2e/visual-capture.spec.ts --project=desktop
+//   VISUAL_PAGES=air,air-no-station (optional) captures only those page ids, e.g. while building a feature
 //   node scripts/visual-contact-sheet.mjs before        (contact sheets + index.html)
 // Output (gitignored): artifacts/visual/<tag>/<page>@<width>.png and report-<role>-<width>.json.
 import AxeBuilder from "@axe-core/playwright";
@@ -16,6 +17,13 @@ const OUT = `artifacts/visual/${TAG}`;
 const WIDTHS = [390, 768, 1440, 1920] as const;
 const AXE_WIDTHS = new Set<number>([768, 1920]);
 const MOBILE_WIDTHS = new Set<number>([320, 390, 768]);
+/** VISUAL_PAGES: only these page ids (comma-separated); empty means the whole matrix. */
+const ONLY = new Set(
+  (process.env.VISUAL_PAGES ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+);
 
 type Role = "guest" | keyof typeof ACCOUNTS;
 interface Data {
@@ -56,7 +64,7 @@ interface Result {
 
 // Top-level i18n namespaces (apps/web/src/i18n/bs.ts): a visible "nav.home" means a missing key.
 const I18N_KEY =
-  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|sources|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
+  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|sources|air|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
 const RAW_TEXT = /\{\{|\bundefined\b|\bNaN\b|\[object Object\]|Lorem ipsum/g;
 
 const SHOTS: Record<Role, Shot[]> = {
@@ -94,6 +102,8 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "initiative-detail", path: (d) => `/inicijative/${d.initiative}`, focusCheck: true },
     { id: "analytics", path: () => "/sarajevo/analitika?period=365d" },
     { id: "analytics-small-city", path: () => "/trebinje/analitika?period=7d" },
+    { id: "air", path: () => "/sarajevo/zrak", focusCheck: true },
+    { id: "air-no-station", path: () => "/tuzla/zrak" },
     { id: "news", path: () => "/sarajevo/vijesti" },
     { id: "institutions", path: () => "/sarajevo/institucije" },
     { id: "institution", path: () => "/institucije/gradska-uprava-sarajevo" },
@@ -470,11 +480,16 @@ async function ownInitiative(page: Page): Promise<string> {
   return data.id;
 }
 
+function wanted(shot: Shot): boolean {
+  return ONLY.size === 0 || ONLY.has(shot.id);
+}
+
 test.describe("visual capture", () => {
   // Independent tests (one worker runs them in order): a page with defects must not skip the rest.
   test.skip(({ isMobile }) => isMobile, "builds its own contexts per width; runs once");
 
   for (const role of Object.keys(SHOTS) as Role[]) {
+    if (!SHOTS[role].some(wanted)) continue;
     for (const width of WIDTHS) {
       test(`${role} @${width}`, async ({ browser }) => {
         test.setTimeout(420_000);
@@ -541,7 +556,7 @@ test.describe("visual capture", () => {
           });
         };
 
-        for (const shot of SHOTS[role]) {
+        for (const shot of SHOTS[role].filter(wanted)) {
           // One broken state must not cost the rest of the matrix: record it as a finding and go on.
           try {
             if (shot.flow) await shot.flow(page, (id) => capture(id), width);
@@ -580,7 +595,7 @@ test.describe("visual capture", () => {
             storageState: await context.storageState(),
           });
           const p320 = await narrow.newPage();
-          for (const shot of SHOTS[role].filter((s) => s.path)) {
+          for (const shot of SHOTS[role].filter((s) => s.path && wanted(s))) {
             await p320.goto(shot.path!(data));
             await settle(p320);
             const o = await checks(p320, 320);
@@ -625,6 +640,7 @@ test.describe("visual capture", () => {
   }
 
   test("offline shell @390", async ({ browser }) => {
+    test.skip(ONLY.size > 0, "VISUAL_PAGES limits the run to the listed pages");
     const context = await guardedContext(browser, 390, { serviceWorkers: "allow" });
     const page = await context.newPage();
     await page.goto("/sarajevo");

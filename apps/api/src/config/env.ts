@@ -52,6 +52,14 @@ const schema = z.object({
   GOOGLE_TOKEN_URL: z.url().default("https://oauth2.googleapis.com/token"),
   GOOGLE_ISSUER: z.string().min(1).default("https://accounts.google.com"),
 
+  /**
+   * City air quality from the World Air Quality Index project (ARCHITECTURE §11.5): off unless a token is
+   * set. The token is personal (aqicn.org/data-platform/token) and never leaves the server. Tests point the
+   * base URL at a local fake (no third-party network in tests).
+   */
+  WAQI_TOKEN: z.string().optional(),
+  WAQI_BASE_URL: z.url().default("https://api.waqi.info"),
+
   GEOCODER_PROVIDER: z.enum(["nominatim", "none"]).default("none"),
   GEOCODER_BASE_URL: z.url().default("https://nominatim.openstreetmap.org"),
   GEOCODER_USER_AGENT: z.string().min(8).default("MojGrad.ba/0.1"),
@@ -75,6 +83,7 @@ export type AppConfig = z.infer<typeof schema> & {
   isTest: boolean;
   mailEnabled: boolean;
   googleEnabled: boolean;
+  airQualityEnabled: boolean;
   sessionCookieName: string;
 };
 
@@ -93,6 +102,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     // The ID token is trusted because it comes straight from Google's token endpoint over TLS.
     if (c.GOOGLE_CLIENT_ID && !c.GOOGLE_TOKEN_URL.startsWith("https://")) throw new Error("GOOGLE_TOKEN_URL must be https in production");
     if (c.MAIL_DRIVER === "brevo" && !c.BREVO_API_URL.startsWith("https://")) throw new Error("BREVO_API_URL must be https in production");
+    // The token travels in the query string: never over plain http.
+    if (c.WAQI_TOKEN && !c.WAQI_BASE_URL.startsWith("https://")) throw new Error("WAQI_BASE_URL must be https in production");
   }
   if (c.MAIL_DRIVER === "brevo" && !c.BREVO_API_KEY) throw new Error("BREVO_API_KEY is required when MAIL_DRIVER=brevo");
   return {
@@ -101,6 +112,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     isTest: c.NODE_ENV === "test",
     mailEnabled: c.MAIL_DRIVER !== "none",
     googleEnabled: !!(c.GOOGLE_CLIENT_ID && c.GOOGLE_CLIENT_SECRET),
+    airQualityEnabled: !!c.WAQI_TOKEN,
     // The __Host- prefix requires the Secure attribute (docs/SECURITY.md §3.3).
     sessionCookieName: c.COOKIE_SECURE ? `__Host-${c.SESSION_COOKIE_NAME}` : c.SESSION_COOKIE_NAME,
   };

@@ -2,7 +2,19 @@
 // (`channel: "chrome"`), so no browser binaries are downloaded. Map tiles come from the blank local
 // test tile; every request to another host is aborted by the fixtures (e2e/support/test.ts).
 import { defineConfig, devices } from "@playwright/test";
-import { API_PORT, apiEnv, BASE_URL, FAKE_GOOGLE_CLIENT_ID, FAKE_GOOGLE_PORT, FAKE_GOOGLE_URL, TEST_TILE_URL, WEB_PORT } from "./e2e/support/env.ts";
+import {
+  API_PORT,
+  apiEnv,
+  BASE_URL,
+  FAKE_GOOGLE_CLIENT_ID,
+  FAKE_GOOGLE_PORT,
+  FAKE_GOOGLE_URL,
+  FAKE_WAQI_PORT,
+  FAKE_WAQI_TOKEN,
+  FAKE_WAQI_URL,
+  TEST_TILE_URL,
+  WEB_PORT,
+} from "./e2e/support/env.ts";
 
 export default defineConfig({
   testDir: "e2e",
@@ -30,6 +42,14 @@ export default defineConfig({
       command: "node e2e/support/fake-google.mjs",
       url: `${FAKE_GOOGLE_URL}/health`,
       env: { FAKE_GOOGLE_PORT: String(FAKE_GOOGLE_PORT), FAKE_GOOGLE_CLIENT_ID },
+      reuseExistingServer: !process.env.CI,
+      timeout: 15_000,
+    },
+    {
+      // Local stand-in for the World Air Quality Index API (e2e/support/fake-waqi.mjs).
+      command: "node e2e/support/fake-waqi.mjs",
+      url: `${FAKE_WAQI_URL}/health`,
+      env: { FAKE_WAQI_PORT: String(FAKE_WAQI_PORT), FAKE_WAQI_TOKEN },
       reuseExistingServer: !process.env.CI,
       timeout: 15_000,
     },

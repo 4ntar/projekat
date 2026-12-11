@@ -278,6 +278,15 @@ Status: **approved** with the plan (written 2026-11-29). The checkboxes are tick
 | AC-INIT-02 | Initiatives are visually distinct from problem reports and show „Nije službeno odobreno" unless endorsed by an institution | Visual capture (initiative pages, `VISUAL_AUDIT.md`); T-INIT-08; E2E T-INIT-E2E-01, 05 |
 | AC-INIT-03 | Important organiser updates notify supporters and participants | T-INIT-07; E2E T-INIT-E2E-05 |
 
+### 3.21 City air quality (built in Phase 14.2)
+
+| ID | Criterion | Verified by |
+|---|---|---|
+| AC-AIR-01 | While a WAQI token is set, the city home shows „Zrak danas": the highest current index of the city's official stations with its category (icon + label + colour), the station and the measurement time; `/:city/zrak` lists every station with its pollutants. Without a token nothing of the feature shows. | T-AIR-04, 05, 10; E2E T-AIR-E2E-01 |
+| AC-AIR-02 | Every display names WAQI and the measuring agencies with links and says „Podaci nisu u potpunosti provjereni" | E2E T-AIR-E2E-01; visual capture |
+| AC-AIR-03 | Only the latest reading per station is kept (no history, no ranking). Readings older than 3 hours are marked and left out of the home card's value. A city without an official station says „Nema mjerne stanice". | T-AIR-05, 08, 10; E2E T-AIR-E2E-02 |
+| AC-AIR-04 | WAQI is asked at most once per city per 30 minutes while it answers, not again for 5 minutes after a failure, and a cache older than 3 hours is never shown | T-AIR-06, 07, 09 |
+
 ---
 
 ## 4. Page acceptance checklist
@@ -315,7 +324,7 @@ Each page below must pass: real data or real interactions · loading, empty and 
 | 27 | Moderation | AC-MOD-01..03 |
 | 28 | Not found | Helpful links. No dead end. |
 | 29 | Access denied | Explains the reason without internals. Offers sign-in or home. |
-| + | Institution profile, data sources, verify e-mail, offline fallback, initiatives (P2) | As in the corresponding sections |
+| + | Institution profile, data sources, verify e-mail, offline fallback, initiatives (P2), air quality (Phase 14.2: AC-AIR-01..04) | As in the corresponding sections |
 
 ---
 

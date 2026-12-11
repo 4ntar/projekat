@@ -10,6 +10,7 @@ import { WithSlot } from "@/components/patterns/WithSlot";
 import { Skeleton } from "@/components/ui/skeleton";
 import { storeCity } from "@/features/cities/city-preference";
 import { useCategories, useCityDetail } from "@/features/cities/cities";
+import { usePlatformMeta } from "@/features/meta/meta";
 import { useSession } from "@/features/session/session";
 import { NotFoundPage } from "@/features/system/SystemPages";
 import { HomeAnnouncementsStrip } from "@/features/news/news-ui";
@@ -24,6 +25,8 @@ const PREVIEW_CATEGORIES = 8;
 // Below the first screen and empty until its list loads, so it stays out of the home route's bundle
 // (entry + home is over its budget, docs/PERFORMANCE.md §1).
 const HomeInitiatives = lazy(() => import("@/features/initiatives/HomeInitiatives").then((m) => ({ default: m.HomeInitiatives })));
+// Likewise „Zrak danas", and only while the feature is on (a WAQI token on the server).
+const HomeAirQuality = lazy(() => import("@/features/air-quality/HomeAirQuality").then((m) => ({ default: m.HomeAirQuality })));
 
 function greetingKey(hour: number) {
   if (hour < 11) return "home.greetingMorning";
@@ -37,6 +40,7 @@ export function Component() {
   const { user } = useSession();
   const city = useCityDetail(citySlug);
   const categories = useCategories();
+  const { airQuality } = usePlatformMeta();
   const [allCategories, setAllCategories] = useState(false);
 
   useEffect(() => {
@@ -115,6 +119,11 @@ export function Component() {
           space from the first paint. Announcements (unknown height until loaded) come after it, below the
           first screen on phones, so their arrival never pushes visible content (CLS). */}
       {citySlug && <HomeReportSections citySlug={citySlug} afterLatest={<HomeAnnouncementsStrip citySlug={citySlug} />} />}
+      {citySlug && airQuality && (
+        <Suspense fallback={null}>
+          <HomeAirQuality citySlug={citySlug} />
+        </Suspense>
+      )}
       {citySlug && (
         <Suspense fallback={null}>
           <HomeInitiatives citySlug={citySlug} />

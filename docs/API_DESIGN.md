@@ -385,6 +385,16 @@ Lifecycle: OPEN (collecting support, no date yet) → SCHEDULED (has a start tim
 | DELETE | `/initiatives/:initiativeId/endorsement` | Staff of the endorsing institution, SA | — | `InitiativeDetail` | 403 |
 | POST | `/initiatives/images` | S✓ | `multipart/form-data` `file` (same pipeline and limits as report photos) | `201`, `UploadedInitiativeImage` (PENDING for 24 h, claimed by `imageIds` on create) | 413, 415, 422, 429 |
 
+### 5.18 Air quality (`/api/v1/air-quality`, built in Phase 14.2)
+
+The latest official readings from WAQI for a city (ARCHITECTURE §11.5). On only while the server has `WAQI_TOKEN`; `/meta` reports it as `airQuality`.
+
+| Method | Path | Auth | Request | Response | Errors |
+|---|---|---|---|---|---|
+| GET | `/air-quality/cities/:citySlug` | — | — | `AirQuality`: `{ available: true, fetchedAt, stations: AirStation[] }` (at least one station, sorted by name) or `{ available: false, reason: "off" \| "no_station" \| "unreachable", fetchedAt }` (`fetchedAt` is null before the first successful fetch). An old cache is refreshed first (the request waits up to 8 s). `Cache-Control: public, max-age=300`. | 404 (city) |
+
+`AirStation`: `id` (WAQI's station id), `name` (without „, Bosnia Herzegovina"), `url` (the station's aqicn.org page, or null), `lat`, `lng`, `aqi` (null when the station has no current index), `category` (`good`, `moderate`, `sensitive`, `unhealthy`, `very_unhealthy`, `hazardous`; null with `aqi`), `dominantPollutant`, `pollutants` (`[{ key, aqi }]`: indices, not concentrations, in the order PM2.5, PM10, NO₂, O₃, SO₂, CO, measured ones only), `measuredAt`, `stale` (measured more than 3 hours ago, or the time is unknown), `attributions` (`[{ name, url }]`, http(s) links only).
+
 ---
 
 ## 6. Key DTOs

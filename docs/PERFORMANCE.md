@@ -14,12 +14,12 @@ rule 5: no OpenStreetMap tiles in automated measurements).
 "extra" is what it adds on top of the entry). Since 2026-12-06 CI's `build` job runs it with `--strict`, which
 fails the job when a budget is exceeded (NFR-PERF-03); that step has not run on GitHub yet.
 
-| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | Now (2026-12-06, after the bundle pass) | Budget | Status |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | **197.8 kB** (entry 177.8 JS + home 20.0 JS) | 200 kB | within, 2.2 kB to spare |
-| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | **81.5 kB** | 90 kB | within |
-| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | **127.2 kB** | 130 kB | within |
-| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | **30.9 kB** | 35 kB | within |
+| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | After the bundle pass (2026-12-06) | Now (2026-12-11, after Phase 14.2) | Budget | Status |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | 197.8 kB (entry 177.8 JS + home 20.0 JS) | **199.4 kB** (entry 179.3 JS + home 20.1 JS) | 200 kB | within, 0.6 kB to spare |
+| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 81.5 kB | **81.5 kB** | 90 kB | within |
+| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 127.2 kB | **127.3 kB** | 130 kB | within |
+| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 30.9 kB | **31.2 kB** | 35 kB | within |
 
 The first row adds the entry's JS and the JS the home route needs on top of it; CSS has its own row. In the
 three columns from Phase 12.1 to Phase 12.3 the brackets give the entry's JS and its CSS, which are not the
@@ -52,6 +52,12 @@ What moved the entry from 270 kB to 192.5 kB:
 | Radix Tooltip (+ floating-ui) removed: its only use, the disabled-vote hint, is a CSS tooltip now (also a toast on tap, since touch has no hover) | −21 kB |
 | Class merging with project-fitted tables (`cn build` via the `cn/vite` plugin) instead of `cn/config`'s runtime compiler | 71 kB → ~10 kB minified |
 | Home heading: a 10-line `WithSlot` helper instead of react-i18next's `<Trans>` (and its HTML parser) | −4 kB on the home route |
+
+Since the bundle pass the entry JS grew from 177.8 to 179.3 kB over the new logo, the heat map's new names
+(2026-12-11) and Phase 14.2; they were not measured one by one. Phase 14.2's Bosnian strings compress to about
+1.6 kB on their own (an upper estimate). The air quality code loads only with its card and page: the home card's
+chunk is 1.2 kB, the page's 2.0 kB, and the parts they share 2.0 kB. With 0.6 kB left on the entry and home
+route, the next phases need the catalogue split named under „Headroom" below.
 
 ### The bundle pass (2026-12-06)
 
