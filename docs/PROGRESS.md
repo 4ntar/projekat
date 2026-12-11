@@ -285,3 +285,21 @@ Quality items that ARCHITECTURE §17.2 listed as remaining.
   - Noticed, not changed: `DESIGN_SYSTEM.md` §7 describes a bottom sheet with a Motion spring, and `components/ui/sheet.tsx` points to `patterns/BottomSheet`, but no such component exists in the code.
 - **Tests (2026-12-06):** the new file has 764 tests, all passing. The whole integration suite: 988 tests in 19 files, all passing. Lint and typecheck clean. Checked by hand that the matrix catches a mistake: `GET /admin/stats` opened to signed-in users failed four cells and the completeness test.
 - **Tests for the bundle pass (2026-12-06):** lint and typecheck (incl. e2e) clean. Unit tests: 202 (shared 115, API 53, web 34, of which T-ANL-DONUT-01..02 and T-TOAST-01 are new). The whole Playwright suite on both projects: 90 passed, 56 skipped by design, 0 failed (15.4 min). That run includes the visual capture, full matrix: 21 of 21 tests passed, 269 screenshots, 268 checked states, 0 defects, and the same list of targets under 24 px as after Phase 12.3. The analytics donut was reviewed in the captures at 390, 1440 and 1920. This pass changed no API code; the integration suite, re-run on the final tree (`8776089`), passed: 988 tests in 19 files.
+
+## Phase 14 planning (2026-12-11)
+
+- **The owner asked for:**
+  - a city air-quality index from a free public source;
+  - a dashboard for authorities, for desktop and mobile;
+  - a designed verification e-mail (nodemailer, looking good in Gmail);
+  - workers, added by institutions, who photograph finished work;
+  - Web Push;
+  - a notice board for each city, with news taken from the cities' official sites.
+
+  Sharing comes later.
+- **The review:** I checked each request against the code and the rules, then asked the owner six questions. The answers are in ARCHITECTURE §16, Q16 to Q21. The main points:
+  - No news scraping (Q4, rule 6, Q20).
+  - WAQI's terms (read 2026-12-11) rule out a history archive and rankings. They require attribution, and a notice to WAQI before public use.
+  - The worker role changes rule 4 (ADR 025, written with the build).
+  - Nothing push-related existed: no keys, no subscriptions and no push handler in the service worker.
+- **The plan:** mini-plans in `IMPLEMENTATION_PLAN.md`, Phase 14, in the order 14.1 to 14.6. Nothing is built yet; the plan waits for the owner's go-ahead.

@@ -892,6 +892,12 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | Q13 | Are the names of an initiative's participants visible to everyone? | Default applied 2026-12-06: no. Everyone sees the count, the organiser sees display names (never e-mails). Built that way in 12.1. |
 | Q14 | Badge list and thresholds (12.3), and a volunteer badge (needs attendance confirmation by the organiser)? | Default applied 2026-12-06: the list in the mini-plan, without a volunteer badge. Built that way in 12.3 (definitions in §10.4). |
 | Q15 | A notification when a badge is earned? | Default applied 2026-12-06: none; the badge just appears on the profile. Built that way in 12.3. |
+| Q16 | Air quality (Phase 14.2): which free source? | Answered 2026-12-11: WAQI official stations only. These are measurements; there are no model estimates. The owner registers the token. |
+| Q17 | A dashboard for authorities: what does it show, and who sees it? | Answered 2026-12-11: both. A command centre in the workspace for institution staff, and a read-only overview for city leadership (14.5). |
+| Q18 | Who adds the workers who photograph finished work? | Answered 2026-12-11: an institution admin invites them by e-mail. An officer approves the photo before the report is resolved (14.4). This changes rule 4, for the worker role only (ADR 025, written with the build). |
+| Q19 | What goes into the verification e-mail? | Answered 2026-12-11: the brand design and the link's exact expiry, without a chart. Every e-mail gets the same design (14.1). |
+| Q20 | News taken from the cities' official sites? | Answered 2026-12-11: stays off, as in Q4. The notice board shows the institutions' own announcements (14.3). |
+| Q21 | Which events send a push notification? | Answered 2026-12-11: own and followed reports, worker tasks, unhealthy air in the user's city, and new announcements in the user's city (14.6). |
 
 ---
 
@@ -937,6 +943,7 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 - **The rest of the Phase 12 backlog** (`IMPLEMENTATION_PLAN.md`): City Health Index, e-mail notifications with preferences and digests, Web Push, English localisation with groundwork for hr / sr-Latn / sr-Cyrl, open-data exports, share previews, dark mode, TOTP for staff.
 - **Institutions:** onboarding real institutions with verification of the institution and its staff; links to municipal systems.
 - **News:** official external feeds, headline and link only, once permission is recorded (§11.3).
+- **Sharing:** a before/after card and link previews for reports. The owner wants these later (2026-12-11).
 - **Data:** an official registry of administrative units with boundaries; PostGIS once the spatial queries need it (§12).
 - **Initiatives:** attendance confirmation, which would also allow a volunteer recognition (Q14); photos at completion; initiatives on the main map.
 - **Quality:** a real-device and screen-reader pass, a Lighthouse re-run, and the i18n catalogue split per area for more room in the entry bundle.

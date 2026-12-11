@@ -41,6 +41,7 @@ flowchart LR
   F11 --> F12[Phase 12<br/>P2 innovations]
   F11 --> F13[Phase 13<br/>Deploy, docs, presentation]
   F12 --> F13
+  F13 --> F14[Phase 14<br/>Owner's feature set]
 ```
 
 ---
@@ -278,6 +279,269 @@ Open questions for these plans are Q12–Q15 in ARCHITECTURE §16; the defaults 
   - Deploy gate: Render deploys a `main` commit only after its GitHub checks pass, including the new CI `docker` job (build, smoke test, runtime-role and restart checks). Pushing to `main` needs the owner's OK, which is the manual approval.
   - Docs: README, `OPERATIONS.md`, `PRESENTATION.md`, ARCHITECTURE §6.2, ADR 024 and §17 (known limitations, future improvements). Presentation: `PRESENTATION.md` and `npm run demo:reset`.
   - Not done: the first real deploy and the manual rehearsal on the presentation machine. The image was built and smoke-tested locally on 2026-12-06 (`TESTING.md` §4.3e).
+
+### Phase 14: The owner's feature set of 2026-12-11
+
+The owner asked for six things:
+
+- a city air-quality index from a free public source;
+- one place where authorities see everything, on desktop and mobile;
+- a designed verification e-mail;
+- workers, added by institutions, who photograph finished work;
+- Web Push;
+- a notice board for each city.
+
+Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITECTURE §16, Q16 to Q21.
+
+**Order.** 14.1, then 14.2 to 14.6 in turn. The dashboards (14.5) show tasks, air quality and the board, so they come after those three. Push needs all four event sources, so it comes last; the owner also listed it last.
+
+**Each part ships on its own** with:
+
+- tests, using the IDs below;
+- a visual capture of its pages;
+- docs, OpenAPI and authorization-matrix rows;
+- a local commit and a checkpoint with the owner.
+
+**Needs from the owner.** None of these blocks the build, because tests use local mock servers.
+
+- **A WAQI token for 14.2.** It comes from the form at `aqicn.org/data-platform/token`, which asks for a name and an e-mail and for accepting the terms. The token goes into `.env` as `WAQI_TOKEN` (never committed) and later into Render. Without it the air-quality feature stays hidden.
+- **An e-mail to the WAQI team before the public launch.** Their terms require prior notice for public use by a non-profit; a for-profit company would need their explicit agreement.
+- **For 14.6 on Render: the VAPID key pair.** It is generated locally and stored like the other secrets (`OPERATIONS.md` §8).
+
+#### Phase 14 mini-plans (written 2026-12-11, waiting for the owner's go-ahead)
+
+**14.1 Designed e-mails (S).** Q19.
+
+- *Already there:*
+  - nodemailer (`MAIL_DRIVER=smtp`: Mailpit in dev, or Brevo SMTP);
+  - Brevo's HTTPS API (`brevo`, for Render);
+  - four templates in `core/mail/templates.ts`, sharing one inline-styled layout, with every value escaped and a plain-text part.
+- *Design:* one new layout for every e-mail, built for Gmail first.
+  - Layout: a 600 px table layout with inline styles only. Gmail drops some `<style>` rules, never shows SVG and never runs scripts.
+  - Contents:
+    - the swoosh logo as a hosted PNG at 2×, with a fixed size and alt text;
+    - the brand colours;
+    - a large button, at least 44 px high;
+    - a hidden preheader;
+    - the link as text below the button;
+    - a footer that says why the message came.
+  - Constraints:
+    - no web fonts;
+    - no text in images;
+    - colours that survive Gmail's dark mode;
+    - the whole message under 102 kB, because Gmail clips longer ones.
+- *Verification e-mail:*
+  - a greeting, then one sentence on why to confirm, then the button;
+  - the exact expiry from the token's `expiresAt`, formatted with `Intl` in `Europe/Sarajevo` (every city's time zone), e.g. „Link vrijedi do petka, 12. decembra 2026. u 14:35".
+  - The password-reset e-mail gets the same treatment (its link lasts 30 minutes).
+- *Limit:* the logo loads only from a public address. On Render that is the site itself. A test e-mail sent from a local dev machine to a real Gmail inbox shows the alt text instead of the logo.
+- *Tests (T-MAIL-01…):*
+  - escaping;
+  - the expiry in the right time zone, also around a daylight-saving change;
+  - the link in both parts;
+  - no `<svg>` or `<script>`;
+  - every layout style inline;
+  - the size under 102 kB.
+  - Screenshots of each e-mail from Mailpit at 390 and 1440 px, for the visual review.
+  - A check in real Gmail (web, Android and iOS apps) waits for Brevo (`OPERATIONS.md` §1). Until then it is reported as not verified.
+- *Not in scope:* charts or weather in e-mails (Q19), e-mail notifications for report events, newsletters.
+
+**14.2 City air quality (M).** Q16: official WAQI stations only.
+
+- *Source (WAQI JSON API docs, `aqicn.org/json-api/doc`, checked 2026-12-11):*
+  - `GET /map/bounds?latlng=lat1,lng1,lat2,lng2&networks=official` lists the stations inside a box.
+  - `GET /feed/@{id}/` returns one station:
+    - `aqi`;
+    - the individual AQI per pollutant (`iaqi`: PM2.5, PM10, NO₂, O₃, SO₂ and CO, when measured);
+    - the measurement time with its time zone;
+    - the station's name and position;
+    - `attributions`: the agencies that measured the data.
+  - Errors come back as HTTP 200 with `status: "error"` (over quota, invalid key, unknown station).
+  - The values are indices, not concentrations.
+  - The category bands, from 0–50 up to 301+, are aqicn.org's, which are the US EPA bands. The first real response confirms the fields before the bands go into `packages/shared`.
+- *Terms (`aqicn.org/api`, `aqicn.org/api/tos`, `aqicn.org/data-platform/tos`, read 2026-12-11):*
+  - free with a personal token;
+  - not in paid applications or services, and never sold;
+  - public use by a non-profit needs a prior e-mail to WAQI;
+  - attribution to the WAQI project and to the agency that measured the data is mandatory;
+  - displays must say that the data are not fully verified or validated;
+  - no redistribution as cached or archived data;
+  - the data-platform terms also rule out official comparisons, rankings and reports.
+  - The pages disagree on the quota: 1,000 requests per minute in the older API terms, per second on the current pages. We stay far below both.
+- *What the terms mean for the design:*
+  - Only the latest reading per station is kept, in a cache of at most 30 minutes, with no archive. So there is no history chart.
+  - No ranking of cities or stations.
+  - Every display names WAQI and the agency, with links, and says „Podaci nisu u potpunosti provjereni".
+  - Official stations only (`networks=official`): no citizen sensors and no estimates.
+  - A city with no official station inside its box says „Nema mjerne stanice" and shows nothing else.
+- *API:* `GET /air-quality/cities/{citySlug}` is public. It returns the city's stations, each with:
+  - its latest reading and the measurement time;
+  - a stale flag, set when the reading is older than 3 hours;
+  - its attributions;
+  - `fetchedAt`.
+  - The answer is `{ available: false }` when the token is missing or the city has no station.
+  - The token never leaves the server, and no user's location is sent to WAQI.
+- *Fetching:*
+  - a pg-boss job every 30 minutes;
+  - a fetch on demand when a page finds the cache older than 30 minutes, one request per city at a time, with a 5-second timeout.
+  - Eleven cities and their stations need a few thousand requests a day.
+  - Render's free plan sleeps after 15 minutes without visitors, and nothing is fetched while it sleeps. The first visitor after that gets fresh data on demand.
+- *Web:*
+  - a „Zrak danas" card on the city home: the highest current station AQI with its category (icon + label + colour), the station, the measurement time and the source line;
+  - a page `/:citySlug/zrak` with every station and its pollutants;
+  - the same card on the dashboards (14.5).
+  - The whole feature is hidden while it is off.
+- *Tests (T-AIR-01…), against a local mock WAQI server:*
+  - parsing, including missing pollutants and `"-"` values;
+  - error answers that come with HTTP 200;
+  - the stale flag;
+  - the off state;
+  - the cache and the one-request-per-city rule;
+  - the category boundaries: 50/51, 100/101, 150/151, 200/201, 300/301;
+  - attribution on every display.
+  - Also e2e with the mock server, and a visual capture.
+- *Not in scope:* history and trends (the terms), forecasts (model data, Q16), estimates for cities without a station, rankings, a map layer of the stations.
+
+**14.3 City notice board (S–M).** Q20: external news stays off.
+
+- *Already there:*
+  - Official announcements of five types: road closure, utility outage, planned works, community event, general. Each has validity dates, an affected area and an optional point, and staff write them in `/radni-prostor/obavjestenja`.
+  - `/:citySlug/vijesti` merges them with the labelled demo news.
+  - Institution profiles list their own announcements.
+- *Board:* a new page `/:citySlug/oglasna-ploca` („Oglasna ploča"); `/:citySlug/vijesti` redirects there.
+  - Announcements are grouped by validity, in the city's time zone:
+    - „Sada na snazi": valid now;
+    - „Uskoro": starts later;
+    - „Ostala obavještenja": no dates;
+    - „Arhiva": expired, collapsed.
+  - Filters by type and by institution.
+  - Each item shows the type (icon + label), the institution, the dates, the affected area and the „Simulacija" or „Demo" label, as today.
+  - The labelled demo news move to a „Vijesti" tab on the same page.
+  - The city home gets a strip with up to three announcements that are in force.
+- *API:* `GET /cities/{citySlug}/board` (public) returns the groups. It reads the same announcement table as `/news`.
+- *Tests (T-BOARD-01…):*
+  - grouping at the start and end boundaries, in the city's time zone;
+  - hidden and draft items left out;
+  - the labels;
+  - the empty states.
+  - Also e2e and a visual capture.
+- *Not in scope:* external feeds or scraping (Q4, Q20, rule 6), comments on announcements, announcements on the main map.
+
+**14.4 Field workers and completion photos (L).** Q18.
+
+- *Decision (ADR 025, written with the build):*
+  - An institution admin may invite **workers** to their own institution. The admin holds an `INSTITUTION_ADMIN` membership, which only a Super Admin grants, as today.
+  - Rule 4 becomes: staff authority is granted by a Super Admin, except the `WORKER` role, which an admin of that institution may also grant.
+  - Workers cannot invite anyone, triage, give an official response or change a report's status.
+  - Every invitation, acceptance and revocation goes to the audit log.
+- *Data:*
+  - a new membership role, `MembershipRole.WORKER`;
+  - `worker_invitations`: institution, e-mail, token hash, who invited, an expiry 7 days later, and when the invitation was accepted or revoked;
+  - `work_tasks`:
+    - report, institution, worker, who created it, instructions, due date;
+    - state: `OPEN → SUBMITTED → APPROVED`, or `SUBMITTED → RETURNED → SUBMITTED`, or `CANCELLED`;
+    - the completion note, the reviewer, the review note and the times.
+  - Completion photos go through the existing upload pipeline (`kind=RESOLUTION`, EXIF removed). They belong to the task until it is approved.
+- *Flow:*
+  1. The admin invites a worker by e-mail from a new „Radnici" page in the workspace. The e-mail uses the 14.1 design. The same page lists the workers and can revoke them.
+  2. The invitee signs in or registers with that e-mail, which must be verified, and accepts.
+  3. An officer of the report's institution assigns a task from the report in the workspace. If the lifecycle allows it, the same step can move the report to „U toku".
+  4. The worker sees only „Moji zadaci", built for phones: the report's photos, the address, a link to directions and the instructions. „Završi" opens the camera (`capture="environment"`) for one to three photos and an optional note.
+  5. The officer gets the submitted task and does one of two things:
+     - „Potvrdi i riješi" resolves the report through the normal lifecycle: `expectedStatus`, the public resolution note, and the worker's photos on the „Riješeno" entry.
+     - „Vrati na doradu", with a note, sends the task back to the worker.
+- *Authorization (`policies.ts`, after loading the task or the report):*
+  - A worker sees and completes only their own open tasks.
+  - An admin manages only their own institution's workers.
+  - Only officers of the report's institution create and review tasks.
+  - Other cities and institutions are refused.
+  - Every new route gets its row in the authorization matrix.
+- *Privacy:* the public never sees worker names; the „Riješeno" entry shows the institution, as today. Workers' locations are never tracked.
+- *Demo seed:* one simulated worker per simulated institution, with a few tasks in each state, labelled „Simulacija".
+- *Tests (T-WORK-01…):*
+  - the invitation token works once and expires;
+  - the e-mail must match;
+  - an admin acts only for their own institution;
+  - a worker is refused on every triage and status route;
+  - photos only for one's own open task;
+  - approval resolves the report exactly once under concurrency, with 409 on a stale status;
+  - the return loop;
+  - revocation ends access, and open tasks go back to the officer;
+  - audit entries and notifications.
+  - Also e2e of the whole flow at 390 px, and a visual capture.
+- *Not in scope:* checking in or tracking workers by GPS, time sheets, routes across several tasks, chat, completing a task offline, rankings of workers.
+
+**14.5 Dashboards for institutions and city leadership (L).** Q17: both.
+
+- *Command centre for institution staff:* `/radni-prostor` becomes one screen with:
+  - today's KPIs, as now;
+  - a map of the institution's open reports by status. On phones, Leaflet loads only when the map is opened;
+  - the overdue and unassigned lists;
+  - tasks by state and per worker, with „čeka pregled" first (for officers and admins);
+  - citizens' resolution feedback: the average and the latest comments;
+  - air quality (14.2);
+  - the board items in force (14.3).
+  - On phones it is one column, with the KPI chips first.
+- *City leadership overview:* `/radni-prostor/grad`, read-only.
+  - *Who:* a new `LEADERSHIP` membership role, held in a city administration, a municipality or a district government institution, and granted only by a Super Admin (Q17).
+  - A Super Admin can open it for any city. For this page, that settles the mismatch between API_DESIGN and the code on Super Admin access to the workspace.
+  - *Contents:*
+    - city-wide KPIs with the ARCHITECTURE §10.3 definitions: open, new, resolved, overdue, median time to first response, median time to resolution, reopen rate and citizen satisfaction;
+    - one row per institution with the same measures next to its volume. Rows are sorted by name, with the definitions, and nothing is worded as a league table;
+    - categories and municipalities;
+    - the trend;
+    - the heat map link;
+    - air quality and the board;
+    - endorsed initiatives.
+  - A filter by municipality. A municipality's leadership opens on its own municipality.
+- *API:* `GET /workspace/overview` gains the new blocks, and `GET /leadership/cities/{citySlug}/overview` serves the leadership page. Every number comes from DB queries.
+- *Tests (T-DASH-01…):*
+  - every number equals a direct DB count on a fixture;
+  - leadership is refused on every write route (matrix);
+  - city scoping;
+  - the 390 px layout, with no horizontal overflow and with the map deferred.
+  - Also e2e, a visual capture, and a new bundle-budget row so the workspace chunk stays within limits.
+- *Not in scope:* PDF or CSV exports, custom date ranges, productivity figures per person, reports sent by e-mail.
+
+**14.6 Web Push (M–L).** Q21.
+
+- *Already there:*
+  - in-app notifications, polled every 60 s, for status changes, official responses, replies, assignments, feedback, moderation and initiative updates;
+  - the `notification_preferences` table, with in-app and e-mail flags but no settings screen yet;
+  - the service worker that vite-plugin-pwa generates (precache, `registerType: "prompt"`).
+  - Nothing push-related exists yet: no keys, no subscriptions and no push handler.
+- *Server:*
+  - VAPID keys from env: `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. The subject is the site's URL, never a personal e-mail.
+  - A `push_subscriptions` table: user, endpoint, keys, device label, last success, failures.
+  - `POST /push/subscriptions` and `DELETE /push/subscriptions`.
+  - The server posts only to `https:` endpoints of the known push services (Google, Mozilla, Apple, Microsoft). Without that allowlist, an endpoint sent by the client would be an SSRF hole.
+  - Sending runs as a pg-boss job. The payload is small (title, short text, an in-app path), with a 24-hour TTL. A 404 or 410 answer deletes the subscription.
+  - Library: `web-push`, after the dependency check. If it fails the check, we write our own VAPID and RFC 8291 encryption on `node:crypto`, tested against the RFC's example.
+- *Events:*
+  - Own and followed reports (status change, official response): on by default.
+  - Worker tasks (new, returned): on by default. Officers also get a push when a task waits for review, and one morning summary of overdue reports.
+  - Unhealthy air in your primary city, when the highest station reaches 151: at most once a day per city, off by default.
+  - A new announcement in your primary city: off by default.
+  - Never a push for your own action.
+- *Web:*
+  - `workbox.importScripts` adds a small `push-sw.js`. It shows the notification, collapses notifications by report, and on a click opens only same-origin paths. The precache stays as it is.
+  - In `/postavke`, a section „Obavještenja na telefonu":
+    - the browser asks for permission only after the person clicks;
+    - a toggle per kind;
+    - a test notification;
+    - on iPhone, an explanation that push works only after „Dodaj na početni ekran" (iOS 16.4 or newer).
+  - The privacy page names the push services.
+- *Limits:* delivery isn't guaranteed. On Render's free plan, scheduled pushes (air alerts, the morning summary) run only while the service is awake.
+- *Tests (T-PUSH-01…), with a local mock push service:*
+  - subscription validation and the host allowlist;
+  - the encryption;
+  - clean-up after 404 or 410;
+  - the preferences per kind;
+  - the once-a-day air alert;
+  - no push for one's own action;
+  - the service-worker handlers, with a fake `self`.
+  - e2e of the settings uses a stubbed `PushManager`, because a real subscription would contact Google's push service, which no automated test may do.
+- *Not in scope:* e-mail notifications, native apps, action buttons in notifications, quiet hours.
 
 ---
 
