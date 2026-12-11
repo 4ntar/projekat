@@ -898,6 +898,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | Q19 | What goes into the verification e-mail? | Answered 2026-12-11: the brand design and the link's exact expiry, without a chart. Every e-mail gets the same design (14.1). |
 | Q20 | News taken from the cities' official sites? | Answered 2026-12-11: stays off, as in Q4. The notice board shows the institutions' own announcements (14.3). |
 | Q21 | Which events send a push notification? | Answered 2026-12-11: own and followed reports, worker tasks, unhealthy air in the user's city, and new announcements in the user's city (14.6). |
+| Q22 | Will the app be deployed? | Answered 2026-12-11: no. It is a course project that runs on localhost. Phase 13's hosting setup stays in the repo, unused. |
 
 ---
 
@@ -913,7 +914,7 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 - **A large image.** The image is 943 MB, most of it Prisma: the runtime client, and the CLI with what it brings (Prisma Studio, PGlite, effect, TypeScript), which the container needs for migrations at start.
 - **One process.** Background jobs run inside the API process (§6.2). The general per-address request limit is counted in memory per process; the abuse limits are durable in Postgres.
 - **Backups by hand.** A dump before each presentation and before risky deploys, plus Neon's point-in-time restore. There are no scheduled encrypted backups and no alerting (`DATABASE_DESIGN.md` §14).
-- **Not deployed yet.** These wait for the first real deploy (`OPERATIONS.md` §1.5): the CI Docker job on GitHub, Render's proxy hop count, Brevo from Render's addresses, role creation on Neon, and the real start and wake-up times. The image itself was built and run locally (`TESTING.md` §4.3e).
+- **Not deployed.** The owner decided on 2026-12-11 that the app stays on localhost (Q22). These would wait for a first real deploy (`OPERATIONS.md` §1.5): the CI Docker job on GitHub, Render's proxy hop count, Brevo from Render's addresses, role creation on Neon, and the real start and wake-up times. The image itself was built and run locally (`TESTING.md` §4.3e).
 - **E-mail.** No domain of our own, so without SPF/DKIM some inboxes file messages as spam. Brevo's free plan sends 300 e-mails a day.
 - **Third-party services.** Map tiles come from the public OpenStreetMap servers and addresses from the public Nominatim. That suits a demo; a real deployment needs its own tile and geocoding capacity (§11).
 

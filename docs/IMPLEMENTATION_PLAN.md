@@ -293,6 +293,12 @@ The owner asked for six things:
 
 Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITECTURE §16, Q16 to Q21.
 
+**Approved the same day.** The owner asked for the whole phase to be built without questions, with each part committed locally. The app stays on localhost: it is a course project and will not be deployed (Q22). As a result:
+
+- no public-launch steps;
+- the e-mail logo travels inside the message;
+- the scheduled jobs run while the local API runs.
+
 **Order.** 14.1, then 14.2 to 14.6 in turn. The dashboards (14.5) show tasks, air quality and the board, so they come after those three. Push needs all four event sources, so it comes last; the owner also listed it last.
 
 **Each part ships on its own** with:
@@ -300,15 +306,14 @@ Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITE
 - tests, using the IDs below;
 - a visual capture of its pages;
 - docs, OpenAPI and authorization-matrix rows;
-- a local commit and a checkpoint with the owner.
+- a local commit (the owner waived the checkpoints, 2026-12-11).
 
-**Needs from the owner.** None of these blocks the build, because tests use local mock servers.
+**Needs from the owner.** This does not block the build, because tests use local mock servers.
 
-- **A WAQI token for 14.2.** It comes from the form at `aqicn.org/data-platform/token`, which asks for a name and an e-mail and for accepting the terms. The token goes into `.env` as `WAQI_TOKEN` (never committed) and later into Render. Without it the air-quality feature stays hidden.
-- **An e-mail to the WAQI team before the public launch.** Their terms require prior notice for public use by a non-profit; a for-profit company would need their explicit agreement.
-- **For 14.6 on Render: the VAPID key pair.** It is generated locally and stored like the other secrets (`OPERATIONS.md` §8).
+- **A WAQI token, for real air-quality data in 14.2.** It comes from the form at `aqicn.org/data-platform/token`, which asks for a name and an e-mail and for accepting the terms. The token goes into `.env` as `WAQI_TOKEN` and is never committed. Without it, the air-quality feature stays hidden.
+- **Only if the app were ever made public:** an e-mail to the WAQI team first. Their terms require prior notice for public use by a non-profit.
 
-#### Phase 14 mini-plans (written 2026-12-11, waiting for the owner's go-ahead)
+#### Phase 14 mini-plans (written 2026-12-11, approved the same day)
 
 **14.1 Designed e-mails (S).** Q19.
 
@@ -334,7 +339,7 @@ Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITE
   - a greeting, then one sentence on why to confirm, then the button;
   - the exact expiry from the token's `expiresAt`, formatted with `Intl` in `Europe/Sarajevo` (every city's time zone), e.g. „Link vrijedi do petka, 12. decembra 2026. u 14:35".
   - The password-reset e-mail gets the same treatment (its link lasts 30 minutes).
-- *Limit:* the logo loads only from a public address. On Render that is the site itself. A test e-mail sent from a local dev machine to a real Gmail inbox shows the alt text instead of the logo.
+- *Logo:* the logo travels inside the message as an inline image (`cid:`), so Gmail shows it without a public site. The Brevo HTTPS driver, which exists only for hosting, sends the wordmark without the image.
 - *Tests (T-MAIL-01…):*
   - escaping;
   - the expiry in the right time zone, also around a daylight-saving change;
@@ -385,7 +390,7 @@ Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITE
   - a pg-boss job every 30 minutes;
   - a fetch on demand when a page finds the cache older than 30 minutes, one request per city at a time, with a 5-second timeout.
   - Eleven cities and their stations need a few thousand requests a day.
-  - Render's free plan sleeps after 15 minutes without visitors, and nothing is fetched while it sleeps. The first visitor after that gets fresh data on demand.
+  - The job runs only while the API runs. After a pause, the first visitor gets fresh data on demand.
 - *Web:*
   - a „Zrak danas" card on the city home: the highest current station AQI with its category (icon + label + colour), the station, the measurement time and the source line;
   - a page `/:citySlug/zrak` with every station and its pollutants;
@@ -531,7 +536,7 @@ Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITE
     - a test notification;
     - on iPhone, an explanation that push works only after „Dodaj na početni ekran" (iOS 16.4 or newer).
   - The privacy page names the push services.
-- *Limits:* delivery isn't guaranteed. On Render's free plan, scheduled pushes (air alerts, the morning summary) run only while the service is awake.
+- *Limits:* delivery isn't guaranteed. Scheduled pushes (air alerts, the morning summary) run only while the API runs.
 - *Tests (T-PUSH-01…), with a local mock push service:*
   - subscription validation and the host allowlist;
   - the encryption;

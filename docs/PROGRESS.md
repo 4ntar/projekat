@@ -302,4 +302,5 @@ Quality items that ARCHITECTURE §17.2 listed as remaining.
   - WAQI's terms (read 2026-12-11) rule out a history archive and rankings. They require attribution, and a notice to WAQI before public use.
   - The worker role changes rule 4 (ADR 025, written with the build).
   - Nothing push-related existed: no keys, no subscriptions and no push handler in the service worker.
-- **The plan:** mini-plans in `IMPLEMENTATION_PLAN.md`, Phase 14, in the order 14.1 to 14.6. Nothing is built yet; the plan waits for the owner's go-ahead.
+- **The plan:** mini-plans in `IMPLEMENTATION_PLAN.md`, Phase 14, in the order 14.1 to 14.6.
+- **Approved the same day.** The owner asked for the whole phase without questions, with each part committed locally. The app stays on localhost and will not be deployed (Q22).
