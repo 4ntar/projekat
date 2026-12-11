@@ -25,8 +25,12 @@ import { HeatCells, HeatPanel } from "./heat";
 import { useMapPoints, type MapBounds } from "./map-api";
 
 type MapMode = "markers" | "heat";
-/** `?prikaz=toplotna` opens the heat map; markers are the default and need no parameter. */
-const HEAT_PARAM = "toplotna";
+/**
+ * `?prikaz=podrucja` opens „Prijave po području" (the density grid, ARCHITECTURE §10.3); one marker per report is the
+ * default and needs no parameter. Links from before the rename (`?prikaz=toplotna`) still open the grid.
+ */
+const AREA_PARAM = "podrucja";
+const LEGACY_AREA_PARAM = "toplotna";
 
 const STATUS_GROUPS: Record<string, ReportStatus[]> = {
   open: ["SUBMITTED", "UNDER_REVIEW", "VERIFIED", "REOPENED"],
@@ -127,7 +131,7 @@ export function Component() {
   const [map, setMap] = useState<L.Map | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const mode: MapMode = params.get("prikaz") === HEAT_PARAM ? "heat" : "markers";
+  const mode: MapMode = [AREA_PARAM, LEGACY_AREA_PARAM].includes(params.get("prikaz") ?? "") ? "heat" : "markers";
   const statusKey = params.get("status") ?? "";
   const categorySlug = params.get("kategorija") ?? "";
   const filters = useMemo(
@@ -254,7 +258,7 @@ export function Component() {
                 ),
               },
             ]}
-            onChange={(m) => setParam("prikaz", m === "heat" ? HEAT_PARAM : null)}
+            onChange={(m) => setParam("prikaz", m === "heat" ? AREA_PARAM : null)}
           />
           <Segmented
             size="sm"

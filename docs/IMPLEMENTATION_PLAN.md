@@ -434,7 +434,7 @@ Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITE
 
 **14.4 Field workers and completion photos (L).** Q18.
 
-- *Decision (ADR 025, written with the build):*
+- *Decision (ADR 026, written with the build):*
   - An institution admin may invite **workers** to their own institution. The admin holds an `INSTITUTION_ADMIN` membership, which only a Super Admin grants, as today.
   - Rule 4 becomes: staff authority is granted by a Super Admin, except the `WORKER` role, which an admin of that institution may also grant.
   - Workers cannot invite anyone, triage, give an official response or change a report's status.

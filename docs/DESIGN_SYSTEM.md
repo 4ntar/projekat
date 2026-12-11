@@ -6,6 +6,7 @@ Status: **v2 "Fairy"** (2026-11-30). This document defines the visual identity, 
 
 | Version | Date | Change |
 |---|---|---|
+| v2.2 | 2026-12-11 | At the owner's request:<br>• the logo mark becomes a tree whose crown holds a home, with a trunk that becomes a path, in the same tile and gradient (`ARCHITECTURE.md` ADR 025);<br>• the map's „Toplotna mapa" is renamed „Prijave po području", with „Svaka prijava" for the markers. |
 | v2.1 | 2026-12-06 | At the owner's request: every CSS 3D shape is removed (the extruded pin, orbs, ring and glass cube; "remove all the 3D, everything that spins"), the aurora stays; the logo mark becomes a swoosh that opens into a leaf, with a sparkle ("swoosh, cleaning, eco"). A mascot was tried the same day and dropped at the owner's request. Decision record: `ARCHITECTURE.md` ADR 022. |
 | v2 "Fairy" | 2026-11-30 | Replaces v1 "Most green" at the owner's request: the "Fairy" palette with accessible tonal scales, system SF / Inter type a notch bolder, generous radii and capsule controls, a floating glass pill navigation, an animated aurora and CSS-only 3D accents, a guest onboarding. Voice, glossary, city grammar, categories and accessibility rules carry over. Decision record: `ARCHITECTURE.md` §15, ADR 019. |
 | v1 "Most green" | 2026-11-29 | Forest green, moss neutrals and Tenelija sand; Manrope + Inter; moderate radii; full-width bottom nav with an arched „Prijavi" notch. Superseded. |
@@ -24,7 +25,7 @@ The identity uses this idea sparingly and functionally:
 
 | Where | How |
 |---|---|
-| Logo mark | Since 2026-12-06 (ADR 022) a swoosh that sweeps up and opens into a leaf, with a sparkle: the problem cleared away and a greener city, which is what the bridge is for (§1.5). Until then it was a map pin with a bridge-arch window. |
+| Logo mark | Since 2026-12-11 (ADR 025), a tree whose crown holds a home and whose trunk becomes a path: a greener neighbourhood to live in, which is what the bridge is for (§1.5). Earlier marks: a swoosh opening into a leaf, with a sparkle (ADR 022, 2026-12-06), and before that a map pin with a bridge-arch window. |
 | Success moment | After submitting a report, a green check badge springs in and confetti bursts around it: „Prijava je poslana!". Under reduced motion there is no confetti and no spring. |
 | Warm surfaces | **Cream** (`#FFFEF2`, the palette board's fourth swatch) warms positive-impact cards, official responses and demo notices, the role Tenelija sand had in v1 |
 | Empty media | A faint topographic contour motif (BiH's valleys and hills) fills slots where a report has no photo. It is used only here and on the 404 and 403 pages. |
@@ -85,9 +86,13 @@ Templates pick the stored form: the home headline `home.title` takes the locativ
 
 ### 1.5 Logo
 
-- **Mark (app-icon tile):** a white swoosh that sweeps up from the lower left and opens into a leaf (its vein is a cut-out), with a four-point sparkle above the sweep: cleaning up, a greener city (owner's brief 2026-12-06: "swoosh, cleaning, eco"). It sits on a rounded square (corner radius 9/32, about 28%) filled with the brand gradient Brand 500 → Iris 500 → Aqua 400 on the diagonal, with a soft top sheen. Inverse variant for dark or coloured surfaces: a white tile with the gradient swoosh. The paths live in `components/brand/Logo.tsx` (`SWOOSH_PATH`, `SPARKLE_PATH`) and are mirrored in `apps/web/scripts/generate-icons.mjs`; change both together.
+- **Mark (app-icon tile):** since 2026-12-11 (ADR 025), a white tree whose round crown holds a home. The home is a cut-out in the tile's colour, with a white window. The trunk bends into a path along the ground line: a greener neighbourhood to live in (the owner's reference picture, drawn as our own vector in the brand colours). The mark sits on a rounded square with a soft top sheen:
+  - corner radius 9/32, about 28%;
+  - filled with the brand gradient Brand 500 → Iris 500 → Aqua 400 on the diagonal, in user space, so the home cut-out matches the tile behind it.
+
+  The inverse variant, for dark or coloured surfaces, is a white tile with the mark in the gradient. The geometry lives in `components/brand/Logo.tsx` (`CROWN_CIRCLES`, `HOME_PATH`, `WINDOW_PATH`, `TRUNK_PATH`) and is mirrored in `apps/web/scripts/generate-icons.mjs`; change both together. Before 2026-12-11 the mark was a swoosh opening into a leaf, with a sparkle (ADR 022).
 - **Wordmark:** `mojgrad` in the UI face (§3) at weight 800, tracking −0.035em, Ink 900. `.ba` in Brand 600 (5.27:1 on white). Inverse: white with a Brand 200 `.ba`.
-- **App icon / favicon:** the tile itself. The maskable PWA variant keeps the mark inside the safe zone. Regenerate the icons with `node apps/web/scripts/generate-icons.mjs` after any change to the mark.
+- **App icon / favicon / e-mail:** the tile itself. E-mails carry it as an inline image (96 px, shown at 48). The maskable PWA variant keeps the mark inside the safe zone. Regenerate the icons with `node apps/web/scripts/generate-icons.mjs` after any change to the mark.
 - Clear space ≥ ¼ of the tile size on every side. Minimum size 16 px; 32–36 px in the app chrome. The SVG is `aria-hidden`; the surrounding link or logo carries „MojGrad.ba" as screen-reader text.
 
 ---
@@ -537,8 +542,8 @@ In the SubPilot spirit: one dominant number per card, generous white space, the 
 
 - Mobile: full-bleed map below the top bar, a „Filteri" button with an active-count badge, a quick status toggle, right-side controls (locate, reset, layers), and a BottomSheet (peek: „47 prijava u ovom području" · half: list · full: list). Tapping a marker shows MapPreview in the sheet.
 - Desktop: sidebar · list panel (filters, sort, virtualised Row cards, count) · map. The selected marker and row are highlighted together. Hover on a row highlights its marker.
-- **Built today (Phase 12.2 included):** a full-bleed map with the filters floating on top: a „Prikaz mape" segmented switch („Markeri" / „Toplotna mapa", `?prikaz=toplotna`), the status switch, the category select and the live count. The list panel, the snap-point sheet and the viewport in the URL are not built (PROGRESS, „Remaining E2E specs").
-- **Heat map mode:** the markers give way to cells of about 300 × 300 m in the §2.4 sequential ramp, under the same filters. The bottom panel („Toplotna mapa") explains the cells, shows the numeric legend, and opens a table („Tabela") of the 20 busiest cells: area, address and most common category, the count with its swatch, and „Prikaži polje N na mapi", which fits the map to that cell and selects it (below 1024 px the table closes first so the cell is not hidden under it). Tapping a cell selects it too. The detail line names the count, the area, the address and the most common category, or „različite kategorije" when no category repeats. More than 2000 cells: the busiest 2000 are drawn with a note to narrow the filters.
+- **Built today (Phase 12.2 included):** a full-bleed map with the filters floating on top: a „Prikaz mape" segmented switch („Svaka prijava" / „Prijave po području", `?prikaz=podrucja`; until 2026-12-11 „Markeri" / „Toplotna mapa", whose `?prikaz=toplotna` still works), the status switch, the category select and the live count. The list panel, the snap-point sheet and the viewport in the URL are not built (PROGRESS, „Remaining E2E specs").
+- **Heat map mode:** the markers give way to cells of about 300 × 300 m in the §2.4 sequential ramp, under the same filters. The bottom panel („Prijave po području") explains the cells, shows the numeric legend, and opens a table („Tabela") of the 20 busiest cells: area, address and most common category, the count with its swatch, and „Prikaži polje N na mapi", which fits the map to that cell and selects it (below 1024 px the table closes first so the cell is not hidden under it). Tapping a cell selects it too. The detail line names the count, the area, the address and the most common category, or „različite kategorije" when no category repeats. More than 2000 cells: the busiest 2000 are drawn with a note to narrow the filters.
 
 ### 12.3 Report detail (`/prijave/:number`)
 

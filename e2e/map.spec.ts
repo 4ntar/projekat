@@ -63,8 +63,8 @@ test("T-HEAT-E2E-01 the heat map's cells, legend and table agree with the API an
   const all = await density(request, "range=all");
   expect(all.cells.length).toBeGreaterThan(1);
   await page.goto("/sarajevo/mapa");
-  await page.getByRole("radio", { name: "Toplotna mapa" }).click();
-  await expect(page).toHaveURL(/prikaz=toplotna/);
+  await page.getByRole("radio", { name: "Prijave po području" }).click();
+  await expect(page).toHaveURL(/prikaz=podrucja/);
 
   // One rectangle per cell; the count is the reports the heat map counts (duplicates left out).
   await expect(page.locator("path.mg-heat")).toHaveCount(all.cells.length);
@@ -94,14 +94,18 @@ test("T-HEAT-E2E-01 the heat map's cells, legend and table agree with the API an
   await expect(page).toHaveURL(/status=resolved/);
   await expect.poll(() => count(page)).toBe(resolved.total);
   await page.reload();
-  await expect(page.getByRole("radio", { name: "Toplotna mapa" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Prijave po području" })).toBeChecked();
   await expect(page.locator("path.mg-heat")).toHaveCount(resolved.cells.length);
 
   // Back to markers: no cells, the report action returns.
-  await page.getByRole("radio", { name: "Markeri" }).click();
+  await page.getByRole("radio", { name: "Svaka prijava" }).click();
   await expect(page).not.toHaveURL(/prikaz=/);
   await expect(page.locator("path.mg-heat")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Prijavi problem" }).last()).toBeVisible();
+
+  // Links from before the rename (2026-12-11) still open the grid.
+  await page.goto("/sarajevo/mapa?prikaz=toplotna");
+  await expect(page.getByRole("radio", { name: "Prijave po području" })).toBeChecked();
 });
 
 test("T-HEAT-E2E-02 'Mjesta s najviše prijava' lists the period's busiest cells and opens the heat map", async ({ page, request, isMobile }) => {
@@ -114,7 +118,7 @@ test("T-HEAT-E2E-02 'Mjesta s najviše prijava' lists the period's busiest cells
   const items = card.getByRole("listitem");
   await expect(items).toHaveCount(expected.length);
   await expect(items.first()).toContainText(new RegExp(String.raw`^1\.\s*` + `${expected[0]!.count} prijav`));
-  await card.getByRole("link", { name: "Otvori toplotnu mapu" }).click();
-  await expect(page).toHaveURL(/\/sarajevo\/mapa\?prikaz=toplotna/);
-  await expect(page.getByRole("radio", { name: "Toplotna mapa" })).toBeChecked();
+  await card.getByRole("link", { name: "Pogledaj sva područja na mapi" }).click();
+  await expect(page).toHaveURL(/\/sarajevo\/mapa\?prikaz=podrucja/);
+  await expect(page.getByRole("radio", { name: "Prijave po području" })).toBeChecked();
 });

@@ -1,24 +1,37 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 
-/** The swoosh: a sweep that opens into a leaf (cleaning up, green city). Mirrored in apps/web/scripts/generate-icons.mjs. */
-export const SWOOSH_PATH =
-  "M4 17.2C7.6 22.6 12.6 24.6 17.6 23.4C23.6 22 27.4 15.6 27.8 5.4C21.6 6.4 17.4 9.6 15.6 14.6C14.6 17.4 13.2 19.4 10.6 19.8C8.4 20.1 6.2 19.2 4 17.2ZM16.6 20.6C19.4 16.4 22.4 12 25.6 8C21.6 11.2 18.6 15.4 16.6 20.6Z";
-/** A four-point sparkle above the sweep: the clean result. */
-export const SPARKLE_PATH = "M9 6Q9.61 8.79 12.4 9.4Q9.61 10.01 9 12.8Q8.39 10.01 5.6 9.4Q8.39 8.79 9 6Z";
+// The tree-and-home mark on a 32 × 32 grid (ADR 025). Mirrored in apps/web/scripts/generate-icons.mjs,
+// which also renders the e-mail logo: keep them identical.
+/** The crown: four overlapping circles, [cx, cy, r]. */
+export const CROWN_CIRCLES = [
+  [16, 10.8, 6.8],
+  [10.9, 15, 5],
+  [21.1, 15, 5],
+  [16, 15.8, 5],
+] as const;
+/** The home in the crown, painted in the tile's colour so it reads as a cut-out. */
+export const HOME_PATH = "M17 9.8L19.9 12.5H18.9V16.4H15.1V12.5H14.1Z";
+/** The home's window, in the mark's colour again. */
+export const WINDOW_PATH = "M16.2 13.5H17.8V15.1H16.2Z";
+/** The trunk that turns into a path along the ground, then the ground line: one stroke, 2.4 wide. */
+export const TRUNK_PATH = "M16 19.6C16 22 13.4 22.2 13.4 24.5C13.4 26.2 15.2 26.8 17.4 26.8M7.6 26.8H24.4";
 
 /**
- * The brand mark (owner's brief 2026-12-06: "a swoosh, cleaning, eco"): a swoosh that sweeps up and
- * opens into a leaf with its vein, and a sparkle, on the app-icon tile in the Fairy gradient
- * (docs/DESIGN_SYSTEM.md §1.1, §1.5).
+ * The brand mark (owner's brief 2026-12-11): a tree whose crown holds a home, with a trunk that becomes
+ * a path on the ground, for a greener neighbourhood to live in. White on the app-icon tile in the Fairy
+ * gradient, or the gradient on a white tile (`inverse`) (docs/DESIGN_SYSTEM.md §1.1, §1.5).
  */
 export function BrandMark({ className, inverse = false }: { className?: string; inverse?: boolean }) {
   const id = useId().replaceAll(":", "");
-  const ink = inverse ? `url(#${id}-tile)` : "var(--color-white)";
+  const gradient = `url(#${id}-tile)`;
+  const ink = inverse ? gradient : "var(--color-white)";
+  const tile = inverse ? "var(--color-white)" : gradient;
   return (
     <svg viewBox="0 0 32 32" className={cn("size-8 shrink-0", className)} aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id={`${id}-tile`} x1="0" y1="0" x2="1" y2="1">
+        {/* User space, so the tile and the home cut-out take the same colour at the same spot. */}
+        <linearGradient id={`${id}-tile`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="32" y2="32">
           <stop offset="0" stopColor="var(--color-brand-500)" />
           <stop offset=".6" stopColor="var(--color-iris-500)" />
           <stop offset="1" stopColor="var(--color-aqua-400)" />
@@ -28,10 +41,15 @@ export function BrandMark({ className, inverse = false }: { className?: string; 
           <stop offset=".5" stopColor="var(--color-white)" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <rect width="32" height="32" rx="9" fill={inverse ? "var(--color-white)" : `url(#${id}-tile)`} />
+      <rect width="32" height="32" rx="9" fill={tile} />
+      {CROWN_CIRCLES.map(([cx, cy, r]) => (
+        <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} fill={ink} />
+      ))}
+      <path d={HOME_PATH} fill={tile} />
+      <path d={WINDOW_PATH} fill={ink} />
+      <path d={TRUNK_PATH} fill="none" stroke={ink} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      {/* The sheen goes last: invisible on the white mark, it lights the cut-out like the tile around it. */}
       {!inverse && <rect width="32" height="32" rx="9" fill={`url(#${id}-sheen)`} />}
-      <path fillRule="evenodd" d={SWOOSH_PATH} fill={ink} />
-      <path d={SPARKLE_PATH} fill={ink} />
     </svg>
   );
 }

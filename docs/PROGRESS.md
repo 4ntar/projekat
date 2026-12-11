@@ -300,7 +300,19 @@ Quality items that ARCHITECTURE §17.2 listed as remaining.
 - **The review:** I checked each request against the code and the rules, then asked the owner six questions. The answers are in ARCHITECTURE §16, Q16 to Q21. The main points:
   - No news scraping (Q4, rule 6, Q20).
   - WAQI's terms (read 2026-12-11) rule out a history archive and rankings. They require attribution, and a notice to WAQI before public use.
-  - The worker role changes rule 4 (ADR 025, written with the build).
+  - The worker role changes rule 4 (ADR 026, written with the build).
   - Nothing push-related existed: no keys, no subscriptions and no push handler in the service worker.
 - **The plan:** mini-plans in `IMPLEMENTATION_PLAN.md`, Phase 14, in the order 14.1 to 14.6.
 - **Approved the same day.** The owner asked for the whole phase without questions, with each part committed locally. The app stays on localhost and will not be deployed (Q22).
+
+## New logo and clearer map names (2026-12-11)
+
+- **The owner sent a new logo idea:** a tree whose round crown holds a small house, with the trunk turning into a path along the ground. Drawn again on the 32-unit grid as a white mark on the Fairy gradient tile (ADR 025, `DESIGN_SYSTEM.md` v2.2):
+  - `Logo.tsx` exports the geometry, and `scripts/generate-icons.mjs` builds every icon from it: favicon, PWA icons, the maskable icon (the mark kept inside the safe circle), the Apple touch icon, and a 96 px tile for the e-mails (`apps/api/src/core/mail/brand-logo.ts`).
+  - The house is cut out of the crown in the tile's gradient, so it reads at 16 px and in the inverse (white tile) version.
+  - Checked by eye: tile and inverse at 16, 32 and 48 px, the maskable icon inside the circle mask, the Apple touch and PWA icons, and the sidebar on the dev server.
+- **„Toplotna mapa" is now „Prijave po području":** the owner found the old name unclear (VA-36).
+  - The map switch reads „Svaka prijava" / „Prijave po području"; the URL value is `prikaz=podrucja`.
+  - The old `prikaz=toplotna` still opens the area view, so saved links keep working (T-HEAT-E2E-01 checks it).
+  - Analytics links „Pogledaj sva područja na mapi"; the methodology names the new view.
+

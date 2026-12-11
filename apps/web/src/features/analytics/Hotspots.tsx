@@ -26,7 +26,7 @@ export function Hotspots({ citySlug, range, className }: { citySlug: string; ran
       takeaway={t("analytics.hotspotsTakeaway")}
       action={
         <Button asChild variant="subtle" size="sm">
-          <Link to={`/${citySlug}/mapa?prikaz=toplotna`}>
+          <Link to={`/${citySlug}/mapa?prikaz=podrucja`}>
             <Grid2x2 aria-hidden="true" />
             {t("analytics.hotspotsOpenMap")}
           </Link>

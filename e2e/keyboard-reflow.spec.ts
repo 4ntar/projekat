@@ -83,7 +83,7 @@ test.describe("reflow at 320 and 640 CSS px", () => {
       "/sarajevo/prijave",
       "/sarajevo/rijeseno",
       "/sarajevo/mapa",
-      "/sarajevo/mapa?prikaz=toplotna",
+      "/sarajevo/mapa?prikaz=podrucja",
       "/sarajevo/analitika",
       "/sarajevo/vijesti",
       "/sarajevo/institucije",

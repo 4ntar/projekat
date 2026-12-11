@@ -66,12 +66,12 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "city-picker", path: () => "/gradovi" },
     { id: "home-guest", path: () => "/sarajevo", focusCheck: true },
     { id: "map", path: () => "/sarajevo/mapa" },
-    { id: "map-heat", path: () => "/sarajevo/mapa?prikaz=toplotna" },
+    { id: "map-heat", path: () => "/sarajevo/mapa?prikaz=podrucja" },
     {
       // The heat map's table, then a cell picked from it (Phase 12.2). Reduced motion: fitBounds jumps.
       id: "map-heat-states",
       flow: async (page, capture) => {
-        await page.goto("/sarajevo/mapa?prikaz=toplotna");
+        await page.goto("/sarajevo/mapa?prikaz=podrucja");
         await expect(page.locator("path.mg-heat").first()).toBeAttached();
         await page.getByRole("button", { name: "Tabela" }).click();
         await expect(page.getByRole("table", { name: "Polja s najviše prijava" })).toBeVisible();

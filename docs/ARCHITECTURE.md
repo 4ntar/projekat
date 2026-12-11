@@ -822,6 +822,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | 022 | No 3D effects and a swoosh logo (2026-12-06): every CSS 3D shape is removed and nothing replaces it; the aurora stays; the logo mark becomes a swoosh that opens into a leaf, with a sparkle. Amends ADR 019. | Owner request. Details below. |
 | 023 | Development-only allowance for local-network origins in the origin guard (2026-12-06): with `NODE_ENV=development`, unsafe requests from `localhost`, `127.0.0.0/8`, `10/8`, `172.16/12` and `192.168/16` pass the origin check; every other environment still requires `Origin` = `APP_ORIGIN` | The owner opened the dev server through `127.0.0.1` and a LAN address (to test on a phone) and every sign-in failed with 403 `ORIGIN_NOT_ALLOWED`. Browsers set `Origin` to the page's own origin, so a public website cannot pass as a local address (only IP literals and `localhost` count; host names such as `*.nip.io` are refused). The per-session CSRF token and SameSite=Lax still apply, and every other environment keeps the strict check (`SECURITY.md` §4). |
 | 024 | Free hosting on Render and Neon (2026-12-06): one Docker web service serves the API, the web app and media on one origin; Neon's free Postgres 17; media in Postgres; e-mail through Brevo's HTTPS API; the container provisions the runtime role, migrates and seeds an empty database when it starts | Owner's answer to Q7 (free hosting, Render or Railway). Details below. |
+| 025 | A tree-and-home logo (2026-12-11): the mark becomes a tree whose crown holds a home and whose trunk becomes a path; tile, gradient, sizes and clear space stay. Amends ADR 022. | The owner sent a reference picture and asked for it in the app's colours. Details below. |
 
 ### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
 
@@ -873,6 +874,26 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 
 **Consequences.** The first request after an idle period waits about a minute (`PRESENTATION.md` tells the presenter to wake the app first). Restarts repeat the idempotent start step. Migrations run before the new version serves, so they must stay compatible with the version still running. The start step re-applies the append-only and no-delete grants after a restore. Another host or a paid plan needs no code change: the same image runs anywhere with `MIGRATOR_DATABASE_URL` and `MOJGRAD_APP_PASSWORD`, or with `DATABASE_URL` alone when migrations run elsewhere.
 
+### ADR 025: A tree-and-home logo (2026-12-11)
+
+**Context.** The owner sent a picture of a green tree whose crown holds a small house, with a trunk that curves into a path along the ground. They asked for it as the logo, with the colours adapted.
+
+**Decision.**
+
+- The mark is redrawn as our own vector on the 32-unit grid:
+  - a crown of four circles;
+  - a home cut out of the crown, with a window;
+  - the trunk and the ground line as one 2.4-unit round stroke.
+- It is white on the existing tile, which keeps its gradient, sheen, sizes and clear space.
+- The gradient is in user space, so the home cut-out shows the colour the tile has at that spot. The sheen is painted last.
+- "Adapted colours" means the brand palette, not the picture's green. The rest of the app stays in the Fairy palette (ADR 019).
+
+**Consequences.**
+
+- Regenerated with `apps/web/scripts/generate-icons.mjs`: the favicon, the PWA icons (any and maskable), the Apple touch icon, and the e-mail logo module `apps/api/src/core/mail/brand-logo.ts`.
+- Checked by eye at 16 px to 512 px and inside the maskable circle.
+- Docs updated: `DESIGN_SYSTEM.md` v2.2 (§1.1, §1.5).
+
 ## 16. Open questions for the owner
 
 | # | Question | Default if no answer |
@@ -894,7 +915,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | Q15 | A notification when a badge is earned? | Default applied 2026-12-06: none; the badge just appears on the profile. Built that way in 12.3. |
 | Q16 | Air quality (Phase 14.2): which free source? | Answered 2026-12-11: WAQI official stations only. These are measurements; there are no model estimates. The owner registers the token. |
 | Q17 | A dashboard for authorities: what does it show, and who sees it? | Answered 2026-12-11: both. A command centre in the workspace for institution staff, and a read-only overview for city leadership (14.5). |
-| Q18 | Who adds the workers who photograph finished work? | Answered 2026-12-11: an institution admin invites them by e-mail. An officer approves the photo before the report is resolved (14.4). This changes rule 4, for the worker role only (ADR 025, written with the build). |
+| Q18 | Who adds the workers who photograph finished work? | Answered 2026-12-11: an institution admin invites them by e-mail. An officer approves the photo before the report is resolved (14.4). This changes rule 4, for the worker role only (ADR 026, written with the build). |
 | Q19 | What goes into the verification e-mail? | Answered 2026-12-11: the brand design and the link's exact expiry, without a chart. Every e-mail gets the same design (14.1). |
 | Q20 | News taken from the cities' official sites? | Answered 2026-12-11: stays off, as in Q4. The notice board shows the institutions' own announcements (14.3). |
 | Q21 | Which events send a push notification? | Answered 2026-12-11: own and followed reports, worker tasks, unhealthy air in the user's city, and new announcements in the user's city (14.6). |
