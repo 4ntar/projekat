@@ -3,12 +3,42 @@ import nodemailer from "nodemailer";
 import type { AppConfig } from "../../config/env.ts";
 import type { Logger } from "../logging/logger.ts";
 
+/** An image the HTML shows through `cid:` (the logo), so it needs no public address. */
+export interface InlineImage {
+  cid: string;
+  filename: string;
+  contentType: string;
+  content: Buffer;
+}
+
 export interface MailMessage {
   to: string;
   subject: string;
   text: string;
   html: string;
+  inlineImages?: InlineImage[];
 }
+
+/** nodemailer's message: inline images become attachments with a Content-ID, shown in place by Gmail and Mailpit. */
+export function toNodemailerMessage(m: MailMessage, from: string) {
+  return {
+    from,
+    to: m.to,
+    subject: m.subject,
+    text: m.text,
+    html: m.html,
+    attachments: (m.inlineImages ?? []).map((i) => ({
+      filename: i.filename,
+      content: i.content,
+      contentType: i.contentType,
+      cid: i.cid,
+      contentDisposition: "inline" as const,
+    })),
+  };
+}
+
+/** The Brevo HTTPS driver sends no inline images: drop their <img> tags so no broken image shows. */
+export const withoutInlineImages = (html: string) => html.replace(/<img\b[^>]*\bsrc="cid:[^"]*"[^>]*>/g, "");
 
 export interface Mailer {
   send(message: MailMessage): Promise<void>;
@@ -37,7 +67,7 @@ export function createMailer(config: AppConfig, logger: Logger): Mailer {
       ...(config.isProduction ? { requireTLS: true } : {}),
     });
     send = async (m) => {
-      await transport.sendMail({ from: config.MAIL_FROM, to: m.to, subject: m.subject, text: m.text, html: m.html });
+      await transport.sendMail(toNodemailerMessage(m, config.MAIL_FROM));
     };
     verify = async () => {
       try {
@@ -59,7 +89,7 @@ export function createMailer(config: AppConfig, logger: Logger): Mailer {
       const res = await fetch(`${base}/smtp/email`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ sender, to: [{ email: m.to }], subject: m.subject, htmlContent: m.html, textContent: m.text }),
+        body: JSON.stringify({ sender, to: [{ email: m.to }], subject: m.subject, htmlContent: withoutInlineImages(m.html), textContent: m.text }),
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) throw new Error(`Brevo API answered ${await describeBrevoError(res)}`);

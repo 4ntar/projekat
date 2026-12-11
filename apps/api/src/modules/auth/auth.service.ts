@@ -48,12 +48,13 @@ export function createAuthService(deps: AppDeps) {
   const googleCookie = (maxAge?: number) => ({ httpOnly: true, secure: config.COOKIE_SECURE, sameSite: "lax" as const, path: GOOGLE_COOKIE_PATH, ...(maxAge ? { maxAge } : {}) });
   const readCookie = (req: Request, name: string) => parseCookie(req.headers.cookie ?? "")[name];
 
-  async function issueToken(tx: DbClient, userId: string, type: AuthTokenType, ttlMs: number): Promise<string> {
+  async function issueToken(tx: DbClient, userId: string, type: AuthTokenType, ttlMs: number): Promise<{ token: string; expiresAt: Date }> {
     const now = clock.now();
     await tx.authToken.updateMany({ where: { userId, type, usedAt: null }, data: { usedAt: now } });
     const token = randomToken();
-    await tx.authToken.create({ data: { userId, type, tokenHash: sha256Hex(token), expiresAt: new Date(now.getTime() + ttlMs) } });
-    return token;
+    const expiresAt = new Date(now.getTime() + ttlMs);
+    await tx.authToken.create({ data: { userId, type, tokenHash: sha256Hex(token), expiresAt } });
+    return { token, expiresAt };
   }
 
   /** Marks a token used exactly once; returns its user id or null when invalid/expired/used. */
@@ -268,7 +269,7 @@ export function createAuthService(deps: AppDeps) {
       if (config.mailEnabled) {
         // Identical answer whether or not the address is registered (no enumeration, SECURITY.md §3.6).
         if (existing) {
-          mailer.sendLater(accountExistsEmail(body.email, link("/prijavi-se"), link("/zaboravljena-lozinka")));
+          mailer.sendLater(accountExistsEmail({ to: body.email, loginUrl: link("/prijavi-se"), resetUrl: link("/zaboravljena-lozinka"), appOrigin: config.APP_ORIGIN }));
           return { status: 202 };
         }
       } else if (existing) {
@@ -295,8 +296,10 @@ export function createAuthService(deps: AppDeps) {
       });
 
       if (config.mailEnabled) {
-        const token = await issueToken(db, user.id, "EMAIL_VERIFICATION", VERIFICATION_TTL_MS);
-        mailer.sendLater(verificationEmail(body.email, user.displayName, link(`/potvrda-emaila?token=${token}`)));
+        const { token, expiresAt } = await issueToken(db, user.id, "EMAIL_VERIFICATION", VERIFICATION_TTL_MS);
+        mailer.sendLater(
+          verificationEmail({ to: body.email, name: user.displayName, url: link(`/potvrda-emaila?token=${token}`), expiresAt, appOrigin: config.APP_ORIGIN }),
+        );
         return { status: 202 };
       }
       return { status: 201, payload: await startSession(req, res, user.id, false) };
@@ -363,8 +366,10 @@ export function createAuthService(deps: AppDeps) {
       // Keyed by address whether or not it is registered, so the limit cannot reveal accounts (SECURITY.md §3.6).
       await rateLimits.consume("resendVerification", user?.email ?? email ?? req.ip ?? "unknown");
       if (!config.mailEnabled || !user || user.emailVerifiedAt) return;
-      const token = await issueToken(db, user.id, "EMAIL_VERIFICATION", VERIFICATION_TTL_MS);
-      mailer.sendLater(verificationEmail(user.email, user.displayName, link(`/potvrda-emaila?token=${token}`)));
+      const { token, expiresAt } = await issueToken(db, user.id, "EMAIL_VERIFICATION", VERIFICATION_TTL_MS);
+      mailer.sendLater(
+        verificationEmail({ to: user.email, name: user.displayName, url: link(`/potvrda-emaila?token=${token}`), expiresAt, appOrigin: config.APP_ORIGIN }),
+      );
     },
 
     async forgotPassword(req: Request, email: string): Promise<void> {
@@ -372,8 +377,8 @@ export function createAuthService(deps: AppDeps) {
       await rateLimits.consume("forgotEmail", email);
       const user = await db.user.findUnique({ where: { email }, select: { id: true, displayName: true, status: true } });
       if (!config.mailEnabled || !user || user.status === "DELETED") return;
-      const token = await issueToken(db, user.id, "PASSWORD_RESET", RESET_TTL_MS);
-      mailer.sendLater(passwordResetEmail(email, user.displayName, link(`/nova-lozinka?token=${token}`)));
+      const { token, expiresAt } = await issueToken(db, user.id, "PASSWORD_RESET", RESET_TTL_MS);
+      mailer.sendLater(passwordResetEmail({ to: email, name: user.displayName, url: link(`/nova-lozinka?token=${token}`), expiresAt, appOrigin: config.APP_ORIGIN }));
     },
 
     async resetPassword(req: Request, res: Response, token: string, newPassword: string): Promise<SessionPayload> {
@@ -395,7 +400,15 @@ export function createAuthService(deps: AppDeps) {
           fieldErrors: [{ path: "token", code: "invalid_token", message: "Link je istekao." }],
         });
       }
-      mailer.sendLater(passwordChangedEmail(tokenRow.user.email, tokenRow.user.displayName));
+      mailer.sendLater(
+        passwordChangedEmail({
+          to: tokenRow.user.email,
+          name: tokenRow.user.displayName,
+          changedAt: clock.now(),
+          resetUrl: link("/zaboravljena-lozinka"),
+          appOrigin: config.APP_ORIGIN,
+        }),
+      );
       res.locals.actor = null; // the presented session (if any) was just revoked
       return startSession(req, res, userId, false);
     },

@@ -316,3 +316,16 @@ Quality items that ARCHITECTURE §17.2 listed as remaining.
   - The old `prikaz=toplotna` still opens the area view, so saved links keep working (T-HEAT-E2E-01 checks it).
   - Analytics links „Pogledaj sva područja na mapi"; the methodology names the new view.
 
+## Phase 14.1: Designed e-mails (done 2026-12-11)
+
+- **One Gmail-first layout for all four e-mails** (verification, account exists, password reset, password changed) in `core/mail/templates.ts`:
+  - a 600 px table layout with inline styles only: no SVG, scripts, `<style>`, classes or web fonts;
+  - the tree-and-home logo as an inline PNG (`cid:`, 96 px shown at 44) next to the text wordmark, so it shows without a public site. SMTP sends it as an inline attachment; the Brevo HTTPS driver drops it and keeps the wordmark;
+  - the brand colours (button Brand 600 with white text, 5.27:1), a 48 px button, a hidden preheader, the link as text under the button, and a footer that says why the message came;
+  - each whole message, logo included, is 15–16.5 kB, far under Gmail's 102 kB clipping limit.
+- **Link expiry in words:** the verification and reset e-mails say until when the link works, from the token's `expiresAt` in `Europe/Sarajevo`: „Link vrijedi do subote, 12. decembra 2026. u 14:35". `issueToken` now returns the expiry with the token. In HTML, „u 14:35" and „12. decembra" never break across lines.
+- **Password changed:** says when („Promijenjeno: 11. decembar 2026. u 11:44") and links to a new password at once („Nisi to bio/la ti?").
+- **Tests:** T-MAIL-04..07 (unit, 4 tests): escaping, times across both daylight-saving changes and the turn of the year, Gmail-safe markup and size, the inline logo by driver. The auth and account integration tests (50) and the sign-in e2e (`auth.spec.ts`: 4 passed, 4 skipped by design) pass with the new templates.
+- **Checked by eye in Mailpit** at 320, 390 and 1440 px: all four e-mails, no sideways scroll at 320. Mailpit's HTML check: 92% supported, 7% partial, 1% unsupported across clients; for Gmail, `word-break`, `margin` and the `<body>` element are partial, and the preheader's `display:none` is not supported in Gmail's mobile web view, where the preheader text could show.
+- **Not verified:** real Gmail (web, Android, iOS), including its dark mode. That needs a real inbox through Brevo (`OPERATIONS.md` §1) and was not done.
+

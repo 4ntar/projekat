@@ -324,7 +324,7 @@ Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITE
 - *Design:* one new layout for every e-mail, built for Gmail first.
   - Layout: a 600 px table layout with inline styles only. Gmail drops some `<style>` rules, never shows SVG and never runs scripts.
   - Contents:
-    - the swoosh logo as a hosted PNG at 2×, with a fixed size and alt text;
+    - the logo as a PNG at 2× (96 px shown at 44), with a fixed size; its alt text is empty because the wordmark beside it is text;
     - the brand colours;
     - a large button, at least 44 px high;
     - a hidden preheader;

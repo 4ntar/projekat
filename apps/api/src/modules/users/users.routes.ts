@@ -137,7 +137,15 @@ export function usersRoutes(deps: AppDeps) {
           await revokeAllSessions(tx, a.userId, "password_changed", clock.now(), a.sessionId);
           await recordAudit(tx, { action: "user.password_changed", entityType: "user", entityId: a.userId, actor: a, requestId: res.locals.requestId, ip: req.ip });
         });
-        mailer.sendLater(passwordChangedEmail(user.email, user.displayName));
+        mailer.sendLater(
+          passwordChangedEmail({
+            to: user.email,
+            name: user.displayName,
+            changedAt: clock.now(),
+            resetUrl: `${config.APP_ORIGIN}/zaboravljena-lozinka`,
+            appOrigin: config.APP_ORIGIN,
+          }),
+        );
       },
     }),
     defineRoute({
