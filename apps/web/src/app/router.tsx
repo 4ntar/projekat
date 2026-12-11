@@ -4,7 +4,6 @@ import { reportQuery } from "@/features/reports/reports-api";
 import { queryClient } from "./query-client";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { PublicShell } from "@/layouts/PublicShell";
-import { WorkspaceLayout } from "@/layouts/WorkspaceLayout";
 import { AccessDeniedPage, NotFoundPage, RouteErrorBoundary } from "@/features/system/SystemPages";
 import { GuestOnly, RequireAuth, RequireModerator, RequireStaff, RequireSuperAdmin } from "./guards";
 import { RootLayout } from "./RootLayout";
@@ -91,7 +90,8 @@ export const routes: RouteObject[] = [
         children: [
           {
             path: "radni-prostor",
-            element: <WorkspaceLayout />,
+            // Lazy, with its strings: only staff ever open the workspace (docs/PERFORMANCE.md §1).
+            lazy: async () => ({ Component: (await import("@/layouts/WorkspaceLayout")).WorkspaceLayout }),
             children: [
               { index: true, lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).OverviewComponent }) },
               { path: "prijave", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).QueueComponent }) },

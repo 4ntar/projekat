@@ -22,6 +22,7 @@ import { formatDate, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CATEGORY_ICONS, DemoChip, InitiativeCategoryChip, InitiativeStatusPill, initiativeWhen } from "./initiative-ui";
 import { useEndorseInitiative, useInitiative, useInitiativeEngagement, usePostInitiativeUpdate, useUpdateInitiative } from "./initiatives-api";
+import "@/i18n/areas/initiatives";
 
 const MiniMap = lazy(() => import("@/components/map/MiniMap").then((m) => ({ default: m.MiniMap })));
 

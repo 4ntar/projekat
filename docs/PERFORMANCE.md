@@ -14,12 +14,12 @@ rule 5: no OpenStreetMap tiles in automated measurements).
 "extra" is what it adds on top of the entry). Since 2026-12-06 CI's `build` job runs it with `--strict`, which
 fails the job when a budget is exceeded (NFR-PERF-03); that step has not run on GitHub yet.
 
-| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | After the bundle pass (2026-12-06) | Now (2026-12-11, after Phase 14.2) | Budget | Status |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | 197.8 kB (entry 177.8 JS + home 20.0 JS) | **199.4 kB** (entry 179.3 JS + home 20.1 JS) | 200 kB | within, 0.6 kB to spare |
-| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 81.5 kB | **81.5 kB** | 90 kB | within |
-| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 127.2 kB | **127.3 kB** | 130 kB | within |
-| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 30.9 kB | **31.2 kB** | 35 kB | within |
+| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | After the bundle pass (2026-12-06) | After Phase 14.2 (2026-12-11) | Now (2026-12-11, after the catalogue split) | Budget | Status |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | 197.8 kB (entry 177.8 JS + home 20.0 JS) | 199.4 kB (entry 179.3 JS + home 20.1 JS) | **188.5 kB** (entry 167.8 JS + home 20.7 JS) | 200 kB | within, 11.5 kB to spare |
+| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 81.5 kB | 81.5 kB | **83.0 kB** | 90 kB | within |
+| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 127.2 kB | 127.3 kB | **128.9 kB** | 130 kB | within, 1.1 kB to spare |
+| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 30.9 kB | 31.2 kB | **31.2 kB** | 35 kB | within |
 
 The first row adds the entry's JS and the JS the home route needs on top of it; CSS has its own row. In the
 three columns from Phase 12.1 to Phase 12.3 the brackets give the entry's JS and its CSS, which are not the
@@ -59,6 +59,26 @@ Since the bundle pass the entry JS grew from 177.8 to 179.3 kB over the new logo
 chunk is 1.2 kB, the page's 2.0 kB, and the parts they share 2.0 kB. With 0.6 kB left on the entry and home
 route, the next phases need the catalogue split named under „Headroom" below.
 
+### The catalogue split (2026-12-11)
+
+The Bosnian catalogue (`src/i18n/bs.ts`) shipped whole with the entry. Eleven of its namespaces are used only by
+pages that load lazily; they moved to area modules in `src/i18n/areas/` (onboarding, account, recognitions,
+wizard, analytics, workspace, moderation, admin, initiatives, sources, air). An area module adds its strings to
+i18next when it is imported (`src/i18n/strings.ts`), and every file that uses an area's keys imports that area
+itself, so the strings are there before the file renders, whichever page loads first. A unit test fails when a
+file uses an area's keys without importing it (T-I18N-01), and the app's type for keys still covers the core and
+every area. The staff workspace's layout now loads lazily too, with its strings.
+
+| Effect (gzip, measured after a production build) | Before | After |
+|---|---:|---:|
+| Entry JS | 179.3 kB | 167.8 kB |
+| Entry JS + home route | 199.4 kB | 188.5 kB |
+| Map route (the area view's labels use the analytics strings) | 81.5 kB | 83.0 kB |
+| Analytics route (its strings left the entry and came here) | 127.3 kB | 128.9 kB |
+
+The analytics route is now the tightest budget (1.1 kB to spare); its strings cannot shrink much, so a larger
+analytics change needs a look at Recharts first (see „Headroom").
+
 ### The bundle pass (2026-12-06)
 
 After Phase 12.3 two budgets were over: the entry and home route by 23.1 kB, the analytics route by 2.9 kB.
@@ -81,10 +101,10 @@ an instant (`DESIGN_SYSTEM.md` §7). The donut keeps the ring (inner radius 64 %
 rounded corners, but now starts at 12 o'clock and runs clockwise (Recharts started at 3 o'clock and ran
 counter-clockwise); unit tests check that its sectors match the shares (T-ANL-DONUT-01..02).
 
-**Headroom.** All four budgets are met, but the entry and home route has only 2.2 kB to spare. Most of
-the entry is React 19 + React DOM, React Router 8, TanStack Query, i18next with the full Bosnian
-catalogue and the shell. The next step if it grows: split the i18n catalogue per area
-(workspace/admin/moderation/wizard are ~40 % of the keys). Analytics: Recharts 3 for the trend chart is
+**Headroom.** All four budgets are met. At the bundle pass the entry and home route had only 2.2 kB to spare;
+since the catalogue split (above) it has 11.5 kB. Most of the entry is React 19 + React DOM, React Router 8,
+TanStack Query, i18next with the core of the Bosnian catalogue and the shell. New strings for a lazily
+loaded page belong in an area module, not in the core. Analytics: Recharts 3 for the trend chart is
 most of the route: 287 kB minified of its own (309 kB before the donut change), plus its Redux store, immer
 and the d3 modules.
 

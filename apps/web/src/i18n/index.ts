@@ -5,7 +5,9 @@ import { bs } from "./bs";
 // Bosnian is the default and fallback. English and other variants plug in as extra
 // resource bundles without touching components (docs/ARCHITECTURE.md §2.2).
 void i18n.use(initReactI18next).init({
-  resources: { bs: { translation: bs } },
+  // A copy: the area modules (./areas) add their strings into this object as their pages load, and `bs`
+  // itself stays the core catalogue.
+  resources: { bs: { translation: { ...bs } } },
   lng: "bs",
   fallbackLng: "bs",
   supportedLngs: ["bs"],

@@ -24,6 +24,8 @@ import { isApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { CATEGORY_ICONS } from "./initiative-ui";
 import { uploadInitiativeImage, useCreateInitiative, useInitiative, useUpdateInitiative } from "./initiatives-api";
+import "@/i18n/areas/wizard";
+import "@/i18n/areas/initiatives";
 
 const LocationPicker = lazy(() => import("@/components/map/LocationPicker").then((m) => ({ default: m.LocationPicker })));
 

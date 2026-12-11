@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, buildUrl, isApiError } from "@/lib/api/client";
 import { formatDateTime, formatNumber, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import "@/i18n/areas/admin";
 
 const TABS = ["pregled", "korisnici", "institucije", "audit"] as const;
 type Tab = (typeof TABS)[number];

@@ -143,6 +143,13 @@ Every test runs against a local fake WAQI that answers in the shapes of the real
 | T-AIR-09 | same | A slow WAQI: the page answers within its wait limit; the job refreshes every active city, skips one refreshed in the last 30 minutes and counts failures |
 | T-AIR-10..11 | `apps/web/src/features/air-quality/air-quality.test.ts` (unit) | The home card's value is the highest current index (old readings and stations without one left out); the scale marker sits inside its own category's segment |
 
+### 4.3g The split Bosnian catalogue (PERFORMANCE §1)
+
+| ID | Where | What it protects |
+|---|---|---|
+| T-I18N-01 | `apps/web/src/i18n/areas.test.ts` (unit) | Every source file that uses an area's keys (`"wizard.…"`, `"workspace.…"` …) imports that area's module itself, so its strings are loaded before it renders, whichever page loads first |
+| T-I18N-02 | same | Each area module adds exactly its own namespace to i18next, and the core catalogue does not carry it |
+
 ### 4.4 Database constraint tests
 
 Direct SQL through the app role, asserting the DB rejects what the app should never send:

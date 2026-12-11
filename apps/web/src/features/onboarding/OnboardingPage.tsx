@@ -13,6 +13,7 @@ import { useSession } from "@/features/session/session";
 import { useLessMotion } from "@/features/preferences/motion";
 import { cn } from "@/lib/utils";
 import { MapVisual, PhotoVisual, TogetherVisual, TrackVisual } from "./StepVisuals";
+import "@/i18n/areas/onboarding";
 
 const STEP_MS = 5600;
 const STEPS = [

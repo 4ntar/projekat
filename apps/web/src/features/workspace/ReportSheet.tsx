@@ -20,6 +20,7 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { api } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useAssign, useChangeStatus, useTriage, useWorkspaceContext } from "./workspace-api";
+import "@/i18n/areas/workspace";
 
 const selectClass = cn(fieldControlClasses, "h-12 px-4 pr-10 text-body");
 type Tab = "status" | "assign" | "triage" | "respond";

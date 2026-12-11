@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { AnalyticsCard as Card } from "./AnalyticsCard";
 import { useAnalyticsAreas, useAnalyticsCategories, useAnalyticsStatuses, useAnalyticsSummary, useAnalyticsTimeseries } from "./analytics-api";
 import { StatusDonut } from "./StatusDonut";
+import "@/i18n/areas/analytics";
 
 // Last card on the page and the route is over its size budget (docs/PERFORMANCE.md §1): its own chunk.
 const Hotspots = lazy(() => import("./Hotspots").then((m) => ({ default: m.Hotspots })));

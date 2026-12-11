@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { headlineStation, useCityAirQuality } from "./air-api";
 import { AirSourceNote, AqiBadge, AqiMeter, useMeasuredLabel } from "./air-ui";
 import { AIR_READING_STALE_HOURS } from "@mojgrad/shared";
+import "@/i18n/areas/air";
 
 export function HomeAirQuality({ citySlug }: { citySlug: string }) {
   const { t } = useTranslation();

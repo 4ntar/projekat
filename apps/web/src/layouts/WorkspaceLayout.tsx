@@ -8,6 +8,7 @@ import { useWorkspaceCity, useWorkspaceContext } from "@/features/workspace/work
 import { cn } from "@/lib/utils";
 import { OfflineBanner } from "@/components/patterns/OfflineBanner";
 import { SkipLink } from "./SkipLink";
+import "@/i18n/areas/workspace";
 
 /** Staff shell: institution context bar, compact navigation, wide content for tables. */
 export function WorkspaceLayout() {

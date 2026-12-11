@@ -25,6 +25,7 @@ import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { clearDraft, emptyDraft, isDraftMeaningful, loadDraft, saveDraft, type ReportDraft } from "./draft";
 import { CategoryStep, DetailsStep, LocationStep, PhotosStep, ReviewStep, SimilarStep, usePhotoUploads } from "./steps";
+import "@/i18n/areas/wizard";
 
 const STEP_KEYS = ["category", "photos", "location", "details", "similar", "review"] as const;
 

@@ -64,7 +64,7 @@ Commands: `npm run dev`, `build`, `lint`, `typecheck` (workspaces + e2e), `test`
 
 ## Frontend conventions
 
-- Bosnian UI, English code. All copy via i18n keys. **Sentence case.** Informal "ti". Glossary: "Prijavi problem" (report) vs "Prijavi se" (sign in), "Podržavam" / "Nije prioritet", "Službeni odgovor", "Radni prostor" (DESIGN_SYSTEM §1.3).
+- Bosnian UI, English code. All copy via i18n keys. Strings used only by lazily loaded pages live in area modules (`src/i18n/areas/<area>.ts`); a file using `<area>.*` keys imports `@/i18n/areas/<area>` itself (T-I18N-01). **Sentence case.** Informal "ti". Glossary: "Prijavi problem" (report) vs "Prijavi se" (sign in), "Podržavam" / "Nije prioritet", "Službeni odgovor", "Radni prostor" (DESIGN_SYSTEM §1.3).
 - City names in sentences use the stored grammatical forms (`za ljepše Sarajevo / ljepšu Tuzlu / ljepši Mostar`). Never concatenate.
 - Use tokens only: semantic ones where they exist (`bg-surface`, `text-muted-foreground`, `status-*`), palette steps otherwise (`ink-*`, `brand-*`; the stock Tailwind palette is reset). No raw hex in TSX. shadcn components must be restyled. The default shadcn look is a defect.
 - Status is always icon + label (+ marker badge shape), never colour alone. Key touch targets ≥ 44 × 44.

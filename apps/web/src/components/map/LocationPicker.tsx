@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { MapContainer, TileLayer, useMapEvents } from "react-leaflet";
 import { cn } from "@/lib/utils";
 import { bboxBounds, MAX_ZOOM, TILE_ATTRIBUTION, TILE_URL } from "./map-config";
+import "@/i18n/areas/wizard";
 
 type LatLng = { lat: number; lng: number };
 type Bbox = { minLat: number; minLng: number; maxLat: number; maxLng: number };

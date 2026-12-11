@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { InitiativeCard } from "./initiative-ui";
 import { useInitiatives } from "./initiatives-api";
+import "@/i18n/areas/initiatives";
 
 /**
  * City home: up to three active initiatives. On phones this section is the way to the initiatives page

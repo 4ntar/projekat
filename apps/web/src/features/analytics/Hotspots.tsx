@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AnalyticsCard } from "./AnalyticsCard";
 import { useDensity } from "./analytics-api";
 import { densityCategoryLine, densityUnitName } from "./density-labels";
+import "@/i18n/areas/analytics";
 
 const TOP = 5;
 /** One report is not a concentration: a place needs at least two to be listed. */

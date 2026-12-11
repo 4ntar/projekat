@@ -22,6 +22,7 @@ import { Link } from "react-router";
 import { usePlatformMeta } from "@/features/meta/meta";
 import { formatDateTime, formatDateTimeRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import "@/i18n/areas/initiatives";
 
 export const CATEGORY_ICONS: Record<InitiativeCategory, LucideIcon> = {
   CLEANUP: Recycle,

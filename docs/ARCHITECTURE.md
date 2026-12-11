@@ -489,7 +489,7 @@ apps/web/src/
 ├─ lib/            api client (fetch + CSRF + Problem parsing), format (Intl bs-BA), geo, image compression,
 │                  drafts (idb-keyval), search normalisation (from shared), cn()
 ├─ hooks/          useMediaQuery, useReducedMotion, useGeolocation, useOnlineStatus, useDebouncedValue
-├─ i18n/           bs (default), en (P2) resources, typed keys
+├─ i18n/           bs (default: the core that ships with the entry; areas/ holds the strings of lazily loaded pages), en (P2) resources, typed keys
 └─ styles/         tokens.css (@theme), base.css
 ```
 
@@ -985,4 +985,4 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 - **Sharing:** a before/after card and link previews for reports. The owner wants these later (2026-12-11).
 - **Data:** an official registry of administrative units with boundaries; PostGIS once the spatial queries need it (§12).
 - **Initiatives:** attendance confirmation, which would also allow a volunteer recognition (Q14); photos at completion; initiatives on the main map.
-- **Quality:** a real-device and screen-reader pass, a Lighthouse re-run, and the i18n catalogue split per area for more room in the entry bundle.
+- **Quality:** a real-device and screen-reader pass and a Lighthouse re-run. (The i18n catalogue split per area was done on 2026-12-11: PERFORMANCE §1.)

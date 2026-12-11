@@ -15,6 +15,7 @@ import { formatRelative, TIME_ZONE } from "@/lib/format";
 import { STATUS_META } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { unreadQueryKey } from "./unread";
+import "@/i18n/areas/initiatives";
 
 type Page = { data: AppNotification[]; meta: { nextCursor: string | null; hasMore: boolean } };
 

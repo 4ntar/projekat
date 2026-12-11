@@ -4,6 +4,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { ErrorState } from "@/components/patterns/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
+import "@/i18n/areas/recognitions";
 
 const ICONS: Record<RecognitionKey, LucideIcon> = {
   FIRST_STEP: Footprints,

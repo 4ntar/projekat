@@ -11,6 +11,7 @@ import { Avatar } from "@/layouts/TopBars";
 import { formatDate } from "@/lib/format";
 import { useMe, useMyRecognitions } from "./account-api";
 import { RecognitionsSection } from "./Recognitions";
+import "@/i18n/areas/account";
 
 function MenuRow({ to, icon, label, tone = "bg-ink-100 text-ink-700" }: { to: string; icon: ReactNode; label: string; tone?: string }) {
   return (

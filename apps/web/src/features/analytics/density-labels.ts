@@ -3,6 +3,7 @@
 import type { DensityCell } from "@mojgrad/shared";
 import type { TFunction } from "i18next";
 import { formatNumber } from "@/lib/format";
+import "@/i18n/areas/analytics";
 
 /**
  * "najčešće Udarne rupe (3)", or "različite kategorije" when every report in the cell has another

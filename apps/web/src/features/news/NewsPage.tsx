@@ -14,6 +14,7 @@ import { api } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";
 import { newsKeys, safeHref, useNewsFeed, type NewsFeedType } from "./news-api";
 import { AnnouncementCard, ArticleCard } from "./news-ui";
+import "@/i18n/areas/sources";
 
 const TYPES: readonly NewsFeedType[] = ["all", "official", "news"];
 const isFeedType = (v: string | null): v is NewsFeedType => (TYPES as readonly (string | null)[]).includes(v);

@@ -13,6 +13,7 @@ import { useSession } from "@/features/session/session";
 import { cn } from "@/lib/utils";
 import { InitiativeCard } from "./initiative-ui";
 import { useInitiatives } from "./initiatives-api";
+import "@/i18n/areas/initiatives";
 
 const isCategory = (v: string | null): v is InitiativeCategory => !!v && (INITIATIVE_CATEGORIES as readonly string[]).includes(v);
 

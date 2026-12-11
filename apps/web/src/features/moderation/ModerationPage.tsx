@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, isApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import "@/i18n/areas/moderation";
 
 type Page = { data: FlagQueueItem[]; meta: { page: number; total: number; totalPages: number } };
 

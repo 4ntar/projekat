@@ -6,6 +6,7 @@ import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import "@/i18n/areas/air";
 
 // Conventional AQI hues (green, yellow, orange, red, purple, maroon) from our ramps. The chip pairs
 // were checked at 5.3:1 or more; the swatches only decorate the meter.

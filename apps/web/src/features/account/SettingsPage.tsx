@@ -22,6 +22,7 @@ import { InstallSection } from "@/pwa/InstallUi";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useChangePassword, useDeleteAccount, useMe, useMySessions, useRevokeSession, useUpdateMe } from "./account-api";
+import "@/i18n/areas/account";
 
 function Section({ id, title, children, className }: { id: string; title: string; children: ReactNode; className?: string }) {
   return (

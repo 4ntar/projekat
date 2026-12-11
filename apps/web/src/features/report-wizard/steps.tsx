@@ -18,6 +18,7 @@ import { uploadImage, useGeocodeSearch, useReverseGeocode, useSimilarReports } f
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import type { ReportDraft } from "./draft";
 import { compressImage } from "./image-compress";
+import "@/i18n/areas/wizard";
 
 export interface StepProps {
   draft: ReportDraft;

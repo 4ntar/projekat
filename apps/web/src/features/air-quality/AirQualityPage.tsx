@@ -15,6 +15,7 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useCityAirQuality } from "./air-api";
 import { AirSourceNote, AQI_STYLE, AqiBadge, AqiMeter, SourceLink, useMeasuredLabel } from "./air-ui";
+import "@/i18n/areas/air";
 
 /** "aqicn.org" for the station's page link; null for anything that is not a URL. */
 function hostOf(url: string): string | null {

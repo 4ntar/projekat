@@ -25,6 +25,7 @@ import { api, isApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useWorkspaceCity, useWorkspaceContext } from "./workspace-api";
+import "@/i18n/areas/workspace";
 
 const selectClass = cn(fieldControlClasses, "h-12 px-4 pr-10 text-body");
 

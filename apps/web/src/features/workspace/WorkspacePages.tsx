@@ -16,6 +16,7 @@ import { formatDateShort, formatNumber, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ReportSheet } from "./ReportSheet";
 import { useReopenRequests, useReviewFeedback, useWorkspaceCity, useWorkspaceOverview, useWorkspaceReports } from "./workspace-api";
+import "@/i18n/areas/workspace";
 
 const BAND_TONE: Record<string, string> = {
   CRITICAL: "bg-coral-600 text-white",
