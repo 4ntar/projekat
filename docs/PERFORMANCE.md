@@ -14,16 +14,20 @@ rule 5: no OpenStreetMap tiles in automated measurements).
 "extra" is what it adds on top of the entry). Since 2026-12-06 CI's `build` job runs it with `--strict`, which
 fails the job when a budget is exceeded (NFR-PERF-03); that step has not run on GitHub yet.
 
-| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | After the bundle pass (2026-12-06) | After Phase 14.2 (2026-12-11) | Now (2026-12-11, after the catalogue split) | Budget | Status |
+| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | After the bundle pass (2026-12-06) | After Phase 14.2 (2026-12-11) | After the catalogue split (2026-12-11) | Now (2026-12-11, after Phase 14.3) | Budget | Status |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | 197.8 kB (entry 177.8 JS + home 20.0 JS) | 199.4 kB (entry 179.3 JS + home 20.1 JS) | **188.5 kB** (entry 167.8 JS + home 20.7 JS) | 200 kB | within, 11.5 kB to spare |
-| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 81.5 kB | 81.5 kB | **83.0 kB** | 90 kB | within |
-| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 127.2 kB | 127.3 kB | **128.9 kB** | 130 kB | within, 1.1 kB to spare |
-| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 30.9 kB | 31.2 kB | **31.2 kB** | 35 kB | within |
+| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | 197.8 kB (entry 177.8 JS + home 20.0 JS) | 199.4 kB (entry 179.3 JS + home 20.1 JS) | 188.5 kB (entry 167.8 JS + home 20.7 JS) | **186.1 kB** (entry 168.4 JS + home 17.7 JS) | 200 kB | within, 13.9 kB to spare |
+| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 81.5 kB | 81.5 kB | 83.0 kB | **83.0 kB** | 90 kB | within |
+| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 127.2 kB | 127.3 kB | 128.9 kB | **128.9 kB** | 130 kB | within, 1.1 kB to spare |
+| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 30.9 kB | 31.2 kB | 31.2 kB | **31.2 kB** | 35 kB | within |
 
 The first row adds the entry's JS and the JS the home route needs on top of it; CSS has its own row. In the
 three columns from Phase 12.1 to Phase 12.3 the brackets give the entry's JS and its CSS, which are not the
 two parts of that sum (the home route's JS was 26.0 kB after Phase 12.3).
+
+Phase 14.3 took 3.0 kB off the home route: its announcements strip, with the news feed query and card
+components, became the lazy „Obavještenja na snazi" chunk (`HomeBoardStrip`), which loads after the page.
+The entry JS grew by 0.6 kB, with the traced logo path, the board's routes and its nav entry (not measured one by one).
 
 Since Phase 10 the entry JS grew from 192.5 to 196.0 kB over the Google sign-in, the new logo and
 Phase 12.1; the phases were not measured one by one. Phase 12.1's part of the entry is mainly its

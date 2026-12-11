@@ -1,4 +1,4 @@
-import { createBrowserRouter, type LoaderFunction, type RouteObject } from "react-router";
+import { createBrowserRouter, redirect, type LoaderFunction, type RouteObject } from "react-router";
 import { cityDetailQuery } from "@/features/cities/cities";
 import { reportQuery } from "@/features/reports/reports-api";
 import { queryClient } from "./query-client";
@@ -20,6 +20,10 @@ const startReport: LoaderFunction = ({ params }) => {
   if (Number.isInteger(n) && n > 0) void queryClient.prefetchQuery(reportQuery(n));
   return null;
 };
+
+/** The notice board replaced the news page (Phase 14.3): old links land on it, with the news in their tab. */
+const toBoard: LoaderFunction = ({ params, request }) =>
+  redirect(`/${params.citySlug}/oglasna-ploca${new URL(request.url).searchParams.get("vrsta") === "news" ? "?prikaz=vijesti" : ""}`);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The query module is imported on demand, so the entry chunk does not grow by the initiatives API. */
@@ -56,7 +60,7 @@ export const routes: RouteObject[] = [
           { path: "korisnici/:userId", lazy: () => import("@/features/account/PublicProfilePage") },
           { path: "uslovi-koristenja", lazy: async () => ({ Component: (await import("@/features/legal/LegalPages")).TermsComponent }) },
           { path: "privatnost", lazy: async () => ({ Component: (await import("@/features/legal/LegalPages")).PrivacyComponent }) },
-          { path: "izvori-podataka", lazy: async () => ({ Component: (await import("@/features/news/NewsPage")).DataSourcesComponent }) },
+          { path: "izvori-podataka", lazy: () => import("@/features/news/DataSourcesPage") },
           {
             element: <RequireAuth />,
             children: [
@@ -78,7 +82,8 @@ export const routes: RouteObject[] = [
           { path: ":citySlug/institucije", loader: startCity, lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).DirectoryComponent }) },
           { path: "institucije/:slug", lazy: async () => ({ Component: (await import("@/features/institutions/InstitutionPages")).ProfileComponent }) },
           { path: ":citySlug/rijeseno", loader: startCity, lazy: async () => ({ Component: (await import("@/features/reports/FeedPage")).ResolvedComponent }) },
-          { path: ":citySlug/vijesti", loader: startCity, lazy: () => import("@/features/news/NewsPage") },
+          { path: ":citySlug/oglasna-ploca", loader: startCity, lazy: () => import("@/features/board/BoardPage") },
+          { path: ":citySlug/vijesti", loader: toBoard },
           { path: ":citySlug/inicijative", loader: startCity, lazy: () => import("@/features/initiatives/InitiativesPage") },
           { path: ":citySlug/zrak", loader: startCity, lazy: () => import("@/features/air-quality/AirQualityPage") },
           ...devRoutes,

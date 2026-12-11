@@ -43,6 +43,6 @@ describe("service worker cache policy (AC-PWA-03)", () => {
     const denied = (path: string) => NAVIGATE_FALLBACK_DENYLIST.some((re) => re.test(path));
     expect(denied("/api/v1/reports/123")).toBe(true);
     expect(denied("/media/reports/a.webp")).toBe(true);
-    expect(denied("/sarajevo/vijesti")).toBe(false);
+    expect(denied("/sarajevo/oglasna-ploca")).toBe(false);
   });
 });

@@ -64,7 +64,7 @@ interface Result {
 
 // Top-level i18n namespaces (apps/web/src/i18n/bs.ts): a visible "nav.home" means a missing key.
 const I18N_KEY =
-  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|sources|air|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
+  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|board|sources|air|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
 const RAW_TEXT = /\{\{|\bundefined\b|\bNaN\b|\[object Object\]|Lorem ipsum/g;
 
 const SHOTS: Record<Role, Shot[]> = {
@@ -104,7 +104,9 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "analytics-small-city", path: () => "/trebinje/analitika?period=7d" },
     { id: "air", path: () => "/sarajevo/zrak", focusCheck: true },
     { id: "air-no-station", path: () => "/tuzla/zrak" },
-    { id: "news", path: () => "/sarajevo/vijesti" },
+    { id: "board", path: () => "/sarajevo/oglasna-ploca", focusCheck: true },
+    { id: "board-news", path: () => "/sarajevo/oglasna-ploca?prikaz=vijesti" },
+    { id: "board-empty", path: () => "/sarajevo/oglasna-ploca?vrsta=COMMUNITY_EVENT&institucija=komunalna-sluzba-sarajevo" },
     { id: "institutions", path: () => "/sarajevo/institucije" },
     { id: "institution", path: () => "/institucije/gradska-uprava-sarajevo" },
     { id: "data-sources", path: () => "/izvori-podataka" },

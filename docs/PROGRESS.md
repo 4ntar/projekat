@@ -356,3 +356,22 @@ Quality items that ARCHITECTURE §17.2 listed as remaining.
 - **One source:** `Logo.tsx` and `generate-icons.mjs` read the same path, so no copy is kept by hand. The house is a true cut-out, so the tile's gradient shows through it. The mark keeps the old footprint: centred, 24 of 32 units tall.
 - **Regenerated:** the favicon, the PWA icons (the maskable one keeps the mark inside the safe circle: 11.4 of 12.8 units), the Apple touch icon and the e-mail logo. The aurora and the test tile, which the same script writes, came out byte for byte the same.
 - **Checked:** by eye, the drawing placed on the tile next to the trace at 256, 64, 32 and 16 px (no visible difference), every icon, and the sidebar on the dev server. ESLint and the web typecheck are clean; the e-mail template tests pass (4 of 4; T-MAIL-07 carries the logo).
+
+## Phase 14.3: City notice board (done 2026-12-11)
+
+- **One rule on both sides:** `packages/shared/src/board.ts` says where an official announcement belongs at an instant: „Sada na snazi" (inside its window, start and end included), „Uskoro" (starts later), „Ostala obavještenja" (no dates) or the archive (ended in the last 30 days). The API's queries mirror it and the cards' labels use the same function with the server's time, so a card under „Sada na snazi" can never say „Završeno" (ARCHITECTURE §10.5).
+- **API:** `GET /api/v1/cities/:citySlug/board` (public, API_DESIGN §5.12): the four groups, each in its own order and capped (50, 50, 30 and 20), and the institutions with anything on the board for the filter. Type and institution filters apply to every group. Drafts, later publications, withdrawn items, inactive institutions and other cities never show. One minute of shared caching, as for the news.
+- **Web:** `/:citySlug/oglasna-ploca` with two views:
+  - „Obavještenja": type and institution filters in the URL, the groups, the archive closed behind „Prikaži arhivu (n)", an empty state, and an empty state for filters with no match with „Poništi filtere";
+  - „Vijesti": the labelled demo news that used to be the news page.
+  - `/:citySlug/vijesti` redirects to the board and `?vrsta=news` to its news tab, so old links keep working. The sidebar says „Oglasna ploča".
+  - On the city home, „Obavještenja na snazi" shows up to three announcements in force and links to the board. It loads as its own chunk after the page; so does the data sources page now.
+- **Seed:** one announcement without dates per city, so every group has an example.
+- **Tests** (TESTING §4.3h and §6.2):
+  - unit: T-BOARD-01 (the window's edges, in Sarajevo time);
+  - integration: T-BOARD-02..05 (`test/board.int.test.ts`, 4 tests) with the authorization matrix and its new public row, 782 of 782; with the news tests, 10 of 10;
+  - e2e: T-BOARD-E2E-01..03 (desktop), T-NEWS-E2E-01/02 moved to the board, and T-KBD-02 on the board's view switch: 26 passed, 6 skipped by design, 2 failed. The failures were T-A11Y-01 running out of its 45 s on the last of its 25 pages, on desktop and mobile. It now scans the public pages in three groups (16.6, 14.4 and 9.8 s on desktop), and all 14 axe tests pass, the board and its news tab included;
+  - lint, typecheck and every unit suite pass (118, 61 and 38 tests).
+- **Bundle:** entry and home 186.1 of 200 kB (188.5 before): the home's announcements moved into the lazy strip. The map, analytics and CSS did not change (PERFORMANCE §1).
+- **Visual review:** the board, its news tab, filters with no match, the city home (guest and citizen), an institution profile, data sources and the landing page at 390, 768, 1440 and 1920 (+320): no automated defects. One finding, VA-42: the institution link in announcement cards was 18 px tall; it and the card's „Prikaži više" are now at least 24 px, checked in a re-capture.
+- **Not built (approved plan):** external feeds or scraping, comments on announcements, announcements on the main map.

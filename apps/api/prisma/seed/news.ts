@@ -112,6 +112,8 @@ export async function seedNews(db: PrismaClient, now: Date): Promise<{ articles:
       { inst: communal?.slug, type: "PLANNED_WORKS" as const, title: `Orezivanje stabala: ${street(3)}`, body: `Planirano je orezivanje suhih grana duž ulice ${street(3)}, svakog dana od 8 do 16 sati. Tokom radova parking uz trotoar neće biti dostupan.`, area: street(3), from: at(5, 8), until: at(9, 16), published: at(-1, 10, 45) },
       { inst: coordinator?.slug, type: "COMMUNITY_EVENT" as const, title: "Akcija uređenja zelenih površina", body: `Pozivamo građane na zajedničku akciju čišćenja i uređenja zelenih površina u naselju ${unit}, od 10 do 14 sati. Rukavice i vreće obezbjeđuje komunalna služba.`, area: unit, from: at(4, 10), until: at(4, 14), published: at(-3, 12) },
       { inst: coordinator?.slug, type: "GENERAL" as const, title: `Radovi na trotoaru: ${street(5)}`, body: `Zbog sanacije trotoara u ulici ${street(5)} pješaci koriste suprotnu stranu ulice. Hvala građanima na strpljenju i prijavama koje su pomogle da se problem uoči.`, area: street(5), from: at(-12, 8), until: at(-5, 16), published: at(-13, 14) },
+      // Without dates: the board's „Ostala obavještenja" (Phase 14.3). It describes only what the app does.
+      { inst: coordinator?.slug, type: "GENERAL" as const, title: "Kako pratiti prijavu komunalnog problema", body: "Svaka prijava na MojGrad.ba ima javnu stranicu sa statusom i službenim odgovorima. Ako pratite prijavu, dobit ćete obavijest kada joj se promijeni status.", area: null, from: null, until: null, published: at(-6, 9, 30) },
     ];
     for (const a of items) {
       const institutionId = a.inst ? bySlug.get(a.inst) : undefined;

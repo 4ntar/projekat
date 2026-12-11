@@ -1,4 +1,4 @@
-# Visual and usability audit (Phase 11, extended for Phases 12.1, 12.2 and 12.3)
+# Visual and usability audit (Phase 11, extended for Phases 12 and 14)
 
 Protocol: `docs/TESTING.md` §8. Rubric: `docs/DESIGN_SYSTEM.md` §15 (16 anti-generic points) plus
 Nielsen's 10 usability heuristics. Started 2026-12-01.
@@ -99,6 +99,7 @@ heuristics to Nielsen (H1–H10). Evidence: `docs/visual-audit/<page>@<width>.pn
 | VA-39 | low | home-guest („Zrak danas") @ 390, 768 | The link „Sve stanice i zagađivači" sat 12 px to the right of the card's text: its own padding, with the negative margin only from `lg`. | The negative margin applies at every width, so the link's text lines up with the card's. | fixed |
 | VA-40 | low | air @ all | Each station's link said „Stanica na aqicn.org" whatever its address; with the e2e fake it pointed to example.org, so the label could say something untrue. | The label names the link's own host („Stanica na aqicn.org" for WAQI's pages). | fixed |
 | VA-41 | low | air @ all | The capture report listed each station's link at 22 px tall. It sits beside the heading, not inside a sentence, so the inline exemption of WCAG 2.5.8 does not cover it. | The link is an inline block with 2 px vertical padding (26 px); the next capture lists nothing under 24 px on the page. | fixed |
+| VA-42 | low | board, home-guest, home-citizen, institution @ all | The capture report listed the institution link in announcement cards at 18 px tall („Gradska uprava — Sarajevo", 172 × 18). Like VA-41 it is a line of its own under the title, not part of a sentence; the card's „Prikaži više" button for long texts was as small. | Both are inline flex boxes at least 24 px tall; the card looks the same, because the „Simulacija" badge already made that row 24 px. The re-capture lists neither. | fixed |
 
 ## Evidence
 
@@ -155,6 +156,8 @@ Heuristics (Nielsen) that produced findings: H1 visibility of system status (VA-
 | Phase 14.2, first run (2026-12-11) | 16 | 16 | 0 | Guest at all four widths, limited with the new `VISUAL_PAGES` filter to the pages this phase changed: the stations page (`air`, against the e2e fake WAQI), a city without a station (`air-no-station`), the city home with „Zrak danas" and data sources. 4 of 4 tests passed (1.4 min). Looking at them gave VA-37 to VA-40; under 24 px the report listed the station link (VA-41) and the home's inline links, which were there before. |
 | Phase 14.2, re-capture after VA-37..40 (2026-12-11) | 12 | 12 | 0 | `air`, `air-no-station` and `home-guest` at all four widths: 4 of 4 passed (1.2 min). The ranges stay on one line, the city without a station shows only the notice, the card's link lines up, the station link names its host. |
 | Phase 14.2, after VA-41 (2026-12-11) | 4 | 4 | 0 | `air` at all four widths: 4 of 4 passed (50 s), nothing under 24 px on the page. The other roles see the same pages, so they were not captured; the full matrix runs at the end of Phase 14. |
+| Phase 14.3, first run (2026-12-11) | 32 | 32 | 0 | Guest and citizen at all four widths, limited to the pages this phase changed and pages that show the new logo: the board (`board`, with the focus check), its news tab (`board-news`), filters with no match (`board-empty`), the city home with „Obavještenja na snazi" (guest and citizen), an institution profile, data sources and the landing page. 8 of 8 tests passed (2.1 min); the filter skips the offline shell. Looking at them: the groups in order with the soonest upcoming first, the archive closed, the empty state with „Poništi filtere", the traced logo in the sidebar, the top bar and the footer. Under 24 px the report listed the institution link in announcement cards (VA-42), and the home's „Pogledaj kratki vodič" and the profile's „Sarajevo" breadcrumb, which were there before. |
+| Phase 14.3, after VA-42 (2026-12-11) | 12 | 12 | 0 | `board`, `home-guest` and `institution` at all four widths: 4 of 4 passed (1.2 min). Under 24 px only „Pogledaj kratki vodič" and the „Sarajevo" breadcrumb remain. The full matrix runs at the end of Phase 14. |
 
 ## Limitations
 

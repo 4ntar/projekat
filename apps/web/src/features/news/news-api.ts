@@ -1,4 +1,4 @@
-import type { Announcement, NewsItem } from "@mojgrad/shared";
+import type { NewsItem } from "@mojgrad/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 
@@ -11,6 +11,7 @@ type FeedPage = { data: NewsItem[]; meta: { nextCursor: string | null; hasMore: 
 export const newsKeys = {
   all: ["news"] as const,
   feed: (city: string, type: NewsFeedType, limit: number) => ["news", "feed", city, type, limit] as const,
+  board: (city: string, type: string, institution: string) => ["news", "board", city, type, institution] as const,
   institution: (slug: string) => ["news", "institution", slug] as const,
   sources: ["news", "sources"] as const,
   workspace: ["news", "workspace"] as const,
@@ -24,16 +25,4 @@ export function useNewsFeed(city: string, type: NewsFeedType, limit = 20) {
     queryFn: ({ pageParam, signal }) => api<FeedPage>("/news", { signal, query: { city, type, cursor: pageParam, limit } }),
     getNextPageParam: (last) => (last.meta.hasMore ? (last.meta.nextCursor ?? undefined) : undefined),
   });
-}
-
-export type AnnouncementPhase = "upcoming" | "active" | "ended";
-
-/** Where "now" falls in the announcement's validity window; null when it has no window. */
-export function announcementPhase(a: Pick<Announcement, "validFrom" | "validUntil">, now: number): AnnouncementPhase | null {
-  const from = a.validFrom ? Date.parse(a.validFrom) : null;
-  const until = a.validUntil ? Date.parse(a.validUntil) : null;
-  if (until !== null && until < now) return "ended";
-  if (from !== null && from > now) return "upcoming";
-  if (from !== null || until !== null) return "active";
-  return null;
 }

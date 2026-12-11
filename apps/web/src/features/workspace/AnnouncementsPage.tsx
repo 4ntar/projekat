@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ANNOUNCEMENT_TYPES, type Announcement, type CreateAnnouncementBody, type UpdateAnnouncementBody } from "@mojgrad/shared";
+import { ANNOUNCEMENT_TYPES, announcementPhase, type Announcement, type CreateAnnouncementBody, type UpdateAnnouncementBody } from "@mojgrad/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { CalendarDays, MapPin, Megaphone, Pencil, Plus } from "lucide-react";
@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { fieldControlClasses, Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { announcementPhase, newsKeys } from "@/features/news/news-api";
+import { newsKeys } from "@/features/news/news-api";
 import { AnnouncementTypeIcon, PhasePill, ValidityRange } from "@/features/news/news-ui";
 import { api, isApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";

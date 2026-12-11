@@ -13,7 +13,6 @@ import { useCategories, useCityDetail } from "@/features/cities/cities";
 import { usePlatformMeta } from "@/features/meta/meta";
 import { useSession } from "@/features/session/session";
 import { NotFoundPage } from "@/features/system/SystemPages";
-import { HomeAnnouncementsStrip } from "@/features/news/news-ui";
 import { HomeReportSections } from "./HomeReportSections";
 import { isApiError } from "@/lib/api/client";
 import { SLOT } from "@/lib/slot";
@@ -26,6 +25,7 @@ const PREVIEW_CATEGORIES = 8;
 // (entry + home is over its budget, docs/PERFORMANCE.md §1).
 const HomeInitiatives = lazy(() => import("@/features/initiatives/HomeInitiatives").then((m) => ({ default: m.HomeInitiatives })));
 // Likewise „Zrak danas", and only while the feature is on (a WAQI token on the server).
+const HomeBoardStrip = lazy(() => import("@/features/board/HomeBoardStrip").then((m) => ({ default: m.HomeBoardStrip })));
 const HomeAirQuality = lazy(() => import("@/features/air-quality/HomeAirQuality").then((m) => ({ default: m.HomeAirQuality })));
 
 function greetingKey(hour: number) {
@@ -118,7 +118,11 @@ export function Component() {
       {/* Started from the URL slug, not after the city loads: the latest-reports skeleton then holds its
           space from the first paint. Announcements (unknown height until loaded) come after it, below the
           first screen on phones, so their arrival never pushes visible content (CLS). */}
-      {citySlug && <HomeReportSections citySlug={citySlug} afterLatest={<HomeAnnouncementsStrip citySlug={citySlug} />} />}
+      {citySlug && <HomeReportSections citySlug={citySlug} afterLatest={
+            <Suspense fallback={null}>
+              <HomeBoardStrip citySlug={citySlug} />
+            </Suspense>
+          } />}
       {citySlug && airQuality && (
         <Suspense fallback={null}>
           <HomeAirQuality citySlug={citySlug} />

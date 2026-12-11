@@ -7,6 +7,7 @@ import type { account } from "./areas/account";
 import type { recognitions } from "./areas/recognitions";
 import type { wizard } from "./areas/wizard";
 import type { analytics } from "./areas/analytics";
+import type { board } from "./areas/board";
 import type { workspace } from "./areas/workspace";
 import type { moderation } from "./areas/moderation";
 import type { admin } from "./areas/admin";
@@ -170,8 +171,6 @@ export const bs = {
       three: "Pratiš status do rješenja",
     },
     howLink: "Pogledaj kratki vodič",
-    announcementsTitle: "Službena obavještenja",
-    announcementsAll: "Sve vijesti i obavještenja",
     institutionTypes: {
       CITY_ADMINISTRATION: "Gradska uprava",
       MUNICIPALITY: "Općina",
@@ -460,7 +459,7 @@ export const bs = {
     resolved: "Riješeno",
     analytics: "Grad u brojkama",
     analyticsShort: "Analitika",
-    news: "Vijesti",
+    board: "Oglasna ploča",
     institutions: "Institucije",
     initiatives: "Inicijative",
     settings: "Postavke",
@@ -587,11 +586,7 @@ export const bs = {
     initiatives: "Aktivne inicijative",
   },
   news: {
-    title: "Vijesti iz {{city}}",
-    lead: "Službena obavještenja institucija i lokalne vijesti na jednom mjestu.",
-    filter: "Vrsta sadržaja",
-    filters: { all: "Sve", official: "Obavještenja", news: "Vijesti" },
-    empty: "Ovdje još nema objava.",
+    empty: "Ovdje još nema vijesti.",
     types: {
       ROAD_CLOSURE: "Zatvaranje saobraćajnice",
       UTILITY_OUTAGE: "Prekid snabdijevanja",
@@ -622,6 +617,7 @@ export type Messages = typeof bs & {
   recognitions: typeof recognitions;
   wizard: typeof wizard;
   analytics: typeof analytics;
+  board: typeof board;
   workspace: typeof workspace;
   moderation: typeof moderation;
   admin: typeof admin;

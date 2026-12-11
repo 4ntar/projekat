@@ -27,7 +27,7 @@ flowchart TB
   city --> feed["/:city/prijave Feed"]
   city --> rijeseno["/:city/rijeseno Resolved"]
   city --> analitika["/:city/analitika Analytics"]
-  city --> vijesti["/:city/vijesti News"]
+  city --> ploca["/:city/oglasna-ploca Notice board and news"]
   city --> ogradu["/:city/o-gradu City overview"]
   city --> inst["/:city/institucije Institutions"]
   inst --> instp["/institucije/:slug Institution profile"]
@@ -57,7 +57,7 @@ flowchart TB
 
 | Context | Mobile (< 1024) | Desktop (≥ 1024) |
 |---|---|---|
-| Citizen and guest | Top bar (mark, city pill, search, bell) + **bottom nav**: Početna · Mapa · **Prijavi** · Aktivnosti · Profil | Sidebar (city switcher, Početna, Mapa, Prijave, Riješeno, Analitika, Vijesti, Institucije; Aktivnosti, Profil, Postavke) + top utility bar (search, "Prijavi problem", bell, avatar) |
+| Citizen and guest | Top bar (mark, city pill, search, bell) + **bottom nav**: Početna · Mapa · **Prijavi** · Aktivnosti · Profil | Sidebar (city switcher, Početna, Mapa, Prijave, Riješeno, Analitika, Oglasna ploča, Institucije; Aktivnosti, Profil, Postavke) + top utility bar (search, "Prijavi problem", bell, avatar) |
 | Guest taps Prijavi / Aktivnosti / Profil | A friendly sign-in sheet explains the benefit, then returns to the intended action after sign-in | Same, as a dialog |
 | Staff | An account menu entry „Radni prostor" opens the WorkspaceShell | Same. The workspace has its own Forest sidebar and a link back to the public app. |
 | Moderator / Super Admin | Account menu entries „Moderacija" / „Administracija" | Same |
@@ -276,9 +276,9 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 | 2 | Anyone | Insufficient data: „Premalo podataka za pouzdan prikaz (N = 3)" instead of a misleading chart |
 | 3 | Staff | `/radni-prostor/analitika`: aging, workload, overdue, awaiting first response, weekly and monthly progress → „Izvezi CSV" |
 
-### J14. News
+### J14. Notice board and news (the board since Phase 14.3)
 
-`/:city/vijesti`: merged list (official announcements first when currently valid, then external headlines and demo items), filters (Sve / Službene obavijesti / Lokalni izvori), each item with source, date and an external-link icon („otvara izvorni članak"), „Izvori i ažuriranje" link → `/izvori-podataka`. If every source is down: a cached list plus „Vijesti trenutno nisu dostupne — posljednje ažuriranje prije 3 h". The rest of the app is unaffected.
+`/:city/oglasna-ploca` („Oglasna ploča"): the institutions' official announcements in four groups: „Sada na snazi", „Uskoro", „Ostala obavještenja" (no dates) and a collapsed „Arhiva" (ended in the last 30 days); the rule is ARCHITECTURE §10.5. Filters by type and institution live in the URL; with nothing matching, „Nema obavještenja za odabrane filtere" and „Poništi filtere". Each card shows the type (icon + label), a phase pill („U toku", „Uskoro", „Završeno"), the institution with its „Simulacija" or „Demo" label, the text, the area and the dates. The „Vijesti" tab (`?prikaz=vijesti`) holds the labelled demo news with the note that they are invented and a link to `/izvori-podataka`. The city home shows up to three announcements in force („Obavještenja na snazi") with a link to the board. The old `/:city/vijesti` redirects to the board (to the news tab when it asked for news). External feeds stay off (owner decisions Q4 and Q20), so there is no source-down state.
 
 ### J15. Citizen initiatives (built in Phase 12.1)
 

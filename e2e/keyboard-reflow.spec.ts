@@ -24,17 +24,18 @@ test.describe("keyboard", () => {
   });
 
   test("T-KBD-02 filters are radio groups: one tab stop, arrow keys move and select", async ({ page }) => {
-    await page.goto("/sarajevo/vijesti");
-    const all = page.getByRole("radio", { name: "Sve" });
-    await expect(all).toHaveAttribute("aria-checked", "true");
-    await all.focus();
+    await page.goto("/sarajevo/oglasna-ploca");
+    const board = page.getByRole("radio", { name: "Obavještenja" });
+    await expect(board).toHaveAttribute("aria-checked", "true");
+    await board.focus();
     await page.keyboard.press("ArrowRight");
-    const official = page.getByRole("radio", { name: "Obavještenja" });
-    await expect(official).toHaveAttribute("aria-checked", "true");
-    await expect(official).toBeFocused();
-    await expect(page).toHaveURL(/vrsta=official/);
-    await page.keyboard.press("End");
-    await expect(page.getByRole("radio", { name: "Vijesti" })).toBeFocused();
+    const news = page.getByRole("radio", { name: "Vijesti" });
+    await expect(news).toHaveAttribute("aria-checked", "true");
+    await expect(news).toBeFocused();
+    await expect(page).toHaveURL(/prikaz=vijesti/);
+    await page.keyboard.press("Home");
+    await expect(board).toBeFocused();
+    await expect(board).toHaveAttribute("aria-checked", "true");
     // Only the checked option is in the tab order.
     await expect(page.getByRole("radiogroup").getByRole("radio").and(page.locator('[tabindex="0"]'))).toHaveCount(1);
   });
@@ -85,7 +86,7 @@ test.describe("reflow at 320 and 640 CSS px", () => {
       "/sarajevo/mapa",
       "/sarajevo/mapa?prikaz=podrucja",
       "/sarajevo/analitika",
-      "/sarajevo/vijesti",
+      "/sarajevo/oglasna-ploca",
       "/sarajevo/institucije",
       "/institucije/gradska-uprava-sarajevo",
       `/prijave/${number}`,

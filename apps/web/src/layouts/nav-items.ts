@@ -8,7 +8,7 @@ import {
   Home,
   ListChecks,
   Map,
-  Newspaper,
+  Megaphone,
   Settings,
   Settings2,
   ShieldCheck,
@@ -37,7 +37,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { key: "resolved", icon: CircleCheckBig, to: (c) => cityPath(c, "/rijeseno") },
   { key: "initiatives", icon: HandHeart, to: (c) => cityPath(c, "/inicijative") },
   { key: "analytics", icon: BarChart3, to: (c) => cityPath(c, "/analitika") },
-  { key: "news", icon: Newspaper, to: (c) => cityPath(c, "/vijesti") },
+  { key: "board", icon: Megaphone, to: (c) => cityPath(c, "/oglasna-ploca") },
   { key: "institutions", icon: Building2, to: (c) => cityPath(c, "/institucije") },
 ];
 

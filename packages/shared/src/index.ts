@@ -5,6 +5,7 @@ export * from "./search";
 export * from "./scoring";
 export * from "./density";
 export * from "./air-quality";
+export * from "./board";
 export * from "./recognitions";
 export * from "./constants";
 export * from "./audit";

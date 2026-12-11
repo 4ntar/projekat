@@ -1,6 +1,6 @@
-import type { Announcement, AnnouncementType, NewsItem } from "@mojgrad/shared";
+import { announcementPhase, type Announcement, type AnnouncementPhase, type AnnouncementType, type NewsItem } from "@mojgrad/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Construction, Droplets, Info, MapPin, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, Construction, Droplets, Info, MapPin, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { formatDateTime, formatDateTimeRange, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { announcementPhase, newsKeys, safeHref, useNewsFeed, type AnnouncementPhase } from "./news-api";
+import { newsKeys, safeHref } from "./news-api";
 
 const TYPE_META: Record<AnnouncementType, { icon: LucideIcon; tone: string }> = {
   ROAD_CLOSURE: { icon: Construction, tone: "bg-coral-100 text-coral-700" },
@@ -68,7 +68,10 @@ export function AnnouncementCard({ a, now, compact = false, className }: { a: An
           </p>
           <h3 className="mt-1 text-title text-ink-900">{a.title}</h3>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-600">
-            <Link to={`/institucije/${a.institution.slug}`} className="rounded-sm font-semibold text-ink-800 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-brand-300">
+            <Link
+              to={`/institucije/${a.institution.slug}`}
+              className="inline-flex min-h-6 items-center rounded-sm font-semibold text-ink-800 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-brand-300"
+            >
               {a.institution.name}
             </Link>
             {a.institution.verification === "SIMULATED" ? <SimulationBadge /> : a.isDemo ? <DemoBadge /> : null}
@@ -83,7 +86,7 @@ export function AnnouncementCard({ a, now, compact = false, className }: { a: An
               type="button"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
-              className="mt-1 rounded-sm text-body-sm font-bold text-brand-700 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-brand-300"
+              className="mt-1 inline-flex min-h-6 items-center rounded-sm text-body-sm font-bold text-brand-700 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-brand-300"
             >
               {open ? t("actions.collapse") : t("actions.showMore")}
             </button>
@@ -145,41 +148,6 @@ export function ArticleCard({ item }: { item: Extract<NewsItem, { kind: "news" }
       {a.excerpt && <p className="mt-1.5 text-body text-ink-700">{a.excerpt}</p>}
       {href && <p className="mt-2 text-caption text-ink-600">{t("news.readAtSource")}</p>}
     </article>
-  );
-}
-
-/** City home: current and upcoming official announcements. Hidden when there are none. */
-export function HomeAnnouncementsStrip({ citySlug }: { citySlug: string }) {
-  const { t } = useTranslation();
-  const feed = useNewsFeed(citySlug, "official", 10);
-  const [now] = useState(() => Date.now());
-  const items = (feed.data?.pages[0]?.data ?? [])
-    .flatMap((it) => (it.kind === "official" ? [it.announcement] : []))
-    .filter((a) => announcementPhase(a, now) !== "ended")
-    .slice(0, 4);
-  if (items.length === 0) return null;
-  return (
-    <section aria-labelledby="ann-title" className="mt-10">
-      <div className="flex items-end justify-between gap-4">
-        <h2 id="ann-title" className="text-h2 text-ink-900">
-          {t("home.announcementsTitle")}
-        </h2>
-        <Link
-          to={`/${citySlug}/vijesti`}
-          className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-body-sm font-bold whitespace-nowrap text-brand-700 outline-none hover:bg-brand-50 focus-visible:ring-[3px] focus-visible:ring-brand-300"
-        >
-          {t("actions.seeAll")}
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
-      </div>
-      <ul className="-mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 [scrollbar-width:none] sm:-mx-6 sm:px-6">
-        {items.map((a) => (
-          <li key={a.id} className="w-[85%] shrink-0 snap-start sm:w-[360px]">
-            <AnnouncementCard a={a} now={now} compact className="h-full" />
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

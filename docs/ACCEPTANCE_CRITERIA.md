@@ -287,6 +287,16 @@ Status: **approved** with the plan (written 2026-11-29). The checkboxes are tick
 | AC-AIR-03 | Only the latest reading per station is kept (no history, no ranking). Readings older than 3 hours are marked and left out of the home card's value. A city without an official station says „Nema mjerne stanice". | T-AIR-05, 08, 10; E2E T-AIR-E2E-02 |
 | AC-AIR-04 | WAQI is asked at most once per city per 30 minutes while it answers, not again for 5 minutes after a failure, and a cache older than 3 hours is never shown | T-AIR-06, 07, 09 |
 
+### 3.22 City notice board (built in Phase 14.3)
+
+| ID | Criterion | Verified by |
+|---|---|---|
+| AC-BOARD-01 | `/:city/oglasna-ploca` groups the city's published announcements into „Sada na snazi", „Uskoro", „Ostala obavještenja" and a collapsed „Arhiva" (ended in the last 30 days); the start and end instants count as in force | T-BOARD-01, 02; E2E T-BOARD-E2E-01 |
+| AC-BOARD-02 | Drafts, scheduled, withdrawn and hidden announcements, inactive institutions and other cities never appear | T-BOARD-03; E2E T-NEWS-E2E-02 |
+| AC-BOARD-03 | Filters by type and institution live in the URL and narrow every group; with nothing matching, the page says so and offers „Poništi filtere" | T-BOARD-04; E2E T-BOARD-E2E-01 |
+| AC-BOARD-04 | Each card shows the type (icon + label), the phase, the institution with „Simulacija" or „Demo", the area and the dates; the labelled demo news are in the „Vijesti" tab, and `/:city/vijesti` leads to the board | T-BOARD-05; E2E T-NEWS-E2E-01, T-BOARD-E2E-02 |
+| AC-BOARD-05 | The city home shows at most three announcements in force and links to the board; it shows nothing when none is in force | E2E T-BOARD-E2E-03 |
+
 ---
 
 ## 4. Page acceptance checklist
@@ -309,7 +319,7 @@ Each page below must pass: real data or real interactions · loading, empty and 
 | 12 | City overview | Units in the city's own structure. Institutions. Summary stats. |
 | 13 | City analytics | AC-ANL-01..05 |
 | 14 | Resolved issues | Before/after where available. Time to resolution. Institution chip. |
-| 15 | Local news | AC-NEWS-01..05 |
+| 15 | Notice board and local news | AC-BOARD-01..05 (Phase 14.3); the news tab: AC-NEWS-01..05 |
 | 16 | Notifications (Aktivnosti) | AC-NOTIF-03. Praćeno tab. |
 | 17 | User profile | AC-PROF-01..03, AC-PROF-06 (recognitions, Phase 12.3) |
 | 18 | My reports | All own reports, including hidden ones with the reason. Status filter. |

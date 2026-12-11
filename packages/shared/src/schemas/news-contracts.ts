@@ -33,6 +33,36 @@ export const announcementSchema = z
   .meta({ id: "Announcement" });
 export type Announcement = z.infer<typeof announcementSchema>;
 
+/** The city notice board (ARCHITECTURE §10.5, API_DESIGN §5.12): filters for `GET /cities/{citySlug}/board`. */
+export const boardQuerySchema = z.strictObject({
+  type: z.enum(ANNOUNCEMENT_TYPES).optional(),
+  /** An institution's slug. */
+  institution: z.string().min(1).max(120).optional(),
+});
+export type BoardQuery = z.infer<typeof boardQuerySchema>;
+
+export const boardSchema = z
+  .strictObject({
+    /** The instant the groups were computed at; the web labels the cards with it, so labels match groups. */
+    now: isoDateTime,
+    /** Ended announcements stay in `archive` this many days. */
+    archiveDays: z.number().int().positive(),
+    groups: z.strictObject({
+      /** In force now, newest first. */
+      active: z.array(announcementSchema),
+      /** Starting later, soonest first. */
+      upcoming: z.array(announcementSchema),
+      /** Without dates, newest first. */
+      undated: z.array(announcementSchema),
+      /** Ended within `archiveDays`, most recently ended first. */
+      archive: z.array(announcementSchema),
+    }),
+    /** Institutions with anything on this city's board, ignoring the filters (for the institution filter). */
+    institutions: z.array(z.strictObject({ slug: z.string(), name: z.string() })),
+  })
+  .meta({ id: "Board" });
+export type Board = z.infer<typeof boardSchema>;
+
 export const newsItemSchema = z
   .discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("official"), publishedAt: isoDateTime, announcement: announcementSchema }),

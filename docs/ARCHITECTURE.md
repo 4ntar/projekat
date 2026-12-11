@@ -514,7 +514,7 @@ Bosnian, human-readable URLs. City-scoped pages live under `/:citySlug`. City sl
 | 12 | City overview | `/:citySlug/o-gradu` | public | PublicShell |
 | 13 | City analytics | `/:citySlug/analitika` | public | PublicShell |
 | 14 | Resolved issues | `/:citySlug/rijeseno` | public | PublicShell |
-| 15 | Local news | `/:citySlug/vijesti` | public | PublicShell |
+| 15 | Notice board and local news | `/:citySlug/oglasna-ploca` (`?prikaz=vijesti`: the news tab; `/:citySlug/vijesti` redirects here since Phase 14.3) | public | PublicShell |
 | — | Institutions | `/:citySlug/institucije`, `/institucije/:slug` | public | PublicShell |
 | 16 | Notifications / activity | `/aktivnosti` (tabs: Obavijesti, Praćeno) | citizen | PublicShell |
 | 17 | User profile | `/profil` (own), `/korisnici/:userId` (public) | citizen / public | PublicShell |
@@ -698,6 +698,23 @@ Only reports published under the person's name count: anonymous reports never re
 | „Organizator" | at least 1 visible initiative the person organised is COMPLETED |
 
 The public profile shows the list only while it is public; the person always sees it on their own profile. Only the keys (and the resolved level) leave the server, never the counts behind them.
+
+### 10.5 The city notice board (Phase 14.3)
+
+`/:citySlug/oglasna-ploca` („Oglasna ploča") shows the institutions' official announcements grouped by where „now" falls in each one's validity window. The rule lives in `packages/shared/src/board.ts` (`announcementPhase`, `boardGroup`); the API's SQL mirrors it (T-BOARD-02 checks that they agree) and the web labels each card with the same rule and the server's `now`, so a card in „Sada na snazi" never says „Završeno".
+
+| Group | Holds | Order | At most |
+|---|---|---|---|
+| „Sada na snazi" | at least one date, the start (if any) not after now, the end (if any) not before now: the window is closed at both ends | newest published first | 50 |
+| „Uskoro" | the start after now (and not ended) | soonest start first | 50 |
+| „Ostala obavještenja" | no dates at all | newest published first | 30 |
+| „Arhiva" | ended within the last 30 days (`BOARD_ARCHIVE_DAYS`); collapsed on the page | most recently ended first | 20 |
+
+- **Which announcements.** The same as `/news`: published (not drafts, not scheduled later), visible (not withdrawn or hidden by moderation), from an active institution of that city. The dates are instants entered as date and time in the city's time zone (the workspace form), so comparing instants compares city time; T-BOARD-01 checks the edges with Sarajevo times.
+- **Filters.** Type and institution, in the URL (`vrsta`, `institucija`) and applied by the API to every group. The institution list holds the institutions with anything on the board, regardless of the filters.
+- **City home.** „Obavještenja na snazi" shows up to three of „Sada na snazi" and links to the board; it stays hidden when nothing is in force.
+- **News.** The labelled demo news moved to the board's „Vijesti" tab (`?prikaz=vijesti`). External feeds stay off (Q4, Q20; CLAUDE.md rule 6).
+- **Not built (approved plan):** external feeds or scraping, comments on announcements, announcements on the main map.
 
 ---
 

@@ -5451,109 +5451,80 @@
         ],
         "additionalProperties": false
       },
-      "NewsItem": {
-        "oneOf": [
-          {
+      "Board": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archiveDays": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "groups": {
             "type": "object",
             "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "official"
-                ]
+              "active": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
               },
-              "publishedAt": {
-                "type": "string",
-                "format": "date-time"
+              "upcoming": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
               },
-              "announcement": {
-                "$ref": "#/components/schemas/Announcement"
+              "undated": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
+              },
+              "archive": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
               }
             },
             "required": [
-              "kind",
-              "publishedAt",
-              "announcement"
+              "active",
+              "upcoming",
+              "undated",
+              "archive"
             ],
             "additionalProperties": false
           },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "news"
-                ]
-              },
-              "publishedAt": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "article": {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "excerpt": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "url": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "isDemo": {
-                    "type": "boolean"
-                  },
-                  "source": {
-                    "type": "object",
-                    "properties": {
-                      "name": {
-                        "type": "string"
-                      },
-                      "homepageUrl": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "name",
-                      "homepageUrl"
-                    ],
-                    "additionalProperties": false
-                  }
+          "institutions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
                 },
-                "required": [
-                  "id",
-                  "title",
-                  "excerpt",
-                  "url",
-                  "isDemo",
-                  "source"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "kind",
-              "publishedAt",
-              "article"
-            ],
-            "additionalProperties": false
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slug",
+                "name"
+              ],
+              "additionalProperties": false
+            }
           }
-        ]
+        },
+        "required": [
+          "now",
+          "archiveDays",
+          "groups",
+          "institutions"
+        ],
+        "additionalProperties": false
       },
       "Announcement": {
         "type": "object",
@@ -5684,6 +5655,110 @@
           "isDemo"
         ],
         "additionalProperties": false
+      },
+      "NewsItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "official"
+                ]
+              },
+              "publishedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "announcement": {
+                "$ref": "#/components/schemas/Announcement"
+              }
+            },
+            "required": [
+              "kind",
+              "publishedAt",
+              "announcement"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "news"
+                ]
+              },
+              "publishedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "article": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "excerpt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "isDemo": {
+                    "type": "boolean"
+                  },
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "homepageUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "homepageUrl"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "excerpt",
+                  "url",
+                  "isDemo",
+                  "source"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "publishedAt",
+              "article"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "NewsSource": {
         "type": "object",
@@ -14534,6 +14609,93 @@
           },
           "403": {
             "description": "Not allowed (role, CSRF, origin, e-mail verification)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cities/{citySlug}/board": {
+      "get": {
+        "summary": "City notice board: official announcements grouped by validity",
+        "tags": [
+          "News"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "required": true,
+            "name": "citySlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ROAD_CLOSURE",
+                "UTILITY_OUTAGE",
+                "PLANNED_WORKS",
+                "COMMUNITY_EVENT",
+                "GENERAL"
+              ]
+            },
+            "required": false,
+            "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "required": false,
+            "name": "institution",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Board",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Board"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (Problem Details with field errors)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/problem+json": {
                 "schema": {

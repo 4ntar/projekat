@@ -187,6 +187,7 @@ export const MATRIX: Record<string, MatrixRow> = {
   "GET /moderation/summary": row("moderator", ok()),
 
   // news and official announcements
+  "GET /cities/{citySlug}/board": row("public", missing),
   "GET /news": row("public", noQuery),
   "GET /news/sources": row("public", ok()),
   "GET /institutions/{slug}/announcements": row("public", missing),

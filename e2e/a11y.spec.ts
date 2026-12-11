@@ -2,7 +2,7 @@
 // on desktop and mobile. Serious and critical violations fail the test; the report lists every page.
 // Reduced motion: fading entrance animations would otherwise make axe sample half-transparent text.
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { ACCOUNTS, expect, signIn, test } from "./support/test.ts";
 
 test.use({ reducedMotion: "reduce" });
@@ -33,13 +33,9 @@ function expectNoSerious(findings: Finding[]): void {
   expect(serious, report(serious)).toEqual([]);
 }
 
-test("T-A11Y-01 public pages have no serious axe violations", async ({ page, request }) => {
-  const reports = await (await request.get("/api/v1/reports?city=sarajevo&limit=1")).json();
-  const number = reports.data[0].number as number;
-  const initiatives = await (await request.get("/api/v1/initiatives?city=sarajevo&limit=1")).json();
-  const initiativeId = initiatives.data[0].id as string;
-  const findings: Finding[] = [];
-  for (const path of [
+// In groups, so each stays well inside the test timeout (a page takes about 2 s with axe).
+const PUBLIC_PAGES = {
+  "landing and city": [
     "/",
     "/o-platformi",
     "/gradovi",
@@ -49,14 +45,19 @@ test("T-A11Y-01 public pages have no serious axe violations", async ({ page, req
     "/sarajevo/mapa",
     "/sarajevo/mapa?prikaz=podrucja",
     "/sarajevo/analitika",
-    "/sarajevo/vijesti",
+  ],
+  "board, institutions, reports, initiatives and air": [
+    "/sarajevo/oglasna-ploca",
+    "/sarajevo/oglasna-ploca?prikaz=vijesti",
     "/sarajevo/institucije",
     "/institucije/gradska-uprava-sarajevo",
-    `/prijave/${number}`,
+    "/prijave/{report}",
     "/sarajevo/inicijative",
-    `/inicijative/${initiativeId}`,
+    "/inicijative/{initiative}",
     "/sarajevo/zrak",
     "/tuzla/zrak",
+  ],
+  "information and sign-in": [
     "/izvori-podataka",
     "/privatnost",
     "/uslovi-koristenja",
@@ -64,11 +65,29 @@ test("T-A11Y-01 public pages have no serious axe violations", async ({ page, req
     "/registracija",
     "/zaboravljena-lozinka",
     "/ne-postoji-ovakva-stranica",
-  ]) {
-    await scan(page, path, findings);
+  ],
+} as const;
+
+/** Fills {report} and {initiative} with a seeded Sarajevo report number and initiative id. */
+async function resolve(request: APIRequestContext, path: string): Promise<string> {
+  if (path.includes("{report}")) {
+    const reports = await (await request.get("/api/v1/reports?city=sarajevo&limit=1")).json();
+    return path.replace("{report}", String(reports.data[0].number));
   }
-  expectNoSerious(findings);
-});
+  if (path.includes("{initiative}")) {
+    const initiatives = await (await request.get("/api/v1/initiatives?city=sarajevo&limit=1")).json();
+    return path.replace("{initiative}", String(initiatives.data[0].id));
+  }
+  return path;
+}
+
+for (const [group, paths] of Object.entries(PUBLIC_PAGES)) {
+  test(`T-A11Y-01 public pages have no serious axe violations: ${group}`, async ({ page, request }) => {
+    const findings: Finding[] = [];
+    for (const path of paths) await scan(page, await resolve(request, path), findings);
+    expectNoSerious(findings);
+  });
+}
 
 const ROLE_PAGES = {
   citizen: ["/profil", "/postavke", "/moje-prijave", "/aktivnosti", "/prijavi", "/sarajevo/inicijative/nova"],

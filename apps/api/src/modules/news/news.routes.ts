@@ -1,14 +1,22 @@
-// News feed (demo articles + official announcements, merged by publication time) and institution
-// announcements (docs/API_DESIGN.md §5.12, §5.6). External feeds are off (owner decision Q4); the
+// News feed (demo articles + official announcements, merged by publication time), the city notice board
+// and institution announcements (docs/API_DESIGN.md §5.12, §5.6). External feeds are off (owner decision Q4); the
 // display mode of each source is enforced here, so the UI can never show more than allowed.
 import {
   announcementSchema,
+  BOARD_ARCHIVE_DAYS,
+  BOARD_GROUP_LIMITS,
+  BOARD_GROUPS,
+  boardQuerySchema,
+  boardSchema,
   createAnnouncementBodySchema,
   newsItemSchema,
   newsQuerySchema,
   newsSourceSchema,
   updateAnnouncementBodySchema,
   type Announcement,
+  type Board,
+  type BoardGroup,
+  type BoardQuery,
   type NewsItem,
 } from "@mojgrad/shared";
 import { z } from "zod";
@@ -72,6 +80,22 @@ const toAnnouncement = (a: AnnouncementRow): Announcement => ({
   isDemo: a.isDemo,
 });
 
+// The board's groups as SQL. They mirror announcementPhase (packages/shared/src/board.ts), a closed window:
+// T-BOARD-02 checks that every announcement lands in the group boardGroup() names.
+const notEnded = (now: Date) => ({ OR: [{ validUntil: null }, { validUntil: { gte: now } }] });
+const boardGroupWhere: Record<BoardGroup, (now: Date) => object> = {
+  active: (now) => ({ AND: [notEnded(now), { OR: [{ validFrom: null }, { validFrom: { lte: now } }] }, { OR: [{ validFrom: { not: null } }, { validUntil: { not: null } }] }] }),
+  upcoming: (now) => ({ AND: [notEnded(now), { validFrom: { gt: now } }] }),
+  undated: () => ({ validFrom: null, validUntil: null }),
+  archive: (now) => ({ validUntil: { lt: now, gte: new Date(now.getTime() - BOARD_ARCHIVE_DAYS * DAY_MS) } }),
+};
+const boardGroupOrder = {
+  active: [{ publishedAt: "desc" }, { id: "desc" }],
+  upcoming: [{ validFrom: "asc" }, { id: "asc" }],
+  undated: [{ publishedAt: "desc" }, { id: "desc" }],
+  archive: [{ validUntil: "desc" }, { id: "desc" }],
+} as const;
+
 /** CLAUDE.md rule 6: headline + link by default; an excerpt needs the display mode AND recorded permission. */
 const excerptAllowed = (s: { displayMode: string; permissionStatus: string }) =>
   s.displayMode === "HEADLINE_EXCERPT" && (s.permissionStatus === "GRANTED" || s.permissionStatus === "NOT_REQUIRED");
@@ -113,7 +137,65 @@ export function newsRoutes(deps: AppDeps) {
     return v;
   };
 
+  /** Published, visible announcements of the city's active institutions, with the board's filters. */
+  const boardBase = (cityId: string, now: Date, q: BoardQuery) => ({
+    cityId,
+    contentState: "VISIBLE" as const,
+    publishedAt: { not: null, lte: now },
+    institution: { isActive: true, ...(q.institution ? { slug: q.institution } : {}) },
+    ...(q.type ? { type: q.type } : {}),
+  });
+
   return [
+    defineRoute({
+      method: "get",
+      path: "/cities/{citySlug}/board",
+      summary: "City notice board: official announcements grouped by validity",
+      tags: ["News"],
+      auth: "public",
+      request: { params: z.object({ citySlug: z.string().min(1).max(60) }), query: boardQuerySchema },
+      responses: { 200: { description: "Board", schema: envelope(boardSchema) }, ...problems(400, 404) },
+      handler: async ({ params, query, res }) => {
+        const city = await db.city.findFirst({ where: { slug: params.citySlug, isActive: true }, select: { id: true } });
+        if (!city) throw notFound("Grad nije pronađen.");
+        const now = clock.now();
+        const [groups, institutions] = await Promise.all([
+          Promise.all(
+            BOARD_GROUPS.map((g) =>
+              db.officialAnnouncement.findMany({
+                where: { AND: [boardBase(city.id, now, query), boardGroupWhere[g](now)] },
+                orderBy: [...boardGroupOrder[g]],
+                take: BOARD_GROUP_LIMITS[g],
+                select: announcementSelect,
+              }),
+            ),
+          ),
+          db.institution.findMany({
+            where: {
+              isActive: true,
+              announcements: {
+                some: {
+                  cityId: city.id,
+                  contentState: "VISIBLE",
+                  publishedAt: { not: null, lte: now },
+                  OR: [{ validUntil: null }, { validUntil: { gte: new Date(now.getTime() - BOARD_ARCHIVE_DAYS * DAY_MS) } }],
+                },
+              },
+            },
+            select: { slug: true, name: true },
+          }),
+        ]);
+        const board: Board = {
+          now: now.toISOString(),
+          archiveDays: BOARD_ARCHIVE_DAYS,
+          groups: Object.fromEntries(BOARD_GROUPS.map((g, i) => [g, groups[i]!.map(toAnnouncement)])) as Board["groups"],
+          institutions: institutions.sort((a, b) => a.name.localeCompare(b.name, "bs")),
+        };
+        // Short shared caching, as for /news: a withdrawn announcement leaves caches within about two minutes.
+        res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=60");
+        return { body: { data: board } };
+      },
+    }),
     defineRoute({
       method: "get",
       path: "/news",
