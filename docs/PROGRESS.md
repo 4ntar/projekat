@@ -348,3 +348,11 @@ Quality items that ARCHITECTURE §17.2 listed as remaining.
   - WAQI's terms require a prior e-mail to WAQI for public use by a non-profit. The app stays on localhost (Q22); before any public deployment, e-mail WAQI or leave the token empty (OPERATIONS §1.4).
   - A real WAQI outage was not observed; errors, slowness and over-quota answers were tested against the fakes only.
   - The figures above are from one moment: the values change every hour.
+
+## The owner's own drawing as the logo (2026-12-11)
+
+- **The owner sent the logo itself,** white on a transparent background, and asked for exactly that mark on the tile, with the gradient kept. The redraw from earlier the same day had its own crown, house and trunk; it is gone (ADR 025, amended; `DESIGN_SYSTEM.md` v2.3).
+- **Traced, not redrawn:** `scripts/trace-mark.mjs` turns the owner's file (`apps/web/brand/mark-source.webp`, now in the repository) into one path on the 32-unit grid, `components/brand/mark-path.ts`: the outline at half opacity, corners where it turns, straight runs as lines, the rest as cubic Béziers. 2 outlines (the tree and the window), 35 segments, 1.1 kB. Against the drawing at 1024 px: at most 0.45 px off (median 0.08 px), 0.25 % of the area differs; the script refuses anything over 0.6 px.
+- **One source:** `Logo.tsx` and `generate-icons.mjs` read the same path, so no copy is kept by hand. The house is a true cut-out, so the tile's gradient shows through it. The mark keeps the old footprint: centred, 24 of 32 units tall.
+- **Regenerated:** the favicon, the PWA icons (the maskable one keeps the mark inside the safe circle: 11.4 of 12.8 units), the Apple touch icon and the e-mail logo. The aurora and the test tile, which the same script writes, came out byte for byte the same.
+- **Checked:** by eye, the drawing placed on the tile next to the trace at 256, 64, 32 and 16 px (no visible difference), every icon, and the sidebar on the dev server. ESLint and the web typecheck are clean; the e-mail template tests pass (4 of 4; T-MAIL-07 carries the logo).

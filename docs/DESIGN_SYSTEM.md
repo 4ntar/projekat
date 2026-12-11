@@ -6,6 +6,7 @@ Status: **v2 "Fairy"** (2026-11-30). This document defines the visual identity, 
 
 | Version | Date | Change |
 |---|---|---|
+| v2.3 | 2026-12-11 | At the owner's request: the mark is the owner's own drawing, traced exactly from their file onto the same tile, gradient and sheen; the home is a true cut-out (`ARCHITECTURE.md` ADR 025, amended). |
 | v2.2 | 2026-12-11 | At the owner's request:<br>• the logo mark becomes a tree whose crown holds a home, with a trunk that becomes a path, in the same tile and gradient (`ARCHITECTURE.md` ADR 025);<br>• the map's „Toplotna mapa" is renamed „Prijave po području", with „Svaka prijava" for the markers. |
 | v2.1 | 2026-12-06 | At the owner's request: every CSS 3D shape is removed (the extruded pin, orbs, ring and glass cube; "remove all the 3D, everything that spins"), the aurora stays; the logo mark becomes a swoosh that opens into a leaf, with a sparkle ("swoosh, cleaning, eco"). A mascot was tried the same day and dropped at the owner's request. Decision record: `ARCHITECTURE.md` ADR 022. |
 | v2 "Fairy" | 2026-11-30 | Replaces v1 "Most green" at the owner's request: the "Fairy" palette with accessible tonal scales, system SF / Inter type a notch bolder, generous radii and capsule controls, a floating glass pill navigation, an animated aurora and CSS-only 3D accents, a guest onboarding. Voice, glossary, city grammar, categories and accessibility rules carry over. Decision record: `ARCHITECTURE.md` §15, ADR 019. |
@@ -86,13 +87,13 @@ Templates pick the stored form: the home headline `home.title` takes the locativ
 
 ### 1.5 Logo
 
-- **Mark (app-icon tile):** since 2026-12-11 (ADR 025), a white tree whose round crown holds a home. The home is a cut-out in the tile's colour, with a white window. The trunk bends into a path along the ground line: a greener neighbourhood to live in (the owner's reference picture, drawn as our own vector in the brand colours). The mark sits on a rounded square with a soft top sheen:
+- **Mark (app-icon tile):** since 2026-12-11 (ADR 025), the owner's own drawing: a white tree whose round crown holds a home, cut out so the tile shows through it, with a white window, and a trunk that bends down to a straight ground line. It is traced from the owner's file (`apps/web/brand/mark-source.webp`) into one path that stays within 0.45 px of the drawing at 1024 px. The mark is centred, 24 of the tile's 32 units tall. It sits on a rounded square with a soft top sheen:
   - corner radius 9/32, about 28%;
-  - filled with the brand gradient Brand 500 → Iris 500 → Aqua 400 on the diagonal, in user space, so the home cut-out matches the tile behind it.
+  - filled with the brand gradient Brand 500 → Iris 500 → Aqua 400 on the diagonal, in user space.
 
-  The inverse variant, for dark or coloured surfaces, is a white tile with the mark in the gradient. The geometry lives in `components/brand/Logo.tsx` (`CROWN_CIRCLES`, `HOME_PATH`, `WINDOW_PATH`, `TRUNK_PATH`) and is mirrored in `apps/web/scripts/generate-icons.mjs`; change both together. Before 2026-12-11 the mark was a swoosh opening into a leaf, with a sparkle (ADR 022).
+  The inverse variant, for dark or coloured surfaces, is a white tile with the mark in the gradient. The path lives in `components/brand/mark-path.ts`, written by `apps/web/scripts/trace-mark.mjs`; `Logo.tsx` and `apps/web/scripts/generate-icons.mjs` both read it. Before 2026-12-11 the mark was a swoosh opening into a leaf, with a sparkle (ADR 022); earlier on 2026-12-11 it was our own redraw of the owner's reference picture.
 - **Wordmark:** `mojgrad` in the UI face (§3) at weight 800, tracking −0.035em, Ink 900. `.ba` in Brand 600 (5.27:1 on white). Inverse: white with a Brand 200 `.ba`.
-- **App icon / favicon / e-mail:** the tile itself. E-mails carry it as an inline image (96 px, shown at 48). The maskable PWA variant keeps the mark inside the safe zone. Regenerate the icons with `node apps/web/scripts/generate-icons.mjs` after any change to the mark.
+- **App icon / favicon / e-mail:** the tile itself. E-mails carry it as an inline image (96 px, shown at 48). The maskable PWA variant keeps the mark inside the safe zone. For a new drawing from the owner, replace `apps/web/brand/mark-source.webp`, then run `node apps/web/scripts/trace-mark.mjs` and `node apps/web/scripts/generate-icons.mjs` (the tracer refuses an outline more than 0.6 px off).
 - Clear space ≥ ¼ of the tile size on every side. Minimum size 16 px; 32–36 px in the app chrome. The SVG is `aria-hidden`; the surrounding link or logo carries „MojGrad.ba" as screen-reader text.
 
 ---

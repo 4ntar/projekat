@@ -3,37 +3,30 @@
 // Run from the repo root: node apps/web/scripts/generate-icons.mjs   (sharp comes from the API workspace)
 import { mkdir, writeFile } from "node:fs/promises";
 import sharp from "sharp";
+import { MARK_PATH } from "../src/components/brand/mark-path.ts";
 
 const PUBLIC = new URL("../public/", import.meta.url);
 
-// Brand 500 → Iris 500 → Aqua 400, as in components/brand/Logo.tsx (static hex: no CSS variables here).
-// User space, so the tile and the home cut-out take the same colour at the same spot.
+// Brand 500 → Iris 500 → Aqua 400 in user space, as in components/brand/Logo.tsx (static hex: no CSS variables here).
 const STOPS = `<stop offset="0" stop-color="#a163f7"/><stop offset=".6" stop-color="#6881f4"/><stop offset="1" stop-color="#01b9d2"/>`;
-const defs = (homeTransform) => `<defs>
+const defs = `<defs>
   <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="32" y2="32">${STOPS}</linearGradient>
-  <linearGradient id="h" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="32" y2="32"${homeTransform ? ` gradientTransform="${homeTransform}"` : ""}>${STOPS}</linearGradient>
   <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
   </linearGradient>
 </defs>`;
-// The tree-and-home mark (ADR 025): CROWN_CIRCLES, HOME_PATH, WINDOW_PATH and TRUNK_PATH in
-// components/brand/Logo.tsx (keep them identical). The home takes the tile's gradient (#h), so it reads as a cut-out.
-const MARK = `<circle cx="16" cy="10.8" r="6.8" fill="#fff"/><circle cx="10.9" cy="15" r="5" fill="#fff"/><circle cx="21.1" cy="15" r="5" fill="#fff"/><circle cx="16" cy="15.8" r="5" fill="#fff"/><path fill="url(#h)" d="M17 9.8L19.9 12.5H18.9V16.4H15.1V12.5H14.1Z"/><path fill="#fff" d="M16.2 13.5H17.8V15.1H16.2Z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M16 19.6C16 22 13.4 22.2 13.4 24.5C13.4 26.2 15.2 26.8 17.4 26.8M7.6 26.8H24.4"/>`;
-// The mark's centre: crown top 4.0 to ground 27.9, crown 5.9 to 26.1.
-const CY = 15.95;
+// The owner's tree-and-home mark (ADR 025), traced by trace-mark.mjs; centred on the tile, y 4 → 28, x 5.6 → 26.4.
+// The home is a cut-out, so the tile shows through it.
+const MARK = `<path fill="#fff" d="${MARK_PATH}"/>`;
 
 /** Rounded tile with transparent corners: favicon, "any" manifest icons, e-mail. The sheen goes last. */
-const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${defs()}
+const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${defs}
   <rect width="32" height="32" rx="9" fill="url(#t)"/>${MARK}<rect width="32" height="32" rx="9" fill="url(#s)"/></svg>`;
 
 /** Full-bleed square; the platform applies its own mask. `scale` keeps the mark inside the safe zone. */
-const fullBleed = (scale) => {
-  // The home's gradient undoes the group's transform, so the cut-out still matches the tile behind it.
-  const undo = `translate(16 ${CY}) scale(${1 / scale}) translate(-16 -16)`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${defs(undo)}
+const fullBleed = (scale) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${defs}
   <rect width="32" height="32" fill="url(#t)"/>
-  <g transform="translate(16 16) scale(${scale}) translate(-16 -${CY})">${MARK}</g><rect width="32" height="32" fill="url(#s)"/></svg>`;
-};
+  <g transform="translate(16 16) scale(${scale}) translate(-16 -16)">${MARK}</g><rect width="32" height="32" fill="url(#s)"/></svg>`;
 
 const png = (svg, size) => sharp(Buffer.from(svg), { density: 72 * (size / 32) }).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
 
@@ -41,8 +34,8 @@ await mkdir(new URL("test-tiles/", PUBLIC), { recursive: true });
 await writeFile(new URL("favicon.svg", PUBLIC), `${tile.replace(/\n\s*/g, "")}\n`);
 await writeFile(new URL("pwa-192x192.png", PUBLIC), await png(tile, 192));
 await writeFile(new URL("pwa-512x512.png", PUBLIC), await png(tile, 512));
-// Maskable safe zone: a centred circle of 80 % diameter. At 0.72 the mark's farthest point (a ground-line end)
-// sits at 65 % of the diameter.
+// Maskable safe zone: a centred circle of 80 % diameter (radius 12.8 units). At 0.72 the mark's farthest points,
+// the ends of the ground line (15.9 units out), come to 11.4.
 await writeFile(new URL("maskable-512x512.png", PUBLIC), await png(fullBleed(0.72), 512));
 await writeFile(new URL("apple-touch-icon.png", PUBLIC), await png(fullBleed(0.86), 180));
 // The Aurora swirl (components/effects/Aurora.tsx), pre-blurred once here instead of a CSS blur(72px)

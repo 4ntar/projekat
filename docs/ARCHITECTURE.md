@@ -911,6 +911,14 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 - Checked by eye at 16 px to 512 px and inside the maskable circle.
 - Docs updated: `DESIGN_SYSTEM.md` v2.2 (§1.1, §1.5).
 
+**Amendment (later on 2026-12-11).** The owner sent the drawing itself, white on a transparent background, and asked for exactly that mark on the tile, with the gradient kept. The redraw above is replaced:
+
+- `apps/web/scripts/trace-mark.mjs` traces the owner's file (`apps/web/brand/mark-source.webp`, kept in the repository) into one path, `components/brand/mark-path.ts`: the outline at half opacity, split at corners, straight runs as lines, the rest as cubic Béziers. No new dependency: it uses sharp, like the icon script.
+- The script measures the trace against the drawing at 1024 px: at most 0.45 px off (median 0.08 px), and 0.25 % of the area differs. It refuses to write an outline more than 0.6 px off.
+- The home is a true cut-out, so the tile's gradient shows through it. The mark keeps the old footprint: centred, 24 of 32 units tall.
+- `Logo.tsx` and `generate-icons.mjs` read the same path, so no copy is kept by hand. The icons and the e-mail logo are regenerated; in the maskable icon the mark's farthest point is 11.4 units from the centre, inside the safe circle's 12.8.
+- Docs updated: `DESIGN_SYSTEM.md` v2.3 (§1.5).
+
 ## 16. Open questions for the owner
 
 | # | Question | Default if no answer |
