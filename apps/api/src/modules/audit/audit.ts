@@ -22,7 +22,9 @@ export interface AuditEntry {
 function roleSnapshot(actor: Actor | null | undefined, institutionId?: string | null): string | null {
   if (!actor) return null;
   const membership = institutionId ? actor.memberships.find((m) => m.institutionId === institutionId) : undefined;
-  return membership ? `${membership.role}@${membership.institutionSlug}` : actor.role;
+  if (membership) return `${membership.role}@${membership.institutionSlug}`;
+  const worker = institutionId ? actor.workerMemberships.find((m) => m.institutionId === institutionId) : undefined;
+  return worker ? `WORKER@${worker.institutionSlug}` : actor.role;
 }
 
 export async function recordAudit(db: DbClient, entry: AuditEntry): Promise<void> {

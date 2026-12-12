@@ -12,6 +12,7 @@ Status: **approved** and built (written 2026-11-29, kept current with the code).
 | **Dragan** (61), Banja Luka | Retired engineer, tablet, reads Latin and Cyrillic, larger text setting | Report a broken bench in the park. Check what the city has resolved. | 200% zoom without breakage, Cyrillic-safe search, plain language, large targets |
 | **Jasmin** (22), Mostar (guest) | Opens a report link shared on Viber | Understand the problem and its status without signing up | Fast public detail page, clear "what is this platform" cues, sign-up only at the moment of action |
 | **Lejla** (29), officer, "Gradska uprava — Sarajevo (simulacija)" | Desk, two monitors, keyboard-first, 60+ reports a day | Triage quickly, assign correctly, respond officially, avoid mistakes | Dense table, filters, priority sort, quick-triage side sheet, confirmations, 409 conflict handling |
+| **Haris** (38), field worker, „Gradska uprava — Sarajevo (simulacija)" (Phase 14.4) | Out on the street with a phone, often in gloves or in glare | See today's jobs, find the place, send photos of the finished work | Phone-first pages, the job's own photos and address first, large targets, camera and gallery buttons, no workspace |
 | **Nermin** (40), moderator | Volunteer, short sessions | Clear flags fast and fairly, with recorded reasons | Queue with full context, one-click actions with a required reason, history |
 | **Selma** (45), Super Admin | Platform operations | Onboard institutions and staff, maintain categories and sources, audit | Admin tables, verification workflow, read-only audit with filters |
 
@@ -47,6 +48,11 @@ flowchart TB
   subgraph staff["Radni prostor (staff)"]
     ws["/radni-prostor"] --> wsq["/radni-prostor/prijave"] --> wsd["/radni-prostor/prijave/:number"]
     ws --> wsm["/radni-prostor/mapa"]; ws --> wsa["/radni-prostor/analitika"]; ws --> wsi["/radni-prostor/institucija"]; ws --> wsh["/radni-prostor/aktivnost"]
+    ws --> wsr["/radni-prostor/radnici Terenski rad"]
+  end
+  subgraph field["Field worker (Phase 14.4)"]
+    zadaci["/zadaci Moji zadaci"] --> zadatak["/zadaci/:taskId Task"]
+    pozivnica["/pozivnica Invitation"]
   end
   mod["/moderacija"]
   admin["/admin + sub-pages"]
@@ -60,6 +66,7 @@ flowchart TB
 | Citizen and guest | Top bar (mark, city pill, search, bell) + **bottom nav**: Početna · Mapa · **Prijavi** · Aktivnosti · Profil | Sidebar (city switcher, Početna, Mapa, Prijave, Riješeno, Analitika, Oglasna ploča, Institucije; Aktivnosti, Profil, Postavke) + top utility bar (search, "Prijavi problem", bell, avatar) |
 | Guest taps Prijavi / Aktivnosti / Profil | A friendly sign-in sheet explains the benefit, then returns to the intended action after sign-in | Same, as a dialog |
 | Staff | An account menu entry „Radni prostor" opens the WorkspaceShell | Same. The workspace has its own Forest sidebar and a link back to the public app. |
+| Field worker (Phase 14.4) | „Moji zadaci" in the profile menu (`/profil`); task notifications open the task | Sidebar entry „Moji zadaci" |
 | Moderator / Super Admin | Account menu entries „Moderacija" / „Administracija" | Same |
 
 ---
@@ -291,6 +298,15 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 ### J16. Account settings
 
 `/postavke`: Profil (display name, avatar, city, public profile toggle) · Sigurnost (change password, active sessions with revoke) · Obavijesti (per-type toggles) · Privatnost (how data is used, link to the policy) · Brisanje naloga (explains anonymisation, requires the password + typing „OBRIŠI").
+
+### J17. Field work (built in Phase 14.4)
+
+- **Build the crew:** the institution admin opens „Terenski rad" (`/radni-prostor/radnici`) → „Pozovi radnika" with an e-mail address → the invitation is listed under „Poslani pozivi" (resend or withdraw). Removing a worker asks for confirmation and cancels their active tasks; the officers who gave them are notified.
+- **Join:** the invitee opens the e-mail link (`/pozivnica`) → sees which institution invites which address and what a worker may do → signs in or registers with that address (the link survives as `next`; a new account confirms its e-mail first) → „Prihvati poziv" → „Moji zadaci". Signed in with another account: „Odjavi se i prijavi drugim nalogom".
+- **Give a task:** an officer of the report's institution opens the report in the workspace → tab „Teren" → picks a worker, writes what to do, an optional due time and, if the lifecycle allows, „Označi prijavu kao „U toku"" → „Daj zadatak". The worker is notified.
+- **Do the work:** the worker opens the notification or „Moji zadaci" (to do, waiting for review, finished in the last 30 days) → the task: instructions, the report's photos, address and location, „Upute do lokacije" (Google Maps in a new tab) → „Uslikaj" or „Iz galerije" for one to three photos, an optional note → „Pošalji na pregled".
+- **Review:** „Terenski rad" lists waiting work first → „Odobri i riješi prijavu" with a public resolution note (the report becomes „Riješeno" with the worker's photos, without the worker's name) or „Vrati na doradu" with a note (the worker sees it on the task and sends new photos).
+- Not built: GPS check-in or tracking, time sheets, routes over several tasks, chat, offline completion, rankings of workers.
 
 ---
 

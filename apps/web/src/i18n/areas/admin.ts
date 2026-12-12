@@ -21,7 +21,7 @@ export const admin = {
     superAdmins: "Super admini",
   },
   roles: { CITIZEN: "Građanin", MODERATOR: "Moderator", SUPER_ADMIN: "Super admin" },
-  memberRoles: { OFFICER: "Službenik", INSTITUTION_ADMIN: "Administrator institucije" },
+  memberRoles: { OFFICER: "Službenik", INSTITUTION_ADMIN: "Administrator institucije", WORKER: "Terenski radnik" },
   userStatus: { ACTIVE: "Aktivan", SUSPENDED: "Suspendovan", DELETED: "Obrisan" },
   verification: { SIMULATED: "Simulacija", UNVERIFIED: "Nepotvrđena", VERIFIED: "Potvrđena" },
   users: {
@@ -113,6 +113,19 @@ export const admin = {
         endorsed: "Institucija podržala inicijativu",
         endorsement_removed: "Povučena podrška institucije",
       },
+      worker: {
+        invited: "Poslan poziv terenskom radniku",
+        invitation_revoked: "Povučen poziv terenskom radniku",
+        joined: "Radnik prihvatio poziv",
+        revoked: "Uklonjen terenski radnik",
+      },
+      work_task: {
+        created: "Dat terenski zadatak",
+        submitted: "Radnik poslao završen posao",
+        returned: "Terenski zadatak vraćen na doradu",
+        approved: "Odobren terenski zadatak",
+        cancelled: "Otkazan terenski zadatak",
+      },
       config: { changed: "Promijenjene postavke" },
     },
     entities: {
@@ -130,6 +143,8 @@ export const admin = {
       news_source: "Izvor vijesti",
       announcement: "Obavještenje",
       initiative: "Inicijativa",
+      worker_invitation: "Poziv za radnika",
+      work_task: "Terenski zadatak",
       config: "Postavke",
     },
   },

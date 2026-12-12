@@ -1,7 +1,7 @@
 // Municipal workspace and lifecycle contracts (docs/API_DESIGN.md §5.7 staff routes, §5.14, §7).
 import { z } from "zod";
 import { LIMITS } from "../constants";
-import { INSTITUTION_VERIFICATIONS, MEMBERSHIP_ROLES, REPORT_SEVERITIES, REPORT_STATUSES } from "../enums";
+import { INSTITUTION_VERIFICATIONS, REPORT_SEVERITIES, REPORT_STATUSES, STAFF_MEMBERSHIP_ROLES } from "../enums";
 import { authorRefSchema, institutionRefSchema, isoDateTime, pageMetaSchema } from "./common";
 import { categoryRefSchema } from "./reports";
 
@@ -21,7 +21,7 @@ export const workspaceContextSchema = z
     memberships: z.array(
       z.strictObject({
         membershipId: z.uuid(),
-        role: z.enum(MEMBERSHIP_ROLES),
+        role: z.enum(STAFF_MEMBERSHIP_ROLES),
         title: z.string().nullable(),
         institution: z.strictObject({ id: z.uuid(), slug: z.string(), name: z.string(), verification: z.enum(INSTITUTION_VERIFICATIONS) }),
         department: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),

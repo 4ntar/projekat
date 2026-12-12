@@ -1,4 +1,4 @@
-import type { AdminInstitution, AdminStats, AdminUser, AuditLogEntry, InstitutionMember, InstitutionVerification, UserRole } from "@mojgrad/shared";
+import type { AdminInstitution, AdminStats, AdminUser, AuditLogEntry, InstitutionMember, InstitutionVerification, MembershipRole, UserRole } from "@mojgrad/shared";
 import { AUDIT_ACTIONS, INSTITUTION_VERIFICATIONS, REPORT_STATUSES, USER_ROLES, isAuditAction, isAuditEntityType } from "@mojgrad/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Search, UserMinus, UserPlus } from "lucide-react";
@@ -245,7 +245,7 @@ function Members({ inst }: { inst: AdminInstitution }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"OFFICER" | "INSTITUTION_ADMIN">("OFFICER");
+  const [role, setRole] = useState<MembershipRole>("OFFICER");
   const members = useQuery({ queryKey: ["admin", "members", inst.slug], queryFn: () => api<{ data: InstitutionMember[] }>(`/institutions/${inst.slug}/members`).then((r) => r.data) });
   const grant = useMutation({
     mutationFn: () => api(`/institutions/${inst.slug}/members`, { method: "POST", body: { userEmail: email.trim(), role } }),
@@ -293,6 +293,7 @@ function Members({ inst }: { inst: AdminInstitution }) {
           <select value={role} onChange={(e) => setRole(e.target.value as typeof role)} className={selectClass}>
             <option value="OFFICER">{t("admin.memberRoles.OFFICER")}</option>
             <option value="INSTITUTION_ADMIN">{t("admin.memberRoles.INSTITUTION_ADMIN")}</option>
+            <option value="WORKER">{t("admin.memberRoles.WORKER")}</option>
           </select>
         </label>
         <Button type="submit" size="sm" loading={grant.isPending} disabled={!email.includes("@")}>

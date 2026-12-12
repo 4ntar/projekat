@@ -20,6 +20,7 @@ import { envelope, problems, statusOnly } from "../../core/http/responses.ts";
 import { passwordChangedEmail } from "../../core/mail/templates.ts";
 import { mediaUrl } from "../../core/storage/urls.ts";
 import { recordAudit } from "../audit/audit.ts";
+import { cancelMembershipWorkTasks } from "../work/work.cancel.ts";
 import { displayNameError } from "../auth/auth.service.ts";
 import { loadProfileFacts } from "./profile-facts.ts";
 
@@ -246,6 +247,9 @@ export function usersRoutes(deps: AppDeps) {
           await tx.notificationPreference.deleteMany({ where: { userId: a.userId } });
           await tx.savedReport.deleteMany({ where: { userId: a.userId } });
           await tx.reportFollower.deleteMany({ where: { userId: a.userId } });
+          // A field worker's open tasks go back to the officers who gave them (ADR 026).
+          const workerMemberships = await tx.institutionMembership.findMany({ where: { userId: a.userId, role: "WORKER", revokedAt: null }, select: { id: true } });
+          await cancelMembershipWorkTasks(tx, { membershipIds: workerMemberships.map((m) => m.id), reason: "WORKER_REVOKED", actor: a, now, meta: { requestId: res.locals.requestId, ip: req.ip } });
           await tx.institutionMembership.updateMany({ where: { userId: a.userId, revokedAt: null }, data: { revokedAt: now } });
           await recordAudit(tx, { action: "user.deleted", entityType: "user", entityId: a.userId, actor: a, requestId: res.locals.requestId, ip: req.ip });
         });

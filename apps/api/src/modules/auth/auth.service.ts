@@ -83,7 +83,7 @@ export function createAuthService(deps: AppDeps) {
         },
       },
     });
-    if (!user) return { user: null, memberships: [] };
+    if (!user) return { user: null, memberships: [], workerMemberships: [] };
     return {
       user: {
         id: user.id,
@@ -94,12 +94,12 @@ export function createAuthService(deps: AppDeps) {
         primaryCitySlug: user.primaryCity?.slug ?? null,
         hasPassword: user.passwordHash !== null,
       },
-      memberships: user.memberships.map((m) => ({
-        institutionSlug: m.institution.slug,
-        institutionName: m.institution.name,
-        citySlug: m.institution.city.slug,
-        role: m.role,
-      })),
+      memberships: user.memberships.flatMap((m) =>
+        m.role === "WORKER" ? [] : [{ institutionSlug: m.institution.slug, institutionName: m.institution.name, citySlug: m.institution.city.slug, role: m.role }],
+      ),
+      workerMemberships: user.memberships.flatMap((m) =>
+        m.role === "WORKER" ? [{ institutionSlug: m.institution.slug, institutionName: m.institution.name, citySlug: m.institution.city.slug }] : [],
+      ),
       ...(csrfToken ? { csrfToken } : {}),
     };
   }
@@ -112,7 +112,8 @@ export function createAuthService(deps: AppDeps) {
     }
     const user = await db.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { role: true, _count: { select: { memberships: { where: { revokedAt: null } } } } },
+      // Field workers hold no staff authority, so their sessions follow the standard policy (ADR 026).
+      select: { role: true, _count: { select: { memberships: { where: { revokedAt: null, role: { not: "WORKER" } } } } } },
     });
     const privileged = user.role !== "CITIZEN" || user._count.memberships > 0;
     const session = await createSession(db, { userId, privileged, remember, ip: req.ip, userAgent: req.get("user-agent"), now });

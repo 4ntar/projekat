@@ -27,6 +27,7 @@ import { envelope, problems } from "../../core/http/responses.ts";
 import { DAY_MS } from "../../core/time/clock.ts";
 import { Prisma } from "../../generated/prisma/client.ts";
 import { recordAudit } from "../audit/audit.ts";
+import { cancelMembershipWorkTasks } from "../work/work.cancel.ts";
 
 const meta = (ctx: Pick<HandlerContext<unknown, unknown, unknown>, "req" | "requestId">) => ({ requestId: ctx.requestId, ip: ctx.req.ip });
 const userParams = z.object({ userId: z.uuid() });
@@ -351,6 +352,8 @@ export function adminRoutes(deps: AppDeps) {
         const now = clock.now();
         await db.$transaction(async (tx) => {
           await tx.institutionMembership.update({ where: { id: m.id }, data: { revokedAt: now, revokedById: ctx.actor!.userId } });
+          // A field worker's active tasks go back to the officers (ADR 026); other roles have none.
+          await cancelMembershipWorkTasks(tx, { membershipIds: [m.id], reason: "WORKER_REVOKED", actor: ctx.actor!, now, meta: meta(ctx) });
           await revokeAllSessions(tx, m.userId, "membership_revoked", now);
           await recordAudit(tx, { action: "membership.revoked", entityType: "membership", entityId: m.id, actor: ctx.actor!, cityId: inst.cityId, institutionId: inst.id, metadata: { userId: m.userId }, ...meta(ctx) });
         });

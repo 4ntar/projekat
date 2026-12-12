@@ -64,6 +64,7 @@ const PUBLIC_PAGES = {
     "/prijavi-se",
     "/registracija",
     "/zaboravljena-lozinka",
+    "/pozivnica?token=nevazeci-token-koji-ne-postoji-123",
     "/ne-postoji-ovakva-stranica",
   ],
 } as const;
@@ -91,7 +92,8 @@ for (const [group, paths] of Object.entries(PUBLIC_PAGES)) {
 
 const ROLE_PAGES = {
   citizen: ["/profil", "/postavke", "/moje-prijave", "/aktivnosti", "/prijavi", "/sarajevo/inicijative/nova"],
-  staff: ["/radni-prostor", "/radni-prostor/prijave", "/radni-prostor/ponovno-otvaranje", "/radni-prostor/obavjestenja"],
+  staff: ["/radni-prostor", "/radni-prostor/prijave", "/radni-prostor/ponovno-otvaranje", "/radni-prostor/obavjestenja", "/radni-prostor/radnici"],
+  worker: ["/zadaci"],
   moderator: ["/moderacija"],
   admin: ["/admin"],
 } as const;
@@ -103,6 +105,8 @@ for (const [role, paths] of Object.entries(ROLE_PAGES) as [keyof typeof ROLE_PAG
     // The citizen's public profile with recognitions (Phase 12.3): its id is known only after signing in.
     const extra: string[] = [];
     if (role === "citizen") extra.push(`/korisnici/${(await (await page.request.get("/api/v1/auth/session")).json()).data.user.id as string}`);
+    // A field worker's task page (Phase 14.4): the first of the seeded open tasks.
+    if (role === "worker") extra.push(`/zadaci/${(await (await page.request.get("/api/v1/users/me/work-tasks")).json()).data.active[0].id as string}`);
     for (const path of [...paths, ...extra]) await scan(page, path, findings);
     expectNoSerious(findings);
   });

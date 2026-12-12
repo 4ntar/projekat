@@ -94,9 +94,9 @@ All data that crosses into the API (request bodies, uploaded files, feed XML, ge
 | Token | 32 random bytes (`crypto.randomBytes`), base64url in the cookie; SHA-256 hex stored in `sessions.token_hash` |
 | Cookie | `__Host-mg_session`; `HttpOnly; Secure; SameSite=Lax; Path=/`. Persistent (`Max-Age`) only with "Zapamti me". |
 | Citizen timeouts | Remember-me: idle 14 days, absolute 30 days. Without: idle 12 h, absolute 7 days (browser-session cookie). |
-| Privileged timeouts (staff, moderator, admin) | Idle **4 h**, absolute **12 h**. Remember-me not offered. |
+| Privileged timeouts (staff, moderator, admin) | Idle **4 h**, absolute **12 h**. Remember-me not offered. Field workers (`WORKER` memberships, ADR 026) hold no staff authority, so they get the citizen timeouts. |
 | Sliding | `last_seen_at` / `idle_expires_at` refreshed at most every 5 min |
-| Rotation | New session on login (the old one, if presented, is revoked). Membership or role change revokes **all** of the target's sessions. Password change revokes all others. Reset revokes all. |
+| Rotation | New session on login (the old one, if presented, is revoked). Membership or role change revokes **all** of the target's sessions (except a worker membership accepted or removed in the field-work flow, which changes no authority or timeout: §5.2, ADR 026). Password change revokes all others. Reset revokes all. |
 | Limits | ≤ 10 active sessions per user (the oldest is revoked) |
 | Visibility | `/postavke → Sigurnost`: list sessions (device summary, created, last active), revoke one or all others |
 | Step-up (P1) | Super-admin role changes and institution verification require a password re-entry within the last 10 min (`sessions.reauthenticated_at`) |
@@ -182,6 +182,7 @@ OpenID Connect authorization-code flow with PKCE, next to e-mail and password (b
 
 - **RBAC:** `User.role ∈ {CITIZEN, MODERATOR, SUPER_ADMIN}`.
 - **Scoped capabilities (ABAC):** active `InstitutionMembership` rows give `OFFICER` or `INSTITUTION_ADMIN` on an institution, which implies staff scope over `institution.cityId`.
+- **Field workers (Phase 14.4, ADR 026):** a `WORKER` membership gives **no** staff scope. The actor keeps worker memberships in their own list (`workerMemberships`), so `memberships`, `staffCityIds` and every staff check ignore them. A worker reads and completes only their own tasks, and only while the membership is active.
 - **Ownership:** author or uploader checks for edits, deletes and attachments.
 - **State conditions:** e.g. edit only while SUBMITTED, vote only on non-terminal statuses, feedback only on RESOLVED within 30 days.
 
@@ -211,6 +212,8 @@ export const policies = {
 - **IDOR defence:** every `:id` lookup is followed by a policy check. Collection endpoints apply scoping in the query itself (`WHERE city_id = ANY(actor.staffCityIds)`), never post-filtered in memory.
 - Staff mutations derive `cityId` from the report row, not from request input.
 - Role and membership changes: Super Admin only (P0). Never self-service. Cannot change one's own role. The last Super Admin cannot be demoted (checked under a row lock).
+- **The one exception (ADR 026):** an `INSTITUTION_ADMIN` may also grant the `WORKER` role of their own institution, by an e-mail invitation that the invitee accepts with a signed-in account whose verified e-mail is the invited address. The admin's own role still comes only from a Super Admin. Admins and Super Admins can revoke workers; revoking cancels the worker's active tasks. Access ends with the next request, because the actor is rebuilt from the active memberships on every request. A worker membership changes neither authority nor session timeouts, so accepting or losing one through the invitation flow keeps the person's sessions; a grant or revocation by a Super Admin in `/admin` revokes them, as for every membership.
+- `workPolicy` (field work): `view` (the institution's staff see its workers and tasks), `manageWorkers` (its admins invite and revoke), `manageTasks` (staff of the institution the report is assigned to give, review and cancel tasks), `workOn` (the task's own worker, while still a worker of that institution). Task lookups load the row first and answer 404 to anyone the policy refuses, so task ids cannot be probed.
 
 ### 5.3 Response shaping
 
@@ -266,6 +269,8 @@ Starting values. All are configurable and logged when they trigger.
 | Resolution feedback | 10 / day per user | user |
 | Geocoder search / reverse | 20 / min per user or IP **and** a global 1 req/s provider queue | user/IP, global |
 | CSV export | 10 / h per user | user |
+| Worker invitations (Phase 14.4) | 30 / day per user | user |
+| Worker invitation links: preview and accept | 30 / h per IP | IP |
 
 **Per-network limits.** The limits keyed by IP alone (login attempts and failures per IP, register, forgot password per IP, create report per IP) count everyone behind one address together: a school's Wi-Fi or a carrier's NAT. For an event such as a presentation, `RATE_LIMIT_IP_FACTOR` (1 to 50, default 1) multiplies exactly these limits; limits per account and per e-mail address never change (T-ABUSE-05, `OPERATIONS.md` §5). The IP is `req.ip`, which trusts `TRUST_PROXY` proxy hops: on Render 1, because Render's proxy appends the connecting address to `X-Forwarded-For` rather than replacing the header. A higher value than the real number of proxies would let clients choose their IP, so it is raised only after the check in `OPERATIONS.md` §4.
 
@@ -357,6 +362,7 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 | Reports | `report.created`, `report.edited`, `report.deleted_by_author`, `report.status_changed`, `report.triaged` (severity, category, unit, estimate), `report.assigned`, `report.unassigned`, `report.reopen_reviewed` |
 | Comments | `comment.official_posted`, `comment.official_edited` |
 | Moderation | `moderation.flag_resolved`, `moderation.content_hidden`, `moderation.content_restored`, `moderation.image_quarantined` |
+| Field work (Phase 14.4) | `worker.invited`, `worker.invitation_revoked`, `worker.joined`, `worker.revoked`, `work_task.created`, `work_task.submitted`, `work_task.returned`, `work_task.approved`, `work_task.cancelled` |
 | Platform | `city.created/updated`, `admin_unit.created/updated`, `category.created/updated`, `news_source.created/updated/permission_changed`, `config.changed` |
 
 ### 11.4 Monitoring (minimum viable)
@@ -375,10 +381,11 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 | Location | The live location is used only client-side to centre the map or as a "near me" query parameter. It is **never stored or logged precisely**. The report location is the problem's location, chosen deliberately by the user. Photo GPS EXIF is stripped (client and server). |
 | Public vs private | E-mail, sessions, IPs, saved reports and notification data are private. Profiles can be made non-public. |
 | Recognitions (Phase 12.3) | Computed only from reports under the person's name (anonymous ones neither earn nor cost one), so a recognition never hints at an anonymous report. The public profile lists only the earned keys (plus the resolved level), never the counts behind them, and only while the profile is public; it is sent with `Cache-Control: private, no-cache`, so no cache keeps showing it after the owner makes it private. „Provjerivač" discloses only that the person checked at least 3 resolutions, not which ones (per-person feedback stays non-public). The settings hint says that others see recognitions. |
+| Field workers (Phase 14.4) | A worker's display name is shown only to staff of the worker's institution; citizens and the public see the institution, and after approval the completion photos without the worker's name. The invited e-mail address is shown only to the institution's staff. The invitation token travels in request bodies, never in API URLs, and field-work responses are `Cache-Control: private, no-store`. Workers' locations are never collected. |
 | Retention | `DATABASE_DESIGN.md` §9 schedule (sessions ≤ ~30 days after expiry, read notifications 180 days, news 90 days, …) |
 | User rights | Edit profile; delete account (anonymisation); data export JSON (`GET /users/me/export`, P2); revoke sessions |
 | Cookies | Only the strictly necessary session cookie. No analytics or advertising trackers. Any future analytics must be privacy-friendly and consent-based. |
-| Third parties | The browser contacts the tile provider (IP and Referer visible to it): disclosed in the privacy policy. The geocoder is called server-side, so user IPs are not forwarded. |
+| Third parties | The browser contacts the tile provider (IP and Referer visible to it): disclosed in the privacy policy. The geocoder is called server-side, so user IPs are not forwarded. A worker's task page links to Google Maps directions to the report's (public) location; the browser contacts Google only when the worker opens the link. |
 | Legal | Privacy policy and terms are drafted in Phase 8 and marked **"requires legal review"** against BiH personal-data-protection legislation, with GDPR as the benchmark. Minimum-age wording also needs legal confirmation. |
 
 ---

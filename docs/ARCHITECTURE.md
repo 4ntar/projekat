@@ -147,7 +147,8 @@ L = likelihood, I = impact (L/M/H).
 | Guest | — | Public read | Cannot report, vote, comment or flag |
 | Citizen | Registration | Own resources | `User.role = CITIZEN` |
 | Institution staff — `OFFICER` | Super Admin grants an `InstitutionMembership` | The institution's **city** | This is the spec's "Municipal Officer" |
-| Institution staff — `INSTITUTION_ADMIN` | Super Admin | Own institution's profile, departments, and (P1) members | Cannot grant platform roles |
+| Institution staff — `INSTITUTION_ADMIN` | Super Admin | Own institution's profile, departments, and (P1) members; invites and removes the institution's field workers (ADR 026) | Cannot grant platform roles |
+| Field worker — `WORKER` (Phase 14.4) | Accepts an e-mail invitation from an `INSTITUTION_ADMIN` of the institution, or a Super Admin grants it | Own tasks only: the task's report, photos and location, and sending completion photos | **No staff authority** (ADR 026): no workspace, status changes, assignment, official answers or invitations |
 | Moderator | Super Admin sets `User.role = MODERATOR` | Global, content only | Cannot change lifecycle status |
 | Super Admin | Bootstrap CLI or another Super Admin | Platform | Cannot edit or delete audit logs, cannot change their own role, and the last Super Admin cannot be demoted |
 
@@ -429,6 +430,7 @@ Middleware order (top to bottom):
 | `audit` | Append-only audit writer and read API | — | P0 writer / P1 viewer |
 | `geocoding` | Forward and reverse geocoding proxy, throttle, cache | geo core | P0 |
 | `initiatives` | Initiatives, support, participation, updates | cities, media, notifications | P2 |
+| `work` | Field workers (Phase 14.4, ADR 026): invitations, crews, tasks, completion photos, review; cancels tasks when a report closes, moves or loses its worker | institutions, lifecycle, media, mail, notifications, audit | P2 |
 
 **Dependency rules.** Modules call each other only through exported service functions, never another module's repository. `audit` and `notifications` are leaf modules: they write rows and import no domain modules. Cycles are forbidden and enforced with an ESLint `import/no-cycle`-style rule or `dependency-cruiser`, decided in Phase 0.
 
@@ -536,6 +538,9 @@ Bosnian, human-readable URLs. City-scoped pages live under `/:citySlug`. City sl
 | 29 | Access denied | rendered by guards; `/zabranjen-pristup` | public | PublicShell |
 | — | Offline fallback | served by the service worker | public | minimal |
 | 12.1 | Initiatives | `/:citySlug/inicijative` (list), `/inicijative/:id` (detail), `/:citySlug/inicijative/nova` (start, signed in), `/inicijative/:id/uredi` (organiser) | public / signed in | PublicShell |
+| 14.4 | My tasks (field worker) | `/zadaci` (list), `/zadaci/:taskId` (task, completion photos) | worker | PublicShell |
+| 14.4 | Worker invitation | `/pozivnica?token=` | public (accepting: signed in, verified, the invited address) | AuthLayout |
+| 14.4 | Field work | `/radni-prostor/radnici` (tasks of the staff's institutions, crews, invitations; `?prikaz=` filter, `?prijava=` opens the report sheet on its „Teren" tab) | staff (invitations: institution admin) | WorkspaceShell |
 | dev | UI gallery | `/dev/ui` (excluded from production builds) | dev only | — |
 
 Guards fetch the session once (TanStack Query `['session']`). Client guards are a UX convenience only. **Every rule is enforced by the API.**
@@ -857,6 +862,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | 023 | Development-only allowance for local-network origins in the origin guard (2026-12-06): with `NODE_ENV=development`, unsafe requests from `localhost`, `127.0.0.0/8`, `10/8`, `172.16/12` and `192.168/16` pass the origin check; every other environment still requires `Origin` = `APP_ORIGIN` | The owner opened the dev server through `127.0.0.1` and a LAN address (to test on a phone) and every sign-in failed with 403 `ORIGIN_NOT_ALLOWED`. Browsers set `Origin` to the page's own origin, so a public website cannot pass as a local address (only IP literals and `localhost` count; host names such as `*.nip.io` are refused). The per-session CSRF token and SameSite=Lax still apply, and every other environment keeps the strict check (`SECURITY.md` §4). |
 | 024 | Free hosting on Render and Neon (2026-12-06): one Docker web service serves the API, the web app and media on one origin; Neon's free Postgres 17; media in Postgres; e-mail through Brevo's HTTPS API; the container provisions the runtime role, migrates and seeds an empty database when it starts | Owner's answer to Q7 (free hosting, Render or Railway). Details below. |
 | 025 | A tree-and-home logo (2026-12-11): the mark becomes a tree whose crown holds a home and whose trunk becomes a path; tile, gradient, sizes and clear space stay. Amends ADR 022. | The owner sent a reference picture and asked for it in the app's colours. Details below. |
+| 026 | Field workers (2026-12-11): a `WORKER` membership role without staff authority, granted by the institution's admin through an e-mail invitation (or by a Super Admin); officers give workers tasks on reports and approve their completion photos, which resolves the report. Amends rule 4. | The owner's answer to Q18. Details below. |
 
 ### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
 
@@ -936,6 +942,30 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 - `Logo.tsx` and `generate-icons.mjs` read the same path, so no copy is kept by hand. The icons and the e-mail logo are regenerated; in the maskable icon the mark's farthest point is 11.4 units from the centre, inside the safe circle's 12.8.
 - Docs updated: `DESIGN_SYSTEM.md` v2.3 (§1.5).
 
+### ADR 026: Field workers (2026-12-11)
+
+**Context.** The owner's answer to Q18: an institution admin invites the workers who photograph finished work, and an officer approves the photos before the report is resolved. Until now rule 4 said that only a Super Admin grants authority through a membership.
+
+**Decision.**
+
+- **A role without staff authority.** `MembershipRole.WORKER` is a membership, but the actor keeps it apart: `Actor.memberships` and `staffCityIds` hold only `OFFICER` and `INSTITUTION_ADMIN`, and worker memberships are a separate list (`workerMemberships`). So every existing staff check ignores workers. A worker cannot open the workspace, triage, change a status, assign, answer officially, see hidden content or invite anyone. Their sessions follow the standard policy, not the privileged one (`SECURITY.md` §3).
+- **Rule 4, amended.** Staff authority is granted by a Super Admin. The only exception is `WORKER`, which an `INSTITUTION_ADMIN` of that institution may also grant, by an e-mail invitation. A Super Admin can grant and revoke it too (`/admin`). Every invitation, acceptance, revocation and task step is in the audit log.
+- **Invitations.** A random 32-byte token, stored as SHA-256, valid for 7 days. One open invitation per institution and address: a new one revokes the open one. The link carries the token, but the app sends it to the API in a request body (`/worker-invitations/preview`, `/accept`), never in a URL the API would log. Accepting needs a signed-in account whose verified e-mail is the invited address; the membership records the inviting admin as `granted_by_id`.
+- **Tasks.** An officer or admin of the institution the report is assigned to gives a task to an active worker of that institution, with instructions and an optional due time, while the report can still reach „Riješeno" (VERIFIED, PLANNED, IN_PROGRESS, REOPENED: `reportAcceptsWork` in `packages/shared/src/work-tasks.ts`). One active task per report (a partial unique index). The same step can move the report to „U toku" through the lifecycle.
+- **Completion.** The worker sends one to three photos through the existing upload pipeline (`kind=RESOLUTION`: EXIF removed, re-encoded) and an optional note. The photos stay private to the task. An officer then either approves, which resolves the report through the normal lifecycle (`expectedStatus`, the public resolution note, and the photos as the „Riješeno" entry's evidence), or returns the work with a note, and the worker sends new photos.
+- **Automatic cancellation.** An active task is cancelled when the report leaves the states that take work (resolved without it, rejected, a duplicate), when the report is reassigned or unassigned, and when the worker leaves (removed by the admin or a Super Admin, or the account is deleted). The worker is told the task ended; when the worker left, the officer who gave the task is told instead. Photos of a cancelled task are released to the purge of expired uploads.
+- **Directions.** The task page links to Google Maps directions (`https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`) in a new tab. It is a plain link to a public location (the report page already shows it): no API, key or script, and nothing is requested until the worker taps it. The OpenStreetMap services we use have no directions.
+- **Privacy.** Worker names never reach public views or citizens: the „Riješeno" entry names the institution, as before. Workers' locations are never tracked.
+- **Demo seed.** Five simulated workers, each with up to two open tasks on their institution's demo reports. The plan asked for tasks in every state; a submitted, returned or approved task needs completion photos, and the seed has none to show (no downloaded or generated photos passed off as work), so the seed stops at „Dodijeljen".
+
+**Consequences.**
+
+- New tables `worker_invitations` and `work_tasks`, and `report_images.work_task_id` (`DATABASE_DESIGN.md` §4.11). 15 routes (`API_DESIGN.md` §5.19), each pinned in the authorization matrix, which has a new `worker` archetype.
+- New pages: `/zadaci`, `/zadaci/:taskId`, `/pozivnica`, `/radni-prostor/radnici`, and the report sheet's „Teren" tab (§8.2).
+- Invitations need e-mail: without a mail driver the invite route answers 503.
+- Approving locks the report row, then the task row, the same order as every status change, so concurrent approvals resolve the report exactly once, and a status change in between makes the approval fail with 409 (`T-WORK-07`).
+- Not built (the plan's "not in scope"): check-in or GPS tracking, time sheets, routes over several tasks, chat, completing a task offline, rankings of workers.
+
 ## 16. Open questions for the owner
 
 | # | Question | Default if no answer |
@@ -957,7 +987,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | Q15 | A notification when a badge is earned? | Default applied 2026-12-06: none; the badge just appears on the profile. Built that way in 12.3. |
 | Q16 | Air quality (Phase 14.2): which free source? | Answered 2026-12-11: WAQI official stations only. These are measurements; there are no model estimates. The owner registers the token. |
 | Q17 | A dashboard for authorities: what does it show, and who sees it? | Answered 2026-12-11: both. A command centre in the workspace for institution staff, and a read-only overview for city leadership (14.5). |
-| Q18 | Who adds the workers who photograph finished work? | Answered 2026-12-11: an institution admin invites them by e-mail. An officer approves the photo before the report is resolved (14.4). This changes rule 4, for the worker role only (ADR 026, written with the build). |
+| Q18 | Who adds the workers who photograph finished work? | Answered 2026-12-11: an institution admin invites them by e-mail. An officer approves the photo before the report is resolved (14.4). This changes rule 4, for the worker role only (ADR 026, built on 2026-12-11). |
 | Q19 | What goes into the verification e-mail? | Answered 2026-12-11: the brand design and the link's exact expiry, without a chart. Every e-mail gets the same design (14.1). |
 | Q20 | News taken from the cities' official sites? | Answered 2026-12-11: stays off, as in Q4. The notice board shows the institutions' own announcements (14.3). |
 | Q21 | Which events send a push notification? | Answered 2026-12-11: own and followed reports, worker tasks, unhealthy air in the user's city, and new announcements in the user's city (14.6). |
@@ -992,6 +1022,7 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 - **Administration.** No screens to manage cities, units or categories (they come from the seed), no GeoJSON boundary upload, no failed-jobs viewer, and institutions cannot edit their own profile and departments (`PROGRESS.md`, Phase 8).
 - **Map.** No period filter, and the viewport is not in the URL. The heat map's grid is planar, without PostGIS (§12).
 - **Profiles.** Author names don't link to public profiles (`IMPLEMENTATION_PLAN.md`, 12.3).
+- **Field work.** Invitations need e-mail (503 without a mail driver). A worker completes tasks online only; nothing is queued offline. The demo seed has open tasks only (ADR 026).
 - **Initiatives.** Not built: photos at completion, messages between participants, calendar export, initiatives on the main map, attendance confirmation (`USER_FLOWS.md` J15).
 - **Legal.** The privacy policy and the terms of use are drafts that need legal review (`SECURITY.md`).
 

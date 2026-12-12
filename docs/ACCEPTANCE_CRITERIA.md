@@ -297,6 +297,18 @@ Status: **approved** with the plan (written 2026-11-29). The checkboxes are tick
 | AC-BOARD-04 | Each card shows the type (icon + label), the phase, the institution with „Simulacija" or „Demo", the area and the dates; the labelled demo news are in the „Vijesti" tab, and `/:city/vijesti` leads to the board | T-BOARD-05; E2E T-NEWS-E2E-01, T-BOARD-E2E-02 |
 | AC-BOARD-05 | The city home shows at most three announcements in force and links to the board; it shows nothing when none is in force | E2E T-BOARD-E2E-03 |
 
+### 3.23 Field workers and completion photos (built in Phase 14.4)
+
+| ID | Criterion | Verified by |
+|---|---|---|
+| AC-WORK-01 | Only an admin of the institution invites workers, by e-mail; the link works once, for 7 days, and only for a signed-in account whose verified e-mail is the invited address; every step is audited | T-WORK-02, 03; E2E T-WORK-E2E-01 |
+| AC-WORK-02 | A worker has no staff authority: no workspace, status change, triage, assignment, official answer or invitation; their session follows the citizen timeouts | T-WORK-03, 04; T-AUTHZ-MATRIX-01 |
+| AC-WORK-03 | Officers of the report's institution give a task only for a report that can still be resolved, one active task at a time, to one of their own workers, optionally starting the work | T-WORK-01, 05 |
+| AC-WORK-04 | The worker sees only their own tasks with the report's photos, address and directions, and sends one to three of their own photos with an optional note, on a phone | T-WORK-06; E2E T-WORK-E2E-01 (390 px) |
+| AC-WORK-05 | Approval resolves the report exactly once through the lifecycle (`expectedStatus`), with the public note and the worker's photos and never the worker's name; a return sends the work back with a note | T-WORK-07, 08; E2E T-WORK-E2E-01 |
+| AC-WORK-06 | A task ends by itself when the report closes or moves to another institution, or the worker leaves; the right person is notified | T-WORK-09, 10 |
+| AC-WORK-07 | Nothing crosses institutions: other institutions' staff and workers never see or act on a task | T-WORK-11 |
+
 ---
 
 ## 4. Page acceptance checklist
@@ -334,7 +346,7 @@ Each page below must pass: real data or real interactions · loading, empty and 
 | 27 | Moderation | AC-MOD-01..03 |
 | 28 | Not found | Helpful links. No dead end. |
 | 29 | Access denied | Explains the reason without internals. Offers sign-in or home. |
-| + | Institution profile, data sources, verify e-mail, offline fallback, initiatives (P2), air quality (Phase 14.2: AC-AIR-01..04) | As in the corresponding sections |
+| + | Institution profile, data sources, verify e-mail, offline fallback, initiatives (P2), air quality (Phase 14.2: AC-AIR-01..04), field work (Phase 14.4: AC-WORK-01..07: „Moji zadaci", the task, the invitation, „Terenski rad" and the report sheet's „Teren" tab) | As in the corresponding sections |
 
 ---
 

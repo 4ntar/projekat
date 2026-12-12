@@ -215,6 +215,24 @@ export function verificationEmail(a: { to: string; name: string; url: string; ex
   });
 }
 
+/** An institution admin's invitation for a field worker (Phase 14.4). The link works once, until it expires. */
+export function workerInvitationEmail(a: { to: string; institutionName: string; inviterName: string; url: string; expiresAt: Date; appOrigin: string }): MailMessage {
+  return compose({
+    to: a.to,
+    appOrigin: a.appOrigin,
+    subject: `Poziv za terenskog radnika: ${a.institutionName}`,
+    preheader: "Prihvati poziv i zadaci s terena stižu ti na telefon.",
+    title: "Poziv za terenskog radnika",
+    paragraphs: [
+      `${a.inviterName} te poziva da na MojGrad.ba budeš terenski radnik institucije ${a.institutionName}.`,
+      "Kao terenski radnik dobijaš zadatke s prijava građana i šalješ fotografije završenog posla. Službenici institucije ih pregledaju prije nego što prijava postane riješena.",
+    ],
+    action: { label: "Pogledaj poziv", url: a.url },
+    fact: untilFact(a.expiresAt),
+    note: "Poziv prihvataš nalogom s ovom e-mail adresom. Ako nalog još nemaš, napravi ga s ovom adresom pa otvori link ponovo. Ako ne očekuješ ovaj poziv, zanemari poruku.",
+  });
+}
+
 export function accountExistsEmail(a: { to: string; loginUrl: string; resetUrl: string; appOrigin: string }): MailMessage {
   return compose({
     to: a.to,

@@ -23,10 +23,11 @@ import { truncateAllTables } from "../../src/core/db/truncate.ts";
 import { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { SEED_CITIES } from "./data/cities.ts";
 import { SEED_INSTITUTIONS } from "./data/institutions.ts";
-import { DEMO_PASSWORD, SEED_ADMINS, SEED_CITIZENS, SEED_STAFF } from "./data/people.ts";
+import { DEMO_PASSWORD, SEED_ADMINS, SEED_CITIZENS, SEED_STAFF, SEED_WORKERS } from "./data/people.ts";
 import { seedInitiatives } from "./initiatives.ts";
 import { seedNews } from "./news.ts";
 import { seedReports } from "./reports.ts";
+import { seedWorkTasks } from "./work.ts";
 
 const FRESH_ALLOWED_SUFFIXES = ["_dev", "_test", "_e2e"] as const;
 
@@ -200,8 +201,19 @@ async function seedUsers(db: PrismaClient, cities: Map<string, CityRef>, institu
     else await db.institutionMembership.create({ data: { userId, institutionId: institution.id, grantedById, ...data } });
   }
 
+  // Field workers (ADR 026): the grant is the institution admin's where it has one, else the Super Admin's.
+  for (const w of SEED_WORKERS) {
+    const userId = await upsertUser({ email: w.email, name: w.name, city: w.city });
+    const institution = institutions.get(w.institution);
+    if (!institution) throw new Error(`Worker "${w.email}" references unknown institution "${w.institution}"`);
+    const admin = SEED_STAFF.find((s) => s.institution === w.institution && s.role === "INSTITUTION_ADMIN");
+    const grantor = admin ? await db.user.findUniqueOrThrow({ where: { email: admin.email }, select: { id: true } }).then((u) => u.id) : grantedById;
+    const existing = await db.institutionMembership.findFirst({ where: { userId, institutionId: institution.id, revokedAt: null }, select: { id: true } });
+    if (!existing) await db.institutionMembership.create({ data: { userId, institutionId: institution.id, grantedById: grantor, role: "WORKER" } });
+  }
+
   for (const citizen of SEED_CITIZENS) await upsertUser(citizen);
-  return { admins: SEED_ADMINS.length, staff: SEED_STAFF.length, citizens: SEED_CITIZENS.length };
+  return { admins: SEED_ADMINS.length, staff: SEED_STAFF.length, workers: SEED_WORKERS.length, citizens: SEED_CITIZENS.length };
 }
 
 async function main(): Promise<void> {
@@ -252,7 +264,7 @@ async function main(): Promise<void> {
     console.log(
       `Seeded ${database} in ${Math.round(performance.now() - started)} ms: ${cities.size} cities, ${units} units, ` +
         `${categories.size} categories, ${institutions.size} institutions, ${users.admins} admins/moderators, ` +
-        `${users.staff} staff, ${users.citizens} citizens.`,
+        `${users.staff} staff, ${users.workers} field workers, ${users.citizens} citizens.`,
     );
 
     const reportsStarted = performance.now();
@@ -268,6 +280,12 @@ async function main(): Promise<void> {
       );
       console.log(`Statuses: ${Object.entries(reports.statuses).map(([s, n]) => `${s} ${n}`).join(", ")}.`);
     }
+    const work = await seedWorkTasks(db, now);
+    console.log(
+      work.skipped
+        ? `${database} already has ${work.existing} field tasks; run with --fresh to rebuild. Skipped field task seeding.`
+        : `Seeded field work: ${work.tasks} open demo tasks for ${work.workers} workers.`,
+    );
     const news = await seedNews(db, now);
     console.log(`Seeded news: ${news.articles} demo articles (upserted), ${news.announcements} new announcements.`);
     const initiatives = await seedInitiatives(db, now);

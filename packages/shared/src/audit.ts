@@ -19,6 +19,10 @@ export const AUDIT_ACTIONS = [
   "membership.granted",
   "membership.updated",
   "membership.revoked",
+  "worker.invited",
+  "worker.invitation_revoked",
+  "worker.joined",
+  "worker.revoked",
   "department.created",
   "department.updated",
   "report.created",
@@ -49,6 +53,11 @@ export const AUDIT_ACTIONS = [
   "initiative.status_changed",
   "initiative.endorsed",
   "initiative.endorsement_removed",
+  "work_task.created",
+  "work_task.submitted",
+  "work_task.returned",
+  "work_task.approved",
+  "work_task.cancelled",
   "config.changed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -68,6 +77,8 @@ export const AUDIT_ENTITY_TYPES = [
   "news_source",
   "announcement",
   "initiative",
+  "worker_invitation",
+  "work_task",
   "config",
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

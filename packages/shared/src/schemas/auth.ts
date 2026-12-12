@@ -1,7 +1,7 @@
 // Auth and account contracts shared by API validation and web forms (docs/API_DESIGN.md §5.2–5.3).
 import { z } from "zod";
 import { LIMITS } from "../constants";
-import { MEMBERSHIP_ROLES, USER_ROLES } from "../enums";
+import { STAFF_MEMBERSHIP_ROLES, USER_ROLES } from "../enums";
 
 const email = z
   .string()
@@ -98,15 +98,25 @@ export const sessionMembershipSchema = z
     institutionSlug: z.string(),
     institutionName: z.string(),
     citySlug: z.string(),
-    role: z.enum(MEMBERSHIP_ROLES),
+    role: z.enum(STAFF_MEMBERSHIP_ROLES),
   })
   .meta({ id: "SessionMembership" });
+
+/** A field-worker membership (Phase 14.4): opens „Moji zadaci", never the workspace. */
+export const sessionWorkerMembershipSchema = z
+  .strictObject({
+    institutionSlug: z.string(),
+    institutionName: z.string(),
+    citySlug: z.string(),
+  })
+  .meta({ id: "SessionWorkerMembership" });
 
 export const sessionResponseSchema = z
   .strictObject({
     data: z.strictObject({
       user: sessionUserSchema.nullable(),
       memberships: z.array(sessionMembershipSchema),
+      workerMemberships: z.array(sessionWorkerMembershipSchema),
       csrfToken: z.string().optional(),
     }),
   })

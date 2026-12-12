@@ -2,7 +2,7 @@ import type { ForgotPasswordBody, LoginBody, RegisterBody, ResetPasswordBody } f
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { homePathFor } from "@/features/cities/city-preference";
-import { sessionQueryKey, type Session } from "@/features/session/session";
+import { GUEST_SESSION, sessionQueryKey, type Session } from "@/features/session/session";
 import { api, setCsrfToken } from "@/lib/api/client";
 
 type SessionEnvelope = { data: Session };
@@ -74,7 +74,7 @@ export function useLogout() {
     mutationFn: () => api<void>("/auth/logout", { method: "POST" }),
     onSettled: () => {
       setCsrfToken(null);
-      queryClient.setQueryData(sessionQueryKey, { user: null, memberships: [] } satisfies Session);
+      queryClient.setQueryData(sessionQueryKey, GUEST_SESSION);
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionQueryKey[0] });
       void navigate("/", { replace: true });
     },

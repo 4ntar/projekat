@@ -32,7 +32,7 @@ export function authRoutes(deps: AppDeps) {
       responses: { 200: { description: "Session", schema: sessionResponseSchema } },
       handler: async ({ res, actor }) => {
         res.setHeader("Cache-Control", "private, no-store");
-        const data = actor ? await auth.sessionPayload(actor.userId, res.locals.csrfToken) : { user: null, memberships: [] };
+        const data = actor ? await auth.sessionPayload(actor.userId, res.locals.csrfToken) : { user: null, memberships: [], workerMemberships: [] };
         return { body: { data } };
       },
     }),

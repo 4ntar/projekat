@@ -2,6 +2,7 @@
 // queue sorts by the shared priority score (ARCHITECTURE §10.2) computed server-side.
 import {
   ACTIVE_STATUSES,
+  STAFF_MEMBERSHIP_ROLES,
   pageMetaSchema,
   priorityScore,
   reopenRequestSchema,
@@ -44,8 +45,9 @@ export function workspaceRoutes(deps: AppDeps) {
       auth: "staff",
       responses: { 200: { description: "Context", schema: envelope(workspaceContextSchema) }, ...problems(401, 403) },
       handler: async ({ actor }) => {
+        // Staff memberships only: a worker membership elsewhere carries no staff authority (ADR 026).
         const ms = await db.institutionMembership.findMany({
-          where: { userId: actor!.userId, revokedAt: null, institution: { isActive: true } },
+          where: { userId: actor!.userId, revokedAt: null, role: { in: [...STAFF_MEMBERSHIP_ROLES] }, institution: { isActive: true } },
           select: {
             id: true,
             role: true,

@@ -10,14 +10,16 @@ import { envelope, problems } from "../../core/http/responses.ts";
 import { createMediaService } from "./media.service.ts";
 
 const MAX_CONCURRENT_UPLOADS = 3;
-const STAFF_KINDS = new Set(["PROGRESS", "RESOLUTION"]);
+/** PROGRESS photos are for staff; RESOLUTION photos also for field workers, who attach them to their tasks (ADR 026). */
+const mayUploadKind = (kind: string, actor: { memberships: unknown[]; workerMemberships: unknown[] } | null | undefined): boolean =>
+  kind === "PROGRESS" ? !!actor?.memberships.length : kind === "RESOLUTION" ? !!actor && (actor.memberships.length > 0 || actor.workerMemberships.length > 0) : true;
 
 /** Runs before the body is read, so refused requests never buffer a 10 MB file. */
 const preflight: RequestHandler = (req, res, next) => {
   const query = uploadQuerySchema.safeParse(req.query);
   if (!query.success) throw badRequest("VALIDATION_FAILED", "Neki podaci nisu ispravni.", zodFieldErrors(query.error, "query"));
-  if (STAFF_KINDS.has(query.data.kind) && !res.locals.actor?.memberships.length) {
-    throw forbidden("Ovu vrstu fotografije mogu dodati samo službenici institucija.");
+  if (!mayUploadKind(query.data.kind, res.locals.actor)) {
+    throw forbidden("Ovu vrstu fotografije mogu dodati samo službenici i terenski radnici institucija.");
   }
   if (!req.is("multipart/form-data")) {
     throw new AppError(415, "UNSUPPORTED_MEDIA_TYPE", "Fotografiju pošalji kao multipart/form-data (polje „file“).");
@@ -74,7 +76,7 @@ export function mediaRoutes(deps: ResolvedAppDeps) {
       summary: "Upload one photo (multipart field `file`). The image stays PENDING until attached.",
       description:
         "JPEG/PNG/WebP/AVIF, at most 10 MB and 40 MP, at least 200 px per side. The real format is sniffed; metadata (EXIF/GPS) " +
-        "is stripped and WebP variants (400/800/1600 px, never upscaled) are stored. PROGRESS and RESOLUTION photos are for staff.",
+        "is stripped and WebP variants (400/800/1600 px, never upscaled) are stored. PROGRESS photos are for staff; RESOLUTION photos for staff and field workers.",
       tags: ["Media"],
       auth: "user",
       middlewares: [

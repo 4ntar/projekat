@@ -1,7 +1,7 @@
 import type { AppNotification, InitiativeStatus, ReportStatus } from "@mojgrad/shared";
 import { INITIATIVE_STATUSES, REPORT_STATUSES } from "@mojgrad/shared";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, BellOff, Building2, CheckCheck, HandHeart, MessageCircle, RefreshCcw, ShieldAlert, Sparkles } from "lucide-react";
+import { Ban, BadgeCheck, BellOff, Building2, CheckCheck, CircleCheckBig, HandHeart, HardHat, Hourglass, MessageCircle, RefreshCcw, ShieldAlert, Sparkles, Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -52,6 +52,16 @@ function Icon({ n }: { n: AppNotification }) {
       return tile(<RefreshCcw className="size-5" aria-hidden="true" />, "bg-success-tint text-success-fg");
     case "INITIATIVE_UPDATED":
       return tile(<HandHeart className="size-5" aria-hidden="true" />, "bg-brand-100 text-brand-700");
+    case "WORK_TASK_ASSIGNED":
+      return tile(<HardHat className="size-5" aria-hidden="true" />, "bg-iris-100 text-iris-700");
+    case "WORK_TASK_SUBMITTED":
+      return tile(<Hourglass className="size-5" aria-hidden="true" />, "bg-aqua-100 text-aqua-700");
+    case "WORK_TASK_RETURNED":
+      return tile(<Undo2 className="size-5" aria-hidden="true" />, "bg-warning-tint text-warning-fg");
+    case "WORK_TASK_APPROVED":
+      return tile(<CircleCheckBig className="size-5" aria-hidden="true" />, "bg-success-tint text-success-fg");
+    case "WORK_TASK_CANCELLED":
+      return tile(<Ban className="size-5" aria-hidden="true" />, "bg-ink-100 text-ink-700");
     default:
       return tile(<Sparkles className="size-5" aria-hidden="true" />, "bg-ink-100 text-ink-700");
   }
@@ -109,6 +119,22 @@ export function Component() {
         if (n.data.kind === "status" && isInitiativeStatus(status)) return t("notifications.types.initiativeStatus", { title, status: t(`initiatives.statuses.${status}`) });
         if (n.data.kind === "endorsed" && typeof n.data.institutionName === "string") return t("notifications.types.initiativeEndorsed", { title, institution: n.data.institutionName });
         return t("notifications.types.initiative");
+      }
+      case "WORK_TASK_ASSIGNED":
+      case "WORK_TASK_SUBMITTED":
+      case "WORK_TASK_RETURNED":
+      case "WORK_TASK_APPROVED":
+      case "WORK_TASK_CANCELLED": {
+        // Field tasks (Phase 14.4): the report's number and title, from the report itself or the stored copy.
+        const number = n.report?.number ?? (typeof n.data.reportNumber === "number" ? n.data.reportNumber : null);
+        const title = n.report?.title ?? (typeof n.data.title === "string" ? n.data.title : "");
+        if (number === null) return t("notifications.types.work");
+        const vars = { number, title };
+        if (n.type === "WORK_TASK_ASSIGNED") return t("notifications.types.workAssigned", vars);
+        if (n.type === "WORK_TASK_SUBMITTED") return t("notifications.types.workSubmitted", vars);
+        if (n.type === "WORK_TASK_RETURNED") return t("notifications.types.workReturned", vars);
+        if (n.type === "WORK_TASK_APPROVED") return t("notifications.types.workApproved", vars);
+        return n.data.reason === "WORKER_REVOKED" ? t("notifications.types.workCancelledWorkerLeft", vars) : t("notifications.types.workCancelled", vars);
       }
       default:
         return t("notifications.types.other");

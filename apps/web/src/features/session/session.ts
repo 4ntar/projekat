@@ -1,4 +1,4 @@
-import type { MembershipRole, UserRole } from "@mojgrad/shared";
+import type { StaffMembershipRole, UserRole } from "@mojgrad/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api, isApiError, setCsrfToken } from "@/lib/api/client";
 
@@ -17,16 +17,25 @@ export interface SessionMembership {
   institutionSlug: string;
   institutionName: string;
   citySlug: string;
-  role: MembershipRole;
+  role: StaffMembershipRole;
+}
+
+/** A field worker's membership (ADR 026): their own tasks only, no staff authority. */
+export interface SessionWorkerMembership {
+  institutionSlug: string;
+  institutionName: string;
+  citySlug: string;
 }
 
 export interface Session {
   user: SessionUser | null;
   memberships: SessionMembership[];
+  workerMemberships: SessionWorkerMembership[];
   csrfToken?: string;
 }
 
-const GUEST: Session = { user: null, memberships: [] };
+export const GUEST_SESSION: Session = { user: null, memberships: [], workerMemberships: [] };
+const GUEST = GUEST_SESSION;
 
 export const sessionQueryKey = ["session"] as const;
 
@@ -53,6 +62,7 @@ export function useSession() {
     session,
     user: session.user,
     isStaff: session.memberships.length > 0,
+    isWorker: session.workerMemberships.length > 0,
     isModerator: session.user?.role === "MODERATOR" || session.user?.role === "SUPER_ADMIN",
     isSuperAdmin: session.user?.role === "SUPER_ADMIN",
   };

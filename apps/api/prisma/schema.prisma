@@ -61,6 +61,23 @@ enum InstitutionVerification {
 enum MembershipRole {
   OFFICER
   INSTITUTION_ADMIN
+  WORKER
+}
+
+/// Field tasks (Phase 14.4, ADR 026).
+enum WorkTaskState {
+  OPEN
+  SUBMITTED
+  RETURNED
+  APPROVED
+  CANCELLED
+}
+
+enum WorkTaskCancelReason {
+  STAFF
+  WORKER_REVOKED
+  REPORT_CLOSED
+  REPORT_REASSIGNED
 }
 
 enum CategoryGroup {
@@ -132,6 +149,11 @@ enum NotificationType {
   RESOLUTION_FEEDBACK_RECEIVED
   CONTENT_MODERATED
   INITIATIVE_UPDATED
+  WORK_TASK_ASSIGNED
+  WORK_TASK_SUBMITTED
+  WORK_TASK_RETURNED
+  WORK_TASK_APPROVED
+  WORK_TASK_CANCELLED
 }
 
 enum NewsSourceType {
@@ -253,6 +275,13 @@ model User {
   initiativeParticipation InitiativeParticipant[]
   initiativeUpdates       InitiativeUpdate[]
   initiativeImages        InitiativeImage[]
+  workerInvitationsSent   WorkerInvitation[]       @relation("WorkerInvitationInvitedBy")
+  workerInvitationsUsed   WorkerInvitation[]       @relation("WorkerInvitationAcceptedBy")
+  workerInvitationsEnded  WorkerInvitation[]       @relation("WorkerInvitationRevokedBy")
+  workTasks               WorkTask[]               @relation("WorkTaskWorker")
+  workTasksCreated        WorkTask[]               @relation("WorkTaskCreatedBy")
+  workTasksReviewed       WorkTask[]               @relation("WorkTaskReviewedBy")
+  workTasksCancelled      WorkTask[]               @relation("WorkTaskCancelledBy")
 
   @@index([primaryCityId])
   @@map("users")
@@ -429,6 +458,8 @@ model Institution {
   announcements       OfficialAnnouncement[]
   notifications       Notification[]
   endorsedInitiatives CitizenInitiative[]
+  workerInvitations   WorkerInvitation[]
+  workTasks           WorkTask[]
 
   @@index([cityId, isActive])
   @@map("institutions")
@@ -494,9 +525,77 @@ model InstitutionMembership {
   department  Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   grantedBy   User        @relation("MembershipGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
   revokedBy   User?       @relation("MembershipRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+  workTasks   WorkTask[]
 
   @@index([userId])
   @@map("institution_memberships")
+}
+
+/// An institution admin's invitation for a field worker (Phase 14.4, ADR 026). The link's token is stored
+/// only as its SHA-256; it works once, until expires_at, and only for a signed-in account with this
+/// (verified) e-mail. One open invitation per institution and address (partial unique index).
+model WorkerInvitation {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  institutionId String    @map("institution_id") @db.Uuid
+  email         String    @db.VarChar(254)
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  invitedById   String    @map("invited_by_id") @db.Uuid
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt    DateTime? @map("accepted_at") @db.Timestamptz(3)
+  acceptedById  String?   @map("accepted_by_id") @db.Uuid
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedById   String?   @map("revoked_by_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  invitedBy   User        @relation("WorkerInvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+  acceptedBy  User?       @relation("WorkerInvitationAcceptedBy", fields: [acceptedById], references: [id], onDelete: Restrict)
+  revokedBy   User?       @relation("WorkerInvitationRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@index([institutionId, createdAt(sort: Desc)])
+  @@map("worker_invitations")
+}
+
+/// A field task on a report for one worker of the report's assigned institution (Phase 14.4, ADR 026).
+/// At most one active task (OPEN, SUBMITTED, RETURNED) per report (partial unique index). The worker's
+/// photos point here (report_images.work_task_id) and join the report's „Riješeno" entry on approval.
+model WorkTask {
+  id              String                @id @default(uuid(7)) @db.Uuid
+  reportId        String                @map("report_id") @db.Uuid
+  institutionId   String                @map("institution_id") @db.Uuid
+  membershipId    String                @map("membership_id") @db.Uuid
+  workerId        String                @map("worker_id") @db.Uuid
+  createdById     String                @map("created_by_id") @db.Uuid
+  instructions    String                @db.VarChar(1000)
+  dueAt           DateTime?             @map("due_at") @db.Timestamptz(3)
+  state           WorkTaskState         @default(OPEN)
+  completionNote  String?               @map("completion_note") @db.VarChar(1000)
+  submittedAt     DateTime?             @map("submitted_at") @db.Timestamptz(3)
+  reviewedById    String?               @map("reviewed_by_id") @db.Uuid
+  reviewedAt      DateTime?             @map("reviewed_at") @db.Timestamptz(3)
+  reviewNote      String?               @map("review_note") @db.VarChar(1000)
+  statusHistoryId String?               @unique @map("status_history_id") @db.Uuid
+  cancelledAt     DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  cancelledById   String?               @map("cancelled_by_id") @db.Uuid
+  cancelReason    WorkTaskCancelReason? @map("cancel_reason")
+  cancelNote      String?               @map("cancel_note") @db.VarChar(1000)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report        Report                @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  institution   Institution           @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  membership    InstitutionMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  worker        User                  @relation("WorkTaskWorker", fields: [workerId], references: [id], onDelete: Restrict)
+  createdBy     User                  @relation("WorkTaskCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy    User?                 @relation("WorkTaskReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+  cancelledBy   User?                 @relation("WorkTaskCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  statusHistory ReportStatusHistory?  @relation(fields: [statusHistoryId], references: [id], onDelete: SetNull)
+  photos        ReportImage[]
+
+  @@index([reportId, createdAt])
+  @@index([workerId, state])
+  @@index([institutionId, state])
+  @@map("work_tasks")
 }
 
 model Category {
@@ -579,6 +678,7 @@ model Report {
   notifications      Notification[]
   flags              ContentFlag[]         @relation("FlagReport")
   duplicateFlags     ContentFlag[]         @relation("FlagCandidateReport")
+  workTasks          WorkTask[]
 
   @@unique([authorId, clientSubmissionId])
   @@index([cityId, status, createdAt(sort: Desc)], map: "reports_city_status_created")
@@ -597,6 +697,8 @@ model ReportImage {
   state           ImageState @default(PENDING)
   statusHistoryId String?    @map("status_history_id") @db.Uuid
   feedbackId      String?    @map("feedback_id") @db.Uuid
+  /// A worker's completion photo (Phase 14.4): PENDING with no report until the task is approved.
+  workTaskId      String?    @map("work_task_id") @db.Uuid
   storageKey      String     @map("storage_key")
   widths          Int[]      @db.SmallInt
   width           Int
@@ -614,10 +716,12 @@ model ReportImage {
   uploader      User                 @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
   statusHistory ReportStatusHistory? @relation(fields: [statusHistoryId], references: [id], onDelete: SetNull)
   feedback      ResolutionFeedback?  @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
+  workTask      WorkTask?            @relation(fields: [workTaskId], references: [id], onDelete: SetNull)
   flags         ContentFlag[]
 
   @@index([reportId, position])
   @@index([uploaderId])
+  @@index([workTaskId])
   @@map("report_images")
 }
 
@@ -712,6 +816,7 @@ model ReportStatusHistory {
   institution Institution?        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
   feedback    ResolutionFeedback? @relation("HistoryFeedback", fields: [feedbackId], references: [id], onDelete: SetNull)
   evidence    ReportImage[]
+  workTask    WorkTask?
 
   @@index([reportId, createdAt])
   @@index([institutionId, createdAt])

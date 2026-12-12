@@ -1,4 +1,4 @@
-import { ArrowUpRight, LayoutDashboard, ListChecks, Megaphone, RefreshCcw } from "lucide-react";
+import { ArrowUpRight, HardHat, LayoutDashboard, ListChecks, Megaphone, RefreshCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useSearchParams } from "react-router";
 import { Logo } from "@/components/brand/Logo";
@@ -23,6 +23,7 @@ export function WorkspaceLayout() {
     { to: `/radni-prostor/prijave${q}`, icon: ListChecks, label: t("workspace.nav.queue") },
     { to: `/radni-prostor/ponovno-otvaranje${q}`, icon: RefreshCcw, label: t("workspace.nav.reopen") },
     { to: `/radni-prostor/obavjestenja${q}`, icon: Megaphone, label: t("workspace.nav.announcements") },
+    { to: `/radni-prostor/radnici${q}`, icon: HardHat, label: t("workspace.nav.field") },
   ];
   return (
     <div className="relative isolate min-h-dvh">
@@ -70,7 +71,7 @@ export function WorkspaceLayout() {
             <ArrowUpRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
-        {/* Phones: the four labels do not fit one row, and a scroller clipped the current tab. Inactive tabs show
+        {/* Phones: the five labels do not fit one row, and a scroller clipped the current tab. Inactive tabs show
             their icon only (label kept for screen readers, tooltip on hover); the current one keeps its label. */}
         <nav aria-label={t("workspace.title")} className="mx-auto flex max-w-[90rem] gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
           {items.map(({ to, end, icon: Icon, label }) => (

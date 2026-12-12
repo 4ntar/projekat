@@ -5,7 +5,7 @@ import { queryClient } from "./query-client";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { PublicShell } from "@/layouts/PublicShell";
 import { AccessDeniedPage, NotFoundPage, RouteErrorBoundary } from "@/features/system/SystemPages";
-import { GuestOnly, RequireAuth, RequireModerator, RequireStaff, RequireSuperAdmin } from "./guards";
+import { GuestOnly, RequireAuth, RequireModerator, RequireStaff, RequireSuperAdmin, RequireWorker } from "./guards";
 import { RootLayout } from "./RootLayout";
 
 // Route modules export `Component` and are code-split per page (spec §29 route-based splitting).
@@ -74,6 +74,14 @@ export const routes: RouteObject[] = [
           },
           { path: "inicijative/:id", loader: startInitiative, lazy: () => import("@/features/initiatives/InitiativeDetailPage") },
           { path: "prijave/:number", loader: startReport, lazy: () => import("@/features/reports/ReportDetailPage") },
+          {
+            // Field workers' own tasks (Phase 14.4): phones first, inside the normal app shell.
+            element: <RequireWorker />,
+            children: [
+              { path: "zadaci", lazy: async () => ({ Component: (await import("@/features/work/WorkerPages")).ListComponent }) },
+              { path: "zadaci/:taskId", lazy: async () => ({ Component: (await import("@/features/work/WorkerPages")).TaskComponent }) },
+            ],
+          },
           { element: <RequireModerator />, children: [{ path: "moderacija", lazy: () => import("@/features/moderation/ModerationPage") }] },
           { element: <RequireSuperAdmin />, children: [{ path: "admin", lazy: () => import("@/features/admin/AdminPage") }] },
           { path: ":citySlug", loader: startCity, lazy: () => import("@/features/home/CityHomePage") },
@@ -102,6 +110,7 @@ export const routes: RouteObject[] = [
               { path: "prijave", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).QueueComponent }) },
               { path: "ponovno-otvaranje", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).ReopenComponent }) },
               { path: "obavjestenja", lazy: () => import("@/features/workspace/AnnouncementsPage") },
+              { path: "radnici", lazy: () => import("@/features/work/WorkersPage") },
             ],
           },
         ],
@@ -125,6 +134,8 @@ export const routes: RouteObject[] = [
           { path: "nova-lozinka", lazy: () => import("@/features/auth/ResetPasswordPage") },
           { path: "dovrsi-prijavu", lazy: () => import("@/features/auth/CompleteGoogleSignupPage") },
           { path: "potvrda-emaila", lazy: () => import("@/features/auth/VerifyEmailPage") },
+          // Guests and signed-in people alike: the page asks for the invited account itself.
+          { path: "pozivnica", lazy: () => import("@/features/work/InvitationPage") },
         ],
       },
     ],

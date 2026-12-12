@@ -67,6 +67,7 @@ export const workspace = {
     assign: "Dodjela",
     triage: "Procjena",
     respond: "Odgovor",
+    field: "Teren",
   },
   status: {
     to: "Novi status",
@@ -147,6 +148,7 @@ export const workspace = {
     queue: "Prijave",
     reopen: "Ponovno otvaranje",
     announcements: "Obavještenja",
+    field: "Terenski rad",
     publicApp: "Javna aplikacija",
     city: "Grad",
   },

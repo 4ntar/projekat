@@ -30,8 +30,9 @@ password below). Two more options exist for it:
 | Administrative units | Sarajevo's four municipalities with sample local communities; 4–7 local communities in every other city. A representative subset, not an official registry. |
 | 17 categories | From `packages/shared/src/catalog/categories.ts` |
 | 29 institutions | Generic simulated names, departments, category responsibilities; Sarajevo municipal bodies cover their own units |
-| Users | 1 Super Admin, 2 moderators, 30 staff members (memberships), 60 citizens. Every institution that receives reports has at least one officer. |
+| Users | 1 Super Admin, 2 moderators, 30 staff members (memberships), 5 field workers (Phase 14.4), 60 citizens. Every institution that receives reports has at least one officer. |
 | Reports (seed v2) | 360 demo reports (`is_demo`), see below. Skipped when demo reports already exist; use `--fresh` to rebuild. |
+| Field tasks (Phase 14.4) | Up to two open tasks per field worker, see below. Skipped when any task exists; use `--fresh` to rebuild. |
 
 ## Reports (seed v2)
 
@@ -62,6 +63,17 @@ on a database without demo reports.
 - **Accounts:** demo users' `created_at` and staff memberships are backdated so that nobody acts
   before their account or membership exists.
 
+## Field work (Phase 14.4)
+
+`work.ts`, after the reports. Five fictional field workers (`SEED_WORKERS` in `data/people.ts`) hold
+`WORKER` memberships, granted by the institution's admin where it has one (Gradska uprava — Sarajevo),
+otherwise by the Super Admin. Each gets up to two tasks on demo reports of its institution that can still
+be resolved (confirmed, planned, in progress or reopened), the most recently changed first, given by the
+institution's first seeded officer, due two or three days after the reference time, each with its
+„Dodijeljen" notification. All seeded tasks are **open**: a submitted, returned or approved task needs
+completion photos, and the seed has none (ARCHITECTURE ADR 026). Workers and their memberships are
+backdated 30 days. No audit entries are written for seeded tasks.
+
 ## Demo accounts
 
 All demo accounts use the domain `demo.mojgrad.local` (not deliverable). Locally they share one
@@ -77,6 +89,7 @@ On the hosted demo the same accounts get `SEED_DEMO_PASSWORD` instead.
 | Officer (Sarajevo, Gradska uprava) | `lejla.begic@demo.mojgrad.local` |
 | Officer (Sarajevo, javna rasvjeta) | `emir.mehic@demo.mojgrad.local` |
 | Officers (every other institution) | see `SEED_STAFF` in `data/people.ts`, e.g. `samra.beslija@demo.mojgrad.local` (Sarajevo, ceste i saobraćaj), `elvir.mustafic@demo.mojgrad.local` (Tuzla, komunalna služba) |
+| Field workers (Phase 14.4) | `haris.kapetanovic@demo.mojgrad.local` (Sarajevo, Gradska uprava), `mustafa.ibrisevic@demo.mojgrad.local` (Sarajevo, komunalna), `dario.perkovic@demo.mojgrad.local` (Sarajevo, javna rasvjeta), `nermin.colic@demo.mojgrad.local` (Sarajevo, ceste i saobraćaj), `amar.salkic@demo.mojgrad.local` (Tuzla, komunalna) |
 | Citizens | e.g. `amra.kurtovic@demo.mojgrad.local`; full list in `SEED_CITIZENS` |
 
 For a real installation create the first administrator with the CLI instead (hidden password

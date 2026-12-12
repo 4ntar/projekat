@@ -8,7 +8,7 @@ import type { AuthRequirement } from "../../src/core/http/define-route.ts";
 
 export type Access = AuthRequirement;
 
-export const ARCHETYPES = ["guest", "unverified", "citizen", "suspended", "officer", "moderator", "superAdmin"] as const;
+export const ARCHETYPES = ["guest", "unverified", "citizen", "suspended", "officer", "worker", "moderator", "superAdmin"] as const;
 export type Archetype = (typeof ARCHETYPES)[number];
 
 export interface Outcome {
@@ -208,13 +208,32 @@ export const MATRIX: Record<string, MatrixRow> = {
   "DELETE /institutions/{slug}/members/{membershipId}": row("superAdmin", missing),
   "GET /admin/audit-logs": row("superAdmin", ok()),
   "GET /admin/audit-logs/export.csv": row("superAdmin", ok()),
+
+  // field workers and tasks (Phase 14.4): staff routes refuse workers, worker routes refuse staff
+  "GET /institutions/{slug}/workers": row("staff", missing),
+  "POST /institutions/{slug}/worker-invitations": row("staff", unknownField),
+  "DELETE /institutions/{slug}/worker-invitations/{invitationId}": row("staff", missing),
+  "DELETE /institutions/{slug}/workers/{membershipId}": row("staff", missing),
+  "POST /worker-invitations/preview": row("public", unknownField),
+  "POST /worker-invitations/accept": row("verified", unknownField),
+  "GET /reports/{reportId}/work-tasks": row("staff", missing),
+  "POST /reports/{reportId}/work-tasks": row("staff", unknownField),
+  "GET /workspace/work-tasks": row("staff", ok()),
+  "POST /work-tasks/{taskId}/approve": row("staff", unknownField),
+  "POST /work-tasks/{taskId}/return": row("staff", unknownField),
+  "POST /work-tasks/{taskId}/cancel": row("staff", unknownField),
+  "GET /users/me/work-tasks": row("worker", ok()),
+  "GET /users/me/work-tasks/{taskId}": row("worker", missing),
+  "POST /users/me/work-tasks/{taskId}/submit": row("worker", unknownField),
 };
 
 const ADMITTED: Record<Exclude<Access, "public">, readonly Archetype[]> = {
-  user: ["unverified", "citizen", "officer", "moderator", "superAdmin"],
-  verified: ["citizen", "officer", "moderator", "superAdmin"],
+  user: ["unverified", "citizen", "officer", "worker", "moderator", "superAdmin"],
+  verified: ["citizen", "officer", "worker", "moderator", "superAdmin"],
   // Super Admin is not implicitly city staff (docs/API_DESIGN.md §4): staff routes need a membership.
+  // A field worker's membership carries no staff authority (ADR 026): every staff route refuses it.
   staff: ["officer"],
+  worker: ["worker"],
   moderator: ["moderator", "superAdmin"],
   superAdmin: ["superAdmin"],
 };

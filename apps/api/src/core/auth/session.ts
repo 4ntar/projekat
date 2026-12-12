@@ -160,15 +160,14 @@ export function sessionMiddleware(deps: { db: DbClient; config: AppConfig; clock
 
     const user = session.user;
     const suspended = user.status === "SUSPENDED" && (!user.suspendedUntil || user.suspendedUntil > now);
-    const memberships = user.memberships.map((m) => ({
-      membershipId: m.id,
-      institutionId: m.institution.id,
-      institutionSlug: m.institution.slug,
-      institutionName: m.institution.name,
-      cityId: m.institution.cityId,
-      role: m.role,
-      departmentId: m.departmentId,
-    }));
+    const memberships: Actor["memberships"] = [];
+    const workerMemberships: Actor["workerMemberships"] = [];
+    for (const m of user.memberships) {
+      const base = { membershipId: m.id, institutionId: m.institution.id, institutionSlug: m.institution.slug, institutionName: m.institution.name, cityId: m.institution.cityId };
+      // Field workers (ADR 026) have no staff authority: they never enter `memberships`, which every staff check reads.
+      if (m.role === "WORKER") workerMemberships.push(base);
+      else memberships.push({ ...base, role: m.role, departmentId: m.departmentId });
+    }
     const actor: Actor = {
       userId: user.id,
       sessionId: session.id,
@@ -177,6 +176,7 @@ export function sessionMiddleware(deps: { db: DbClient; config: AppConfig; clock
       emailVerified: !!user.emailVerifiedAt,
       displayName: user.displayName,
       memberships,
+      workerMemberships,
       staffCityIds: [...new Set(memberships.map((m) => m.cityId))],
     };
     res.locals.actor = actor;

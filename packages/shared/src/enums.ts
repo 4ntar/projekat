@@ -30,7 +30,11 @@ export type InstitutionType = (typeof INSTITUTION_TYPES)[number];
 export const INSTITUTION_VERIFICATIONS = ["SIMULATED", "UNVERIFIED", "VERIFIED"] as const;
 export type InstitutionVerification = (typeof INSTITUTION_VERIFICATIONS)[number];
 
-export const MEMBERSHIP_ROLES = ["OFFICER", "INSTITUTION_ADMIN"] as const;
+/** Roles with staff authority (triage, status, official answers). Only a Super Admin grants them. */
+export const STAFF_MEMBERSHIP_ROLES = ["OFFICER", "INSTITUTION_ADMIN"] as const;
+export type StaffMembershipRole = (typeof STAFF_MEMBERSHIP_ROLES)[number];
+/** WORKER (Phase 14.4, ADR 026): a field worker who completes tasks; no staff authority. An admin of the institution may also grant it. */
+export const MEMBERSHIP_ROLES = [...STAFF_MEMBERSHIP_ROLES, "WORKER"] as const;
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
 
 export const CATEGORY_GROUPS = [
@@ -85,8 +89,21 @@ export const NOTIFICATION_TYPES = [
   "RESOLUTION_FEEDBACK_RECEIVED",
   "CONTENT_MODERATED",
   "INITIATIVE_UPDATED",
+  "WORK_TASK_ASSIGNED",
+  "WORK_TASK_SUBMITTED",
+  "WORK_TASK_RETURNED",
+  "WORK_TASK_APPROVED",
+  "WORK_TASK_CANCELLED",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+/** Field tasks (Phase 14.4): OPEN → SUBMITTED → APPROVED, SUBMITTED → RETURNED → SUBMITTED, or CANCELLED. */
+export const WORK_TASK_STATES = ["OPEN", "SUBMITTED", "RETURNED", "APPROVED", "CANCELLED"] as const;
+export type WorkTaskState = (typeof WORK_TASK_STATES)[number];
+
+/** Why a task was cancelled: by staff, because the worker left, or because the report no longer needs the work. */
+export const WORK_TASK_CANCEL_REASONS = ["STAFF", "WORKER_REVOKED", "REPORT_CLOSED", "REPORT_REASSIGNED"] as const;
+export type WorkTaskCancelReason = (typeof WORK_TASK_CANCEL_REASONS)[number];
 
 export const NEWS_SOURCE_TYPES = ["RSS", "ATOM", "WORLD_NEWS_API", "DEMO"] as const;
 export type NewsSourceType = (typeof NEWS_SOURCE_TYPES)[number];

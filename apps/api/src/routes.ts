@@ -19,6 +19,7 @@ import { notificationsRoutes } from "./modules/notifications/notifications.route
 import { reportsRoutes } from "./modules/reports/reports.routes.ts";
 import { usersRoutes } from "./modules/users/users.routes.ts";
 import { workspaceRoutes } from "./modules/workspace/workspace.routes.ts";
+import { workRoutes } from "./modules/work/work.routes.ts";
 
 /** Every /api/v1 route, in one list (drives Express, OpenAPI and the authz-matrix completeness test). */
 export function buildRoutes(input: AppDeps): AnyRoute[] {
@@ -33,6 +34,7 @@ export function buildRoutes(input: AppDeps): AnyRoute[] {
     ...initiativesRoutes(deps),
     ...lifecycleRoutes(deps),
     ...workspaceRoutes(deps),
+    ...workRoutes(deps),
     ...mediaRoutes(deps),
     ...geocodingRoutes(deps),
     ...institutionsRoutes(deps),

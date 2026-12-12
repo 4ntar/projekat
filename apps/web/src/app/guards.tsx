@@ -31,6 +31,16 @@ export function RequireStaff() {
   return <Outlet />;
 }
 
+/** The field worker's own pages: a worker membership, which an admin of the institution grants by invitation (ADR 026). */
+export function RequireWorker() {
+  const { user, isWorker, isPending } = useSession();
+  const location = useLocation();
+  if (isPending) return null;
+  if (!user) return <Navigate to={`/prijavi-se?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  if (!isWorker) return <Navigate to="/zabranjen-pristup" replace />;
+  return <Outlet />;
+}
+
 /** Moderation pages: moderators and Super Admins. */
 export function RequireModerator() {
   const { user, isModerator, isPending } = useSession();

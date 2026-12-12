@@ -80,7 +80,7 @@ The frontend chooses its own copy by `code` (`i18n/errors.*`) and falls back to 
 
 ## 3. Authentication protocol (SPA ↔ API)
 
-1. **Bootstrap.** The SPA calls `GET /api/v1/auth/session`. It gets `{ user: null }` for guests, or `{ user, memberships, capabilities, csrfToken }`. The CSRF token is kept **in memory only**.
+1. **Bootstrap.** The SPA calls `GET /api/v1/auth/session`. It gets `{ user: null }` for guests, or `{ user, memberships, workerMemberships, capabilities, csrfToken }` (`memberships` holds staff roles only; a field worker's institutions are in `workerMemberships`, ADR 026). The CSRF token is kept **in memory only**.
 2. **Login.** `POST /api/v1/auth/login` with `Origin: https://mojgrad.ba`. The response sets the session cookie and returns the same shape as `/session`, including a fresh `csrfToken`. The old session, if any, is revoked (fixation defence).
 3. **Mutations.** Every `POST/PUT/PATCH/DELETE` carries `X-CSRF-Token: <token>` and the browser's `Origin`. Requests without a session (register, login, forgot or reset password) need only the Origin check.
 4. **Expiry.** A `401 SESSION_EXPIRED` makes the client clear session state and redirect to `/prijavi-se?next=…`, keeping any wizard draft (it lives in IndexedDB).
@@ -135,8 +135,14 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | See who signed up (display names, never e-mails) | — | — | ✓ organiser | — | — | — | — | — |
 | Endorse an initiative | — | — | — | ○ own institution, not CANCELLED, not endorsed by another institution | — | ○ same as staff | — | ✓ any active institution of the city |
 | Withdraw an endorsement | — | — | — | ○ endorsing institution only | — | ○ endorsing institution only | — | ✓ |
+| See an institution's field workers and tasks (Phase 14.4) | — | — | — | ○ own institution | — | ○ own institution | — | — |
+| Invite or remove field workers | — | — | — | — | — | ○ own institution | — | ○ through `/admin` memberships |
+| Give, return, approve or cancel a field task | — | — | — | ○ staff of the institution the report is assigned to | — | ○ same as staff | — | — |
+| Accept a worker invitation | — | ○ signed in with the invited address, verified | ○ | ○ | ○ | ○ | ○ | ○ |
 
 In the initiative rows "Author" means the organiser.
+
+A **field worker** (`WORKER` membership, ADR 026) has a citizen's rights, plus their own tasks: read them and send completion photos (`/users/me/work-tasks*`). Nobody else can, a Super Admin included, and a worker has none of the staff rights above.
 
 "Citizen" write actions (create report, vote, comment, flag, resolution feedback, start, support or join an initiative) require a **verified e-mail** whenever a mail driver is configured (`SECURITY.md` §3.4). Unverified accounts can browse, follow and save.
 
@@ -155,7 +161,7 @@ What is built is pinned route by route in `apps/api/test/authz/matrix.ts` (`TEST
 
 ## 5. Endpoint catalogue
 
-Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verified (when mail is configured), `Staff`, `Mod`, `SA` (super admin). **Pri**: P0/P1/P2.
+Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verified (when mail is configured), `Staff`, `Worker` (a field worker, ADR 026), `Mod`, `SA` (super admin). **Pri**: P0/P1/P2.
 
 ### 5.1 Health and docs
 
@@ -170,7 +176,7 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 
 | Method | Path | Auth | Request | Response | Errors | Pri |
 |---|---|---|---|---|---|---|
-| GET | `/session` | — | — | `{ user \| null, memberships, capabilities, csrfToken? }` | — | P0 |
+| GET | `/session` | — | — | `{ user \| null, memberships, workerMemberships, capabilities, csrfToken? }` | — | P0 |
 | POST | `/register` | — | `{ email, password, displayName, primaryCitySlug?, acceptTerms: true }` | Mail on: `202 { status: "verification_sent" }` (same answer for existing e-mails). Mail off: `201` + session. | 400, 409 (mail off only), 429 | P0 |
 | POST | `/login` | — | `{ email, password, remember?: boolean }` | `200` session shape + cookie | 400, 401 (`INVALID_CREDENTIALS`, generic), 403 `ACCOUNT_SUSPENDED`, 429 `LOGIN_THROTTLED` | P0 |
 | POST | `/logout` | S | — | `204`. Current session revoked, cookie cleared. | — | P0 |
@@ -395,6 +401,32 @@ The latest official readings from WAQI for a city (ARCHITECTURE §11.5). On only
 | GET | `/air-quality/cities/:citySlug` | — | — | `AirQuality`: `{ available: true, fetchedAt, stations: AirStation[] }` (at least one station, sorted by name) or `{ available: false, reason: "off" \| "no_station" \| "unreachable", fetchedAt }` (`fetchedAt` is null before the first successful fetch). An old cache is refreshed first (the request waits up to 8 s). `Cache-Control: public, max-age=300`. | 404 (city) |
 
 `AirStation`: `id` (WAQI's station id), `name` (without „, Bosnia Herzegovina"), `url` (the station's aqicn.org page, or null), `lat`, `lng`, `aqi` (null when the station has no current index), `category` (`good`, `moderate`, `sensitive`, `unhealthy`, `very_unhealthy`, `hazardous`; null with `aqi`), `dominantPollutant`, `pollutants` (`[{ key, aqi }]`: indices, not concentrations, in the order PM2.5, PM10, NO₂, O₃, SO₂, CO, measured ones only), `measuredAt`, `stale` (measured more than 3 hours ago, or the time is unknown), `attributions` (`[{ name, url }]`, http(s) links only).
+
+### 5.19 Field work (built in Phase 14.4)
+
+Field workers and their tasks (ARCHITECTURE ADR 026). States: OPEN → SUBMITTED → APPROVED, SUBMITTED → RETURNED → SUBMITTED, and any active state (OPEN, SUBMITTED, RETURNED) → CANCELLED (`packages/shared/src/work-tasks.ts`). Every response is `Cache-Control: private, no-store`.
+
+| Method | Path | Auth | Request | Response | Errors |
+|---|---|---|---|---|---|
+| GET | `/institutions/:slug/workers` | Staff of the institution | — | `InstitutionWorkers`: `workers` (`membershipId`, `displayName`, `joinedAt`, `activeTasks`), `invitations` (open ones, only for its admins: `id`, `email`, `invitedBy`, `createdAt`, `expiresAt`, `expired`), `canManage` | 403, 404 (unknown or inactive institution) |
+| POST | `/institutions/:slug/worker-invitations` | Its `INSTITUTION_ADMIN` | `{ email }`. Revokes an open invitation to the same address, then sends the e-mail (14.1 design) with `/pozivnica?token=…`, valid 7 days. 30 a day per admin. | `201`, `WorkerInvitation` | 403, 409 ALREADY_MEMBER, 429, 503 (no mail driver) |
+| DELETE | `/institutions/:slug/worker-invitations/:invitationId` | Its admin | — | `204` | 403, 404 (not open) |
+| DELETE | `/institutions/:slug/workers/:membershipId` | Its admin | Cancels the worker's active tasks (`WORKER_REVOKED`) and tells the officers who gave them. | `204` | 403, 404 |
+| POST | `/worker-invitations/preview` | — | `{ token }` in the body, never the URL. 30 an hour per IP (with accept). | `{ institution: { slug, name, cityName }, email, expiresAt }` | 400 INVITATION_INVALID (unknown, expired, used or revoked), 429 |
+| POST | `/worker-invitations/accept` | S✓ | `{ token }`. The signed-in account's e-mail must be the invited address. | `{ institution: { slug, name } }` | 400 INVITATION_INVALID, 403 INVITATION_EMAIL_MISMATCH / EMAIL_NOT_VERIFIED, 409 ALREADY_MEMBER, 429 |
+| GET | `/reports/:reportId/work-tasks` | Staff of an institution of the report's city | — | `{ tasks: WorkTask[] (the caller's institutions only, newest 20), workers (active workers of the assigned institution, for its staff), canCreate }` | 403, 404 |
+| POST | `/reports/:reportId/work-tasks` | Staff of the assigned institution | `{ workerMembershipId, instructions (3–1000), dueAt?, expectedStatus, startWork? }`. `startWork` also moves the report to IN_PROGRESS when the lifecycle allows it. Notifies the worker. | `201`, `WorkTask` | 403, 404, 409 REPORT_STATUS_CONFLICT / REPORT_NOT_READY_FOR_WORK / WORK_TASK_ALREADY_ACTIVE, 422 VALIDATION_FAILED (worker not in the crew, due time in the past) |
+| GET | `/workspace/work-tasks?city=&state=` | Staff | `state` defaults to the active ones. The caller's institutions only, `SUBMITTED` first, then by due time; at most 100. | `WorkTask[]` | 403, 404 (city) |
+| POST | `/work-tasks/:taskId/approve` | Staff of the task's institution | `{ expectedStatus, resolutionNote }`. Resolves the report through the lifecycle; the task's photos become the „Riješeno" entry's evidence. Notifies the worker. | `WorkTask` | 404 (also for other institutions), 409 WORK_TASK_STATE_CONFLICT (not SUBMITTED) / REPORT_STATUS_CONFLICT |
+| POST | `/work-tasks/:taskId/return` | Staff of the task's institution | `{ note (3–1000) }`. Notifies the worker. | `WorkTask` | 404, 409 WORK_TASK_STATE_CONFLICT, 422 |
+| POST | `/work-tasks/:taskId/cancel` | Staff of the task's institution | `{ note? }` (seen by staff only). Notifies the worker; the photos are released to the purge. | `WorkTask` | 404, 409 (no longer active) |
+| GET | `/users/me/work-tasks` | Worker | — | `{ active: MyWorkTask[] (RETURNED, OPEN, SUBMITTED; then by due time), recent: MyWorkTask[] (approved or cancelled in the last 30 days, at most 20) }` | 403 (not a worker) |
+| GET | `/users/me/work-tasks/:taskId` | Worker | Own task only. | `MyWorkTask` | 404 |
+| POST | `/users/me/work-tasks/:taskId/submit` | Worker | `{ imageIds (1–3 own pending RESOLUTION uploads), note? }` from OPEN or RETURNED. A re-submission may keep photos of the previous one; photos left out are released. Notifies the officer who gave the task and the last reviewer (or the institution's staff when neither is staff any more). | `MyWorkTask` | 404, 409 WORK_TASK_STATE_CONFLICT, 422 PENDING_IMAGE_INVALID |
+
+`WorkTask` (staff): `id`, `state`, `instructions`, `dueAt`, `createdAt`, `submittedAt`, `completionNote`, `photos`, `reviewedAt`, `reviewNote`, `cancelledAt`, `cancelReason`, `simulated`, `report` (`id`, `number`, `title`, `status`), `institution`, `worker` (`membershipId`, `displayName`, `active`), `createdBy`, `reviewedBy`, `cancelNote`, `permissions` (`canReview`, `canCancel`). `MyWorkTask` (the worker) has the same task fields, the review note included, but no staff names, cancel note or permissions; it adds the institution, the report's public details (number, title, description, category, address, location note, coordinates and its visible photos) and `canSubmit`.
+
+Notifications: `WORK_TASK_ASSIGNED`, `WORK_TASK_SUBMITTED`, `WORK_TASK_RETURNED`, `WORK_TASK_APPROVED`, `WORK_TASK_CANCELLED`, with `data.taskId` and `data.audience`. Their `href` is `/zadaci/:taskId` for the worker and `/radni-prostor/radnici?prijava=<number>` for staff.
 
 ---
 

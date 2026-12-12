@@ -14,6 +14,7 @@ import type { admin } from "./areas/admin";
 import type { initiatives } from "./areas/initiatives";
 import type { sources } from "./areas/sources";
 import type { air } from "./areas/air";
+import type { work } from "./areas/work";
 
 export const bs = {
   app: {
@@ -305,6 +306,13 @@ export const bs = {
       initiativeSchedule: "Promijenjeno vrijeme ili mjesto: {{title}}",
       initiativeEndorsed: "{{institution}} službeno podržava inicijativu „{{title}}“",
       initiative: "Novost o inicijativi koju pratiš",
+      workAssigned: "Novi terenski zadatak: #{{number}} {{title}}",
+      workSubmitted: "Posao čeka tvoj pregled: #{{number}} {{title}}",
+      workReturned: "Zadatak je vraćen na doradu: #{{number}} {{title}}",
+      workApproved: "Tvoj posao je odobren: #{{number}} {{title}}",
+      workCancelled: "Zadatak je otkazan: #{{number}} {{title}}",
+      workCancelledWorkerLeft: "Radnik više nije u ekipi, zadatak je otkazan: #{{number}} {{title}}",
+      work: "Novost o terenskom zadatku",
       other: "Nova aktivnost",
     },
   },
@@ -464,6 +472,7 @@ export const bs = {
     initiatives: "Inicijative",
     settings: "Postavke",
     workspace: "Radni prostor",
+    myTasks: "Moji zadaci",
     moderation: "Moderacija",
     admin: "Administracija",
     signIn: "Prijavi se",
@@ -624,4 +633,5 @@ export type Messages = typeof bs & {
   initiatives: typeof initiatives;
   sources: typeof sources;
   air: typeof air;
+  work: typeof work;
 };

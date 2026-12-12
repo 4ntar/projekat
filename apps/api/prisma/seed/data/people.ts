@@ -16,6 +16,14 @@ export interface SeedStaff {
   showNamePublicly?: boolean;
 }
 
+/** A field worker (Phase 14.4, ADR 026): an ordinary account with a WORKER membership, no staff authority. */
+export interface SeedWorker {
+  email: string;
+  name: string;
+  city: string;
+  institution: string; // institution slug
+}
+
 export const SEED_ADMINS = [
   { email: `admin@${DEMO_DOMAIN}`, name: "Selma Hadžić", role: "SUPER_ADMIN" as const, city: "sarajevo" },
   { email: `moderator@${DEMO_DOMAIN}`, name: "Nermin Kovač", role: "MODERATOR" as const, city: "tuzla" },
@@ -55,6 +63,16 @@ export const SEED_STAFF: SeedStaff[] = [
   { email: `dejan.radulovic@${DEMO_DOMAIN}`, name: "Dejan Radulović", city: "prijedor", institution: "komunalna-sluzba-prijedor", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Referent" },
   { email: `snezana.petkovic@${DEMO_DOMAIN}`, name: "Snežana Petković", city: "doboj", institution: "komunalna-sluzba-doboj", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Referentica" },
   { email: `mladen.bogdanovic@${DEMO_DOMAIN}`, name: "Mladen Bogdanović", city: "trebinje", institution: "komunalna-sluzba-trebinje", department: "Odvoz otpada i čistoća", role: "OFFICER", title: "Referent" },
+];
+
+// Field workers of the busiest demo institutions. Their seeded tasks are all still open (seed/work.ts): no
+// completion photos exist for demo data, so nothing is shown as submitted, returned or approved.
+export const SEED_WORKERS: SeedWorker[] = [
+  { email: `haris.kapetanovic@${DEMO_DOMAIN}`, name: "Haris Kapetanović", city: "sarajevo", institution: "gradska-uprava-sarajevo" },
+  { email: `mustafa.ibrisevic@${DEMO_DOMAIN}`, name: "Mustafa Ibrišević", city: "sarajevo", institution: "komunalna-sluzba-sarajevo" },
+  { email: `dario.perkovic@${DEMO_DOMAIN}`, name: "Dario Perković", city: "sarajevo", institution: "sluzba-za-javnu-rasvjetu-sarajevo" },
+  { email: `nermin.colic@${DEMO_DOMAIN}`, name: "Nermin Čolić", city: "sarajevo", institution: "sluzba-za-ceste-i-saobracaj-sarajevo" },
+  { email: `amar.salkic@${DEMO_DOMAIN}`, name: "Amar Salkić", city: "tuzla", institution: "komunalna-sluzba-tuzla" },
 ];
 
 const CITIZENS_BY_CITY: Record<string, string[]> = {

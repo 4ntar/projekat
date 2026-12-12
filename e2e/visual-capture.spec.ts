@@ -9,7 +9,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { apiAs } from "./support/api.ts";
+import { apiAs, signInApi } from "./support/api.ts";
+import { appLink, uniqueEmail, waitForMail } from "./support/mail.ts";
 import { ACCOUNTS, expect, signIn, test } from "./support/test.ts";
 
 const TAG = process.env.VISUAL_TAG ?? "latest";
@@ -34,6 +35,12 @@ interface Data {
   initiative: string;
 }
 type Capture = (id: string) => Promise<void>;
+/** Client errors a page shows by design: the not-found page's 404 and the refused invalid invitation link. */
+const EXPECTED_CLIENT_ERRORS: Record<string, RegExp> = {
+  "not-found": /./,
+  "invitation-invalid": /^\/api\/v1\/worker-invitations\/preview HTTP 400$/,
+};
+
 interface Shot {
   id: string;
   path?: (d: Data) => string;
@@ -64,7 +71,7 @@ interface Result {
 
 // Top-level i18n namespaces (apps/web/src/i18n/bs.ts): a visible "nav.home" means a missing key.
 const I18N_KEY =
-  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|board|sources|air|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
+  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|board|sources|air|work|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
 const RAW_TEXT = /\{\{|\bundefined\b|\bNaN\b|\[object Object\]|Lorem ipsum/g;
 
 const SHOTS: Record<Role, Shot[]> = {
@@ -117,6 +124,16 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "forgot", path: () => "/zaboravljena-lozinka" },
     { id: "reset-no-token", path: () => "/nova-lozinka" },
     { id: "verify-no-token", path: () => "/potvrda-emaila" },
+    // A worker invitation (Phase 14.4): a link that is not valid, and a real one as a guest sees it.
+    { id: "invitation-invalid", path: () => "/pozivnica?token=nevazeci-token-koji-ne-postoji-123" },
+    {
+      id: "invitation-guest",
+      flow: async (page, capture) => {
+        await page.goto(await invitationLink(page));
+        await expect(page.getByRole("heading", { name: /te poziva u terensku ekipu/ })).toBeVisible();
+        await capture("invitation-guest");
+      },
+    },
     { id: "not-found", path: () => "/ne-postoji-ovakva-stranica" },
     { id: "forbidden", path: () => "/zabranjen-pristup" },
     {
@@ -262,6 +279,38 @@ const SHOTS: Record<Role, Shot[]> = {
         await capture("ws-announcement-editor");
       },
     },
+    // Field work (Phase 14.4): the crew page (invitations sent by the guest shots below are listed), the
+    // „Teren" tab of a report with a seeded open task, and of a confirmed report without one (the new-task form).
+    { id: "ws-field", path: () => "/radni-prostor/radnici" },
+    {
+      id: "ws-field-sheet",
+      flow: async (page, capture) => {
+        const tasks = (await (await page.request.get("/api/v1/workspace/work-tasks?city=sarajevo")).json()).data as { report: { number: number } }[];
+        await page.goto(`/radni-prostor/radnici?prijava=${tasks[0]!.report.number}`);
+        await expect(page.getByRole("tab", { name: "Teren", selected: true })).toBeVisible();
+        await capture("ws-field-sheet");
+      },
+    },
+    {
+      id: "ws-field-new-task",
+      flow: async (page, capture) => {
+        const reports = (await (await page.request.get("/api/v1/reports?city=sarajevo&status=VERIFIED&limit=50")).json()).data as { id: string; number: number }[];
+        let number: number | undefined;
+        for (const r of reports) {
+          const field = (await (await page.request.get(`/api/v1/reports/${r.id}/work-tasks`)).json()).data as { canCreate: boolean };
+          if (field.canCreate) {
+            number = r.number;
+            break;
+          }
+        }
+        if (number === undefined) throw new Error("no confirmed report of the staff's institution without a field task");
+        await page.goto(`/radni-prostor/prijave?prijava=${number}`);
+        const sheet = page.getByRole("dialog");
+        await sheet.getByRole("tab", { name: "Teren" }).click();
+        await expect(sheet.getByRole("button", { name: "Daj zadatak" })).toBeVisible();
+        await capture("ws-field-new-task");
+      },
+    },
   ],
   moderator: [
     { id: "moderation", path: () => "/moderacija" },
@@ -272,6 +321,19 @@ const SHOTS: Record<Role, Shot[]> = {
     { id: "admin-users", path: () => "/admin?tab=korisnici" },
     { id: "admin-institutions", path: () => "/admin?tab=institucije" },
     { id: "admin-audit", path: () => "/admin?tab=audit" },
+  ],
+  // A field worker with seeded open tasks (Phase 14.4): the list and one task with the completion form.
+  worker: [
+    { id: "worker-tasks", path: () => "/zadaci", focusCheck: true },
+    {
+      id: "worker-task",
+      flow: async (page, capture) => {
+        const mine = (await (await page.request.get("/api/v1/users/me/work-tasks")).json()).data as { active: { id: string }[] };
+        await page.goto(`/zadaci/${mine.active[0]!.id}`);
+        await expect(page.getByRole("button", { name: "Pošalji na pregled" })).toBeVisible();
+        await capture("worker-task");
+      },
+    },
   ],
 };
 
@@ -482,6 +544,22 @@ async function ownInitiative(page: Page): Promise<string> {
   return data.id;
 }
 
+/** A fresh worker invitation from the institution admin (ACCOUNTS.staff), read from Mailpit: a real link for the guest's view. */
+async function invitationLink(page: Page): Promise<string> {
+  const browser = page.context().browser();
+  if (!browser) throw new Error("no browser for the institution admin's context");
+  const context = await guardedContext(browser, 1440);
+  try {
+    const admin = await context.newPage();
+    await signInApi(admin, ACCOUNTS.staff);
+    const email = uniqueEmail("vizuelno.radnik");
+    await (await apiAs(admin)).post("/institutions/gradska-uprava-sarajevo/worker-invitations", { email });
+    return appLink((await waitForMail(admin.request, email, /Poziv za terenskog radnika/)).text, "/pozivnica");
+  } finally {
+    await context.close();
+  }
+}
+
 function wanted(shot: Shot): boolean {
   return ONLY.size === 0 || ONLY.has(shot.id);
 }
@@ -552,7 +630,7 @@ test.describe("visual capture", () => {
             ...base,
             consoleErrors: consoleErrors.splice(0),
             failedRequests: failedRequests.splice(0),
-            clientErrors: clientErrors.splice(0).filter(() => id !== "not-found"),
+            clientErrors: clientErrors.splice(0).filter((e) => !EXPECTED_CLIENT_ERRORS[id]?.test(e)),
             axe,
             hiddenFocus: focus,
           });

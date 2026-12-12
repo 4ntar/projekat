@@ -5,6 +5,7 @@ import {
   CircleCheckBig,
   FileText,
   HandHeart,
+  HardHat,
   Home,
   ListChecks,
   Map,
@@ -48,5 +49,7 @@ export const ACCOUNT_NAV: NavItem[] = [
   { key: "settings", icon: Settings, to: () => "/postavke" },
 ];
 
+/** Field workers only (Phase 14.4). */
+export const TASKS_NAV: NavItem = { key: "myTasks", icon: HardHat, to: () => "/zadaci" };
 export const MODERATION_NAV: NavItem = { key: "moderation", icon: ShieldCheck, to: () => "/moderacija" };
 export const ADMIN_NAV: NavItem = { key: "admin", icon: Settings2, to: () => "/admin" };

@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useCities } from "@/features/cities/cities";
 import { setReducedMotion, useReducedMotionPreference } from "@/features/preferences/motion";
-import { sessionQueryKey, useSession } from "@/features/session/session";
+import { GUEST_SESSION, sessionQueryKey, useSession } from "@/features/session/session";
 import { setCsrfToken } from "@/lib/api/client";
 import { InstallSection } from "@/pwa/InstallUi";
 import { formatRelative } from "@/lib/format";
@@ -211,7 +211,7 @@ function DeleteAccount() {
       await del.mutateAsync(v);
       setCsrfToken(null);
       qc.clear();
-      qc.setQueryData(sessionQueryKey, { user: null, memberships: [] });
+      qc.setQueryData(sessionQueryKey, GUEST_SESSION);
       toast.success(t("account.deleted"));
       void navigate("/", { replace: true });
     } catch (err) {

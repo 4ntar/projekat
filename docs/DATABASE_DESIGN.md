@@ -104,7 +104,7 @@ Enum values are mirrored as `as const` arrays in `packages/shared/src/enums.ts`.
 | `AdminUnitType` | `MUNICIPALITY`, `CITY_AREA`, `LOCAL_COMMUNITY`, `SETTLEMENT` |
 | `InstitutionType` | `CITY_ADMINISTRATION`, `MUNICIPALITY`, `DISTRICT_GOVERNMENT`, `CANTONAL_AUTHORITY`, `PUBLIC_UTILITY`, `PUBLIC_COMPANY`, `OTHER_PUBLIC_BODY` |
 | `InstitutionVerification` | `SIMULATED`, `UNVERIFIED`, `VERIFIED` |
-| `MembershipRole` | `OFFICER`, `INSTITUTION_ADMIN` |
+| `MembershipRole` | `OFFICER`, `INSTITUTION_ADMIN`, `WORKER` (Phase 14.4: a field worker, no staff authority, ADR 026) |
 | `CategoryGroup` | `ROADS_TRAFFIC`, `LIGHTING`, `WASTE`, `WATER`, `PUBLIC_SPACES`, `ACCESSIBILITY`, `ENVIRONMENT`, `OTHER` |
 | `ReportStatus` | `SUBMITTED`, `UNDER_REVIEW`, `VERIFIED`, `PLANNED`, `IN_PROGRESS`, `RESOLVED`, `REJECTED`, `DUPLICATE`, `REOPENED` |
 | `ReportSeverity` | `UNASSESSED`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
@@ -113,7 +113,7 @@ Enum values are mirrored as `as const` arrays in `packages/shared/src/enums.ts`.
 | `ImageState` | `PENDING`, `ATTACHED`, `QUARANTINED` |
 | `FeedbackType` | `CONFIRMED_RESOLVED`, `NOT_RESOLVED` |
 | `FeedbackReview` | `PENDING`, `ACCEPTED`, `DECLINED` (only meaningful for `NOT_RESOLVED`) |
-| `NotificationType` | `REPORT_STATUS_CHANGED`, `REPORT_OFFICIAL_RESPONSE`, `COMMENT_REPLY`, `REPORT_ASSIGNED`, `RESOLUTION_FEEDBACK_RECEIVED`, `CONTENT_MODERATED`, `INITIATIVE_UPDATED` (P2) |
+| `NotificationType` | `REPORT_STATUS_CHANGED`, `REPORT_OFFICIAL_RESPONSE`, `COMMENT_REPLY`, `REPORT_ASSIGNED`, `RESOLUTION_FEEDBACK_RECEIVED`, `CONTENT_MODERATED`, `INITIATIVE_UPDATED` (P2), `WORK_TASK_ASSIGNED`, `WORK_TASK_SUBMITTED`, `WORK_TASK_RETURNED`, `WORK_TASK_APPROVED`, `WORK_TASK_CANCELLED` (Phase 14.4) |
 | `NewsSourceType` | `RSS`, `ATOM`, `WORLD_NEWS_API`, `DEMO` |
 | `NewsDisplayMode` | `HEADLINE_ONLY`, `HEADLINE_EXCERPT` |
 | `NewsPermissionStatus` | `NOT_REQUESTED`, `REQUESTED`, `GRANTED`, `DENIED`, `NOT_REQUIRED` |
@@ -122,6 +122,8 @@ Enum values are mirrored as `as const` arrays in `packages/shared/src/enums.ts`.
 | `FlagStatus` | `OPEN`, `ACTION_TAKEN`, `DISMISSED` |
 | `InitiativeCategory` (P2) | `CLEANUP`, `TREE_PLANTING`, `PLAYGROUND`, `PUBLIC_SPACE`, `ACCESSIBILITY`, `VOLUNTEERING`, `ENVIRONMENT`, `OTHER` |
 | `InitiativeStatus` (P2) | `OPEN`, `SCHEDULED`, `COMPLETED`, `CANCELLED` |
+| `WorkTaskState` (Phase 14.4) | `OPEN`, `SUBMITTED`, `RETURNED`, `APPROVED`, `CANCELLED` |
+| `WorkTaskCancelReason` (Phase 14.4) | `STAFF`, `WORKER_REVOKED`, `REPORT_CLOSED`, `REPORT_REASSIGNED` |
 
 ---
 
@@ -397,10 +399,11 @@ GIN reports_search_trgm          (search_text gin_trgm_ops)
 | placeholder | varchar(600) | | Base64 16 px WebP for blur-up |
 | alt_text | varchar(200) | ✓ | User description. A generated fallback is used when empty. |
 | position | smallint | | Order within the report |
-| expires_at | timestamptz | ✓ | PENDING uploads expire after 24 h |
+| expires_at | timestamptz | ✓ | PENDING uploads expire after 24 h. A field task's photos have none while the task holds them (§4.11). |
 | hidden_reason | varchar(500) | ✓ | When QUARANTINED by moderation |
+| work_task_id | uuid | ✓ | FK→work_tasks (SET NULL). Phase 14.4: a worker's completion photo, held by the task (still PENDING) until approval attaches it to the „Riješeno" history entry. CK: only `kind = 'RESOLUTION'`. |
 
-IX `(report_id, position)`; `(state, expires_at)` partial `WHERE state = 'PENDING'`; `uploader_id`. CK `(state = 'PENDING') = (report_id IS NULL)`.
+IX `(report_id, position)`; `(state, expires_at)` partial `WHERE state = 'PENDING'`; `uploader_id`; `work_task_id`. CK `(state = 'PENDING') = (report_id IS NULL)`.
 
 **`report_votes`**: one active vote per user per report.
 
@@ -666,6 +669,48 @@ The latest official reading per WAQI station and the fetch state per city (ARCHI
 | `air_quality_stations` | PK `(city_id, waqi_id)`, city_id FK (CASCADE), name (≤ 200), url ✓ (≤ 500, http(s) only, checked before it is stored), lat, lng, aqi ✓ (CK ≥ 0; null when the station has no current index), dominant_pollutant ✓, pollutants jsonb (`{ "pm25": 163, … }`, indices), attributions jsonb (`[{ name, url }]`), measured_at ✓, fetched_at |
 | `air_quality_city_states` | PK city_id (FK, CASCADE), checked_at ✓ (last successful refresh), failed_at ✓, failure ✓ (≤ 30, an error code such as `over_quota`; never a URL or the token) |
 
+### 4.11 Field work (Phase 14.4)
+
+Field workers and their tasks (ARCHITECTURE ADR 026). A worker is an `institution_memberships` row with `role = WORKER`; `granted_by_id` is the admin whose invitation was accepted. Migration `20261211120000_field_workers`.
+
+**`worker_invitations`**
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | | PK |
+| institution_id | uuid | | FK→institutions (CASCADE) |
+| email | varchar(254) | | Lowercase (CK) |
+| token_hash | char(64) | | UQ. SHA-256 of the 32-byte token; the token itself is only in the e-mail |
+| invited_by_id | uuid | | FK→users (RESTRICT) |
+| expires_at | timestamptz | | 7 days after sending |
+| accepted_at, accepted_by_id | timestamptz, uuid | ✓ | Both or neither (CK) |
+| revoked_at, revoked_by_id | timestamptz, uuid | ✓ | A re-invitation or the admin revokes it. CK: never both accepted and revoked. |
+| created_at | timestamptz | | |
+
+Partial UQ `(institution_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`: one open invitation per address. IX `(institution_id, created_at DESC)`.
+
+**`work_tasks`**
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | | PK |
+| report_id | uuid | | FK→reports (CASCADE) |
+| institution_id | uuid | | FK→institutions (RESTRICT). The institution the report was assigned to when the task was given |
+| membership_id, worker_id | uuid | | FK→institution_memberships, FK→users (RESTRICT): the worker's `WORKER` membership and user |
+| created_by_id | uuid | | FK→users (RESTRICT): the officer who gave the task |
+| instructions | varchar(1000) | | |
+| due_at | timestamptz | ✓ | |
+| state | WorkTaskState | | Default `OPEN` |
+| completion_note | varchar(1000) | ✓ | The worker's note with the photos |
+| submitted_at | timestamptz | ✓ | The latest submission. CK: set for SUBMITTED and APPROVED |
+| reviewed_by_id, reviewed_at | uuid, timestamptz | ✓ | The latest review. CK: set for RETURNED and APPROVED |
+| review_note | varchar(1000) | ✓ | Why the work was returned; kept after a later approval |
+| status_history_id | uuid | ✓ | UQ, FK→report_status_history (SET NULL): the „Riješeno" entry an approval created |
+| cancelled_at, cancelled_by_id, cancel_reason, cancel_note | | ✓ | CK: `state = 'CANCELLED'` exactly when `cancelled_at` and `cancel_reason` are set. `cancelled_by_id` is null when the system ended the task |
+| created_at, updated_at | timestamptz | | |
+
+Partial UQ `(report_id) WHERE state IN ('OPEN', 'SUBMITTED', 'RETURNED')`: one active task per report. IX `(report_id, created_at)`, `(worker_id, state)`, `(institution_id, state)`. Completion photos are `report_images` rows with `work_task_id` (§4.3).
+
 ---
 
 ## 5. Constraints and triggers added in raw SQL migrations
@@ -692,6 +737,16 @@ ALTER TABLE content_flags ADD CONSTRAINT content_flags_target_ck
 -- partial uniques
 CREATE UNIQUE INDEX report_assignments_one_active ON report_assignments (report_id) WHERE ended_at IS NULL;
 CREATE UNIQUE INDEX memberships_one_active ON institution_memberships (user_id, institution_id) WHERE revoked_at IS NULL;
+-- field work (Phase 14.4)
+CREATE UNIQUE INDEX worker_invitations_one_open ON worker_invitations (institution_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL;
+CREATE UNIQUE INDEX work_tasks_one_active ON work_tasks (report_id) WHERE state IN ('OPEN', 'SUBMITTED', 'RETURNED');
+ALTER TABLE worker_invitations ADD CONSTRAINT worker_invitations_email_lower_ck CHECK (email = lower(email));
+ALTER TABLE worker_invitations ADD CONSTRAINT worker_invitations_closed_once_ck CHECK (accepted_at IS NULL OR revoked_at IS NULL);
+ALTER TABLE worker_invitations ADD CONSTRAINT worker_invitations_accepted_ck CHECK ((accepted_at IS NULL) = (accepted_by_id IS NULL));
+ALTER TABLE work_tasks ADD CONSTRAINT work_tasks_submitted_ck CHECK (state NOT IN ('SUBMITTED', 'APPROVED') OR submitted_at IS NOT NULL);
+ALTER TABLE work_tasks ADD CONSTRAINT work_tasks_reviewed_ck CHECK (state NOT IN ('RETURNED', 'APPROVED') OR (reviewed_at IS NOT NULL AND reviewed_by_id IS NOT NULL));
+ALTER TABLE work_tasks ADD CONSTRAINT work_tasks_cancelled_ck CHECK ((state = 'CANCELLED') = (cancelled_at IS NOT NULL AND cancel_reason IS NOT NULL));
+ALTER TABLE report_images ADD CONSTRAINT report_images_work_task_kind_ck CHECK (work_task_id IS NULL OR kind = 'RESOLUTION');
 CREATE UNIQUE INDEX content_flags_one_open ON content_flags
   (reporter_id, report_id, comment_id, image_id, initiative_id, target_user_id) NULLS NOT DISTINCT
   WHERE status = 'OPEN';
@@ -780,6 +835,11 @@ So "Džemala Bijedića", "dzemala bijedica" and "Џемала Биједића" 
 | **Resolution feedback** | Check `status=RESOLVED`, the cycle and the 30-day window. Insert (UQ per cycle). Notify the assigned institution's staff if NOT_RESOLVED. | UQ |
 | **Accept reopen** | Mark the feedback ACCEPTED. Perform RESOLVED → REOPENED with `feedback_id` (same transaction as a status change). | Optimistic on both rows |
 | **Moderation hide** | Set `content_state=HIDDEN` plus the reason fields. Resolve related open flags. Quarantine the storage object (for images). Notify the author. Audit. Storage moves happen after commit, with a compensating retry job on failure. | — |
+| **Invite / accept a worker** (Phase 14.4) | Invite: revoke the open invitation to the address, insert the new one, audit; the e-mail goes out after commit. Accept: `SELECT … FROM worker_invitations WHERE token_hash=$1 FOR UPDATE`, check open, unexpired, address and verification, insert the `WORKER` membership, mark the invitation accepted, audit. | Row lock on the invitation; partial UQs on open invitations and active memberships |
+| **Give a field task** | Lock the report (`FOR UPDATE`), check the assignment, `expectedStatus` and the worker's membership, insert the task, optionally change the status to IN_PROGRESS (the status-change path), notify the worker, audit. | Report row lock; the one-active-task partial UQ → 409 |
+| **Submit a field task** | Lock the task, release photos left out, claim the new ones (`UPDATE report_images SET work_task_id=$task, expires_at=NULL, position=… WHERE id = ANY($ids) AND uploader_id=$me AND state='PENDING' AND kind='RESOLUTION' AND (unclaimed and unexpired, or already this task's)`; the count must match), set SUBMITTED, notify, audit. | Task row lock |
+| **Approve a field task** | Lock the report, then the task; check SUBMITTED; change the status to RESOLVED through the status-change path with `expectedStatus` (its evidence: the task's photos); store the history id on the task, set APPROVED, notify, audit. | Report then task row locks (the order of every status change), so a second approval sees APPROVED → 409 |
+| **Cancel field tasks** | `UPDATE work_tasks SET state='CANCELLED' … WHERE state IN (active) AND …` (by task, by report, or by membership), release their photos to the expiry purge, notify, audit. Runs inside the status change, assignment, membership revocation or account deletion that caused it. | The conditional update |
 | **Grant / revoke membership or role** | Insert or update the membership or role. Revoke the target's sessions. Audit. | Last-super-admin check inside the transaction (`SELECT … FOR UPDATE` on super admins) |
 | **Delete account** | Anonymise the user (§9). Delete sessions, tokens, notifications, saved, follows and preferences. Revoke memberships. Audit. | — |
 
@@ -794,7 +854,8 @@ All transactions use READ COMMITTED (the PostgreSQL default) with explicit locks
 | User account deletion | **Anonymise in place**: email → `deleted+{id}@deleted.invalid`, display name → "Bivši korisnik", password hash → an unusable random value, avatar removed, `status=DELETED`, `deleted_at` set. Sessions, tokens, notifications, saved reports, follows and preferences are deleted. Memberships are revoked. Reports, comments and votes stay as a civic record attributed to "Bivši korisnik" (the user may delete their own comments first). |
 | Reports | The author may soft-delete while SUBMITTED (`content_state=DELETED`). After 30 days the content is **scrubbed** (text replaced, images deleted). The row and its history remain. Moderated reports stay HIDDEN (kept for accountability, visible to the author with the reason). The application never hard-deletes report rows. |
 | Comments | An author delete blanks the body in API output and keeps the row for thread integrity. The body is purged after 30 days. A moderated comment is HIDDEN. |
-| Images | PENDING expire after 24 h and are purged. QUARANTINED stay in private storage for 30 days, then are purged. |
+| Images | PENDING expire after 24 h and are purged. QUARANTINED stay in private storage for 30 days, then are purged. A field task holds its photos without expiry; cancelling the task, or leaving a photo out of a re-submission, makes it expire at once. |
+| Worker invitations (Phase 14.4) | Kept with the institution as the record of who invited whom (accepted, revoked and expired ones too). No purge yet. |
 | Sessions / auth tokens | Purged 7 days after expiry or use. Session IPs are therefore retained ≤ ~30 days. |
 | Notifications | Read notifications are purged after 180 days |
 | News articles | Purged after 90 days (headline cache only) |
@@ -858,6 +919,7 @@ Seeds are TypeScript scripts (`apps/api/prisma/seed/`) driven by a **determinist
 | Notifications | Generated from the replayed events for demo citizens |
 | Images | Default: none. Cards use the category media placeholder. Optional: a small set of CC0/CC-BY illustrative photos with stored attribution, labelled "Ilustrativna fotografija", only after the owner approves the downloads. |
 | News | Labelled demo items per city (`is_demo`, titles prefixed with the "Demo" badge in the UI, fictional content), plus simulated official announcements: per city some in force, upcoming and ended (the notice board's groups, ARCHITECTURE §10.5) and, since Phase 14.3, one without dates. Real sources are seeded **inactive**, with verified feed URLs and their permission status. |
+| Field work (Phase 14.4, `seed/work.ts`) | Five fictional workers (`@demo.mojgrad.local`) with `WORKER` memberships in Gradska uprava, Komunalna služba, Služba za javnu rasvjetu and Služba za ceste i saobraćaj — Sarajevo, and Komunalna služba — Tuzla, granted by the institution's admin where it has one, otherwise by the Super Admin. Each gets up to two **open** tasks on its institution's most recently confirmed demo reports, given by one of its officers, with due times 2–3 days ahead and a WORK_TASK_ASSIGNED notification. No submitted, returned or approved tasks: those need completion photos, and the seed has none (ADR 026). Runs once; `--fresh` rebuilds it. |
 | Initiatives (Phase 12.1, `seed/initiatives.ts`) | 17, all `is_demo`: Sarajevo, Tuzla and Banja Luka get three each (a scheduled clean-up endorsed by the city's coordinating institution, which is `SIMULATED` so the UI shows „Simulacija"; a tree planting still collecting support; a completed playground repair), the other eight cities one volunteering initiative each. The rest show „Nije službeno odobreno". Supports (89) and sign-ups (69) are real rows of demo citizens and the counters are set from them. Organiser updates are included; no photos. Seeded only while no demo initiative exists (`--fresh` rebuilds). |
 
 **Honesty markers:** a global banner in `DEMO_MODE` ("Demo verzija — prijave, institucije i aktivnosti su simulirane"), a "Simulacija" badge on institutions, a "Simulirani podaci" footnote on report pages in demo mode, and "Demo" on demo news.

@@ -19,11 +19,13 @@ import { uploadImage, useReport } from "@/features/reports/reports-api";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { api } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { FieldWorkTab } from "@/features/work/FieldWorkTab";
 import { useAssign, useChangeStatus, useTriage, useWorkspaceContext } from "./workspace-api";
 import "@/i18n/areas/workspace";
 
 const selectClass = cn(fieldControlClasses, "h-12 px-4 pr-10 text-body");
-type Tab = "status" | "assign" | "triage" | "respond";
+export type ReportSheetTab = "status" | "assign" | "triage" | "respond" | "field";
+const TABS: readonly ReportSheetTab[] = ["status", "assign", "triage", "respond", "field"];
 
 /** Steps that can carry photos from the field (the API attaches them to the status change). */
 const EVIDENCE_KIND: Partial<Record<ReportStatus, Extract<ImageKind, "PROGRESS" | "RESOLUTION">>> = {
@@ -316,12 +318,12 @@ function TriageForm({ r }: { r: ReportDetail }) {
   );
 }
 
-/** Quick triage side sheet (DESIGN_SYSTEM §12.5): status, assignment, assessment, official reply. */
-export function ReportSheet({ number, onClose }: { number: number | null; onClose: () => void }) {
+/** Quick triage side sheet (DESIGN_SYSTEM §12.5): status, assignment, assessment, official reply, field work. */
+export function ReportSheet({ number, onClose, initialTab = "status" }: { number: number | null; onClose: () => void; initialTab?: ReportSheetTab }) {
   const { t } = useTranslation();
   const report = useReport(number ?? undefined);
   const ctx = useWorkspaceContext();
-  const [tab, setTab] = useState<Tab>("status");
+  const [tab, setTab] = useState<ReportSheetTab>(initialTab);
   const r = report.data;
   return (
     <Sheet open={number !== null} onOpenChange={(o) => !o && onClose()}>
@@ -345,8 +347,10 @@ export function ReportSheet({ number, onClose }: { number: number | null; onClos
                 </Button>
               </div>
               <p className="line-clamp-4 rounded-2xl bg-ink-50 p-4 text-body-sm whitespace-pre-line text-ink-800">{r.description}</p>
-              <div role="tablist" aria-label={t("workspace.title")} className="glass flex rounded-full p-1">
-                {(["status", "assign", "triage", "respond"] as const).map((k) => (
+              {/* Five tabs need about 320 px in one row: below that the row wraps instead of spilling out of the
+                  sheet (VA-47), and the buttons grow to fill each line. */}
+              <div role="tablist" aria-label={t("workspace.title")} className="glass flex flex-wrap gap-y-1 rounded-3xl p-1">
+                {TABS.map((k) => (
                   <button
                     key={k}
                     type="button"
@@ -354,7 +358,7 @@ export function ReportSheet({ number, onClose }: { number: number | null; onClos
                     aria-selected={tab === k}
                     onClick={() => setTab(k)}
                     className={cn(
-                      "h-9 flex-1 rounded-full px-2 text-caption font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300 sm:text-body-sm",
+                      "h-9 grow rounded-full px-2 text-caption font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300 sm:text-body-sm",
                       tab === k ? "bg-ink-900 text-white" : "text-ink-700",
                     )}
                   >
@@ -366,6 +370,7 @@ export function ReportSheet({ number, onClose }: { number: number | null; onClos
                 {tab === "status" && <StatusForm key={r.status} r={r} />}
                 {tab === "assign" && <AssignForm r={r} />}
                 {tab === "triage" && <TriageForm r={r} />}
+                {tab === "field" && <FieldWorkTab r={r} />}
                 {tab === "respond" && <Comments report={{ id: r.id, number: r.number, commentCount: r.commentCount }} canComment={r.permissions.canComment} officialInstitutionId={ctx.data?.memberships.find((m) => m.city.slug === r.city.slug)?.institution.id} />}
               </div>
             </div>

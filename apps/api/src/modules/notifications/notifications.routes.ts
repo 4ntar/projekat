@@ -15,8 +15,13 @@ function decodeCursor(raw: string): { createdAt: Date; id: string } {
   return { createdAt, id };
 }
 
+const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
+
 /** Where tapping the notification leads (relative app URL). */
 function hrefFor(type: NotificationType, reportNumber: number | null, data: Record<string, string | number | null>): string {
+  // Field tasks (Phase 14.4): the worker opens the task, staff open the report's task in the workspace.
+  const taskId = typeof data.taskId === "string" && UUID_PATTERN.test(data.taskId) ? data.taskId : null;
+  if (taskId) return data.audience === "staff" ? (reportNumber ? `/radni-prostor/radnici?prijava=${reportNumber}` : "/radni-prostor/radnici") : `/zadaci/${taskId}`;
   const initiativeId = typeof data.initiativeId === "string" && /^[0-9a-f-]{36}$/i.test(data.initiativeId) ? data.initiativeId : null;
   if (initiativeId) return type === "INITIATIVE_UPDATED" && data.kind === "update" ? `/inicijative/${initiativeId}#novosti` : `/inicijative/${initiativeId}`;
   if (!reportNumber) return "/aktivnosti";

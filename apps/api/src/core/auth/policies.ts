@@ -3,7 +3,7 @@
 // the UI never offers an action the API would refuse.
 import { FEEDBACK_WINDOW_DAYS, isInitiativeActive, isTerminal, type ContentState, type InitiativeStatus, type ReportStatus } from "@mojgrad/shared";
 import { DAY_MS } from "../time/clock.ts";
-import { hasMembership, isModerator, isStaffOf, isSuperAdmin, type Actor } from "./actor.ts";
+import { hasMembership, isModerator, isStaffOf, isSuperAdmin, workerMembershipIn, type Actor } from "./actor.ts";
 
 export interface ReportPolicyTarget {
   authorId: string;
@@ -70,6 +70,22 @@ export const isOrganizer = (a: Actor | null, i: Pick<InitiativePolicyTarget, "or
 const visibleInitiative = (i: InitiativePolicyTarget) => i.contentState === "VISIBLE";
 /** Only the endorsing institution (or a Super Admin) may change or withdraw an existing endorsement. */
 const ownsEndorsement = (a: Actor, i: EndorsementTarget) => !i.endorsedByInstitutionId || isSuperAdmin(a) || hasMembership(a, i.endorsedByInstitutionId);
+
+/**
+ * Field workers and tasks (Phase 14.4, ADR 026). Staff checks read only staff memberships, so a worker never
+ * passes them; the worker's own rules read the separate worker memberships.
+ */
+export const workPolicy = {
+  /** See an institution's workers and its tasks: the institution's staff. */
+  view: (a: Actor | null, institutionId: string): boolean => isActiveActor(a) && hasMembership(a, institutionId),
+  /** Invite and revoke workers: the institution's admins, whose own role only a Super Admin grants. */
+  manageWorkers: (a: Actor | null, institutionId: string): boolean => isActiveActor(a) && hasMembership(a, institutionId, "INSTITUTION_ADMIN"),
+  /** Give, review and cancel tasks: staff of the institution the report is assigned to. */
+  manageTasks: (a: Actor | null, institutionId: string): boolean => isActiveActor(a) && hasMembership(a, institutionId),
+  /** A worker reads and completes only their own tasks, and only while still a worker of that institution. */
+  workOn: (a: Actor | null, task: { workerId: string; institutionId: string }): boolean =>
+    isActiveActor(a) && a.userId === task.workerId && !!workerMembershipIn(a, task.institutionId),
+} as const;
 
 /** Citizen initiatives (Phase 12.1). Endorsement: staff of an institution in the city or a Super Admin (ARCHITECTURE Q12). */
 export const initiativePolicy = {

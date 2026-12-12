@@ -30,6 +30,9 @@ export function createAuthGuard(options: { mailEnabled: boolean }) {
         case "staff":
           if (actor.memberships.length === 0) throw forbidden();
           return next();
+        case "worker":
+          if (actor.workerMemberships.length === 0) throw forbidden();
+          return next();
         case "moderator":
           if (actor.role !== "MODERATOR" && actor.role !== "SUPER_ADMIN") throw forbidden();
           return next();

@@ -1,4 +1,4 @@
-import type { MembershipRole, UserRole, UserStatus } from "@mojgrad/shared";
+import type { StaffMembershipRole, UserRole, UserStatus } from "@mojgrad/shared";
 
 /** An active institution membership, flattened with the institution's city (staff scope). */
 export interface ActorMembership {
@@ -7,8 +7,17 @@ export interface ActorMembership {
   institutionSlug: string;
   institutionName: string;
   cityId: string;
-  role: MembershipRole;
+  role: StaffMembershipRole;
   departmentId: string | null;
+}
+
+/** An active field-worker membership (Phase 14.4, ADR 026): tasks only, never staff authority. */
+export interface ActorWorkerMembership {
+  membershipId: string;
+  institutionId: string;
+  institutionSlug: string;
+  institutionName: string;
+  cityId: string;
 }
 
 /** The authenticated principal for one request (docs/SECURITY.md §5). */
@@ -19,7 +28,9 @@ export interface Actor {
   status: UserStatus;
   emailVerified: boolean;
   displayName: string;
+  /** Staff memberships (OFFICER, INSTITUTION_ADMIN). Worker memberships are kept apart, so no staff check ever counts them. */
   memberships: ActorMembership[];
+  workerMemberships: ActorWorkerMembership[];
   /** Cities in which the actor has staff authority (derived from memberships). */
   staffCityIds: string[];
 }
@@ -29,7 +40,10 @@ export const isModerator = (a: Actor | null): boolean =>
   a?.role === "MODERATOR" || a?.role === "SUPER_ADMIN";
 export const isStaffOf = (a: Actor | null, cityId: string): boolean =>
   !!a && a.staffCityIds.includes(cityId);
-export const hasMembership = (a: Actor | null, institutionId: string, role?: MembershipRole): boolean =>
+export const hasMembership = (a: Actor | null, institutionId: string, role?: StaffMembershipRole): boolean =>
   !!a && a.memberships.some((m) => m.institutionId === institutionId && (!role || m.role === role));
 export const isPrivileged = (a: Pick<Actor, "role" | "memberships">): boolean =>
   a.role !== "CITIZEN" || a.memberships.length > 0;
+/** The actor's active worker membership in the institution, if any. */
+export const workerMembershipIn = (a: Actor | null, institutionId: string): ActorWorkerMembership | undefined =>
+  a?.workerMemberships.find((m) => m.institutionId === institutionId);

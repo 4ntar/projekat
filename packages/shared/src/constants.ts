@@ -26,10 +26,16 @@ export const LIMITS = {
   initiativeGoal: { min: 10, max: 300 },
   initiativeUpdate: { min: 3, max: 2000 },
   imagesPerInitiative: 4,
+  workTaskInstructions: { min: 3, max: 1000 },
+  workTaskNote: { max: 1000 },
+  workTaskReturnNote: { min: 3, max: 1000 },
+  workTaskImages: { min: 1, max: 3 },
 } as const;
 
 export const FEEDBACK_WINDOW_DAYS = 30;
 export const PENDING_UPLOAD_TTL_HOURS = 24;
+/** A worker invitation link works once, for this many days (Phase 14.4). */
+export const WORKER_INVITATION_TTL_DAYS = 7;
 export const KPI_MIN_N = 5;
 export const DEFAULT_TIMEZONE = "Europe/Sarajevo";
 
@@ -39,7 +45,7 @@ export const RESERVED_CITY_SLUGS: readonly string[] = [
   "zaboravljena-lozinka", "nova-lozinka", "potvrda-emaila", "aktivnosti", "profil",
   "korisnici", "postavke", "privatnost", "uslovi-koristenja", "izvori-podataka",
   "institucije", "inicijative", "radni-prostor", "moderacija", "admin",
-  "zabranjen-pristup", "offline", "dev", "api", "media", "assets",
+  "zabranjen-pristup", "offline", "dev", "api", "media", "assets", "zadaci", "pozivnica",
 ];
 
 /**

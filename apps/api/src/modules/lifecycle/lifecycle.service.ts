@@ -4,6 +4,7 @@
 import {
   allowedTransitions,
   canTransition,
+  reportAcceptsWork,
   transitionRequirements,
   type ChangeStatusBody,
   type ReportDetail,
@@ -18,8 +19,17 @@ import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../
 import { cleanUserText } from "../../core/text/user-text.ts";
 import { recordAudit } from "../audit/audit.ts";
 import { createReportViews } from "../reports/reports.views.ts";
+import { cancelReportWorkTasks } from "../work/work.cancel.ts";
 
 type Meta = { requestId: string; ip: string | undefined };
+
+/** How a status change made for another flow differs from the officer's own (field work, Phase 14.4). */
+export interface StatusChangeOptions {
+  /** The institution recorded on the history entry (default: the actor's acting institution). */
+  institutionId?: string;
+  /** Attach this task's completion photos to the new entry; the task itself is not cancelled by the change. */
+  workTaskId?: string;
+}
 
 export function createLifecycleService(deps: AppDeps) {
   const { db, clock, config } = deps;
@@ -79,77 +89,97 @@ export function createLifecycleService(deps: AppDeps) {
     });
   }
 
+  /**
+   * Changes the status inside the caller's transaction (docs/API_DESIGN.md §7): the officer's own change and the
+   * approval of field work share every check, the history entry, the notifications and the audit entry.
+   */
+  async function changeStatusInTx(tx: DbClient, actor: Actor, reportId: string, body: ChangeStatusBody, meta: Meta, opts: StatusChangeOptions = {}): Promise<{ historyId: string }> {
+    const now = clock.now();
+    const r = await lockForStaff(tx, actor, reportId);
+    if (r.status !== body.expectedStatus) {
+      throw conflict("REPORT_STATUS_CONFLICT", "Status se u međuvremenu promijenio. Osvježi prijavu i pokušaj ponovo.", { currentStatus: r.status });
+    }
+    const to = body.toStatus;
+    if (!canTransition(r.status, to)) {
+      throw conflict("REPORT_INVALID_TRANSITION", "Ova promjena statusa nije dozvoljena.", { allowed: allowedTransitions(r.status) });
+    }
+    const req = transitionRequirements(r.status, to);
+    const reason = body.reason ? cleanUserText(body.reason, { multiline: true }) || null : null;
+    if (req.reasonRequired && !reason) {
+      throw badRequest("REASON_REQUIRED", "Za ovu promjenu je potrebno obrazloženje.", [{ path: "reason", code: "required", message: "Napiši obrazloženje." }]);
+    }
+    let duplicateOfId: string | null = null;
+    if (req.duplicateTargetRequired) {
+      const target = body.duplicateOfId
+        ? await tx.report.findUnique({ where: { id: body.duplicateOfId }, select: { id: true, cityId: true, status: true, contentState: true } })
+        : null;
+      if (!target || target.id === r.id || target.cityId !== r.cityId || target.status === "DUPLICATE" || target.contentState !== "VISIBLE") {
+        throw unprocessable("DUPLICATE_TARGET_INVALID", "Izvorna prijava mora biti druga vidljiva prijava iz istog grada.", [
+          { path: "duplicateOfId", code: "invalid", message: "Odaberi drugu prijavu iz istog grada." },
+        ]);
+      }
+      duplicateOfId = target.id;
+    }
+    const institutionId = opts.institutionId ?? actingInstitution(actor, r.cityId, r.assignments.map((a) => a.institutionId));
+    const history = await tx.reportStatusHistory.create({
+      data: { reportId: r.id, fromStatus: r.status, toStatus: to, changedById: actor.userId, institutionId, reason, isPublic: body.isPublic ?? true, createdAt: now },
+      select: { id: true },
+    });
+    if (body.evidenceImageIds?.length) {
+      const claimed = await tx.$executeRaw`
+        UPDATE report_images
+        SET report_id = ${r.id}::uuid, status_history_id = ${history.id}::uuid, state = 'ATTACHED', expires_at = NULL, updated_at = ${now}
+        WHERE id = ANY(${body.evidenceImageIds}::uuid[]) AND uploader_id = ${actor.userId}::uuid AND state = 'PENDING'
+          AND report_id IS NULL AND kind IN ('PROGRESS', 'RESOLUTION') AND expires_at > ${now}`;
+      if (claimed !== body.evidenceImageIds.length) {
+        throw unprocessable("PENDING_IMAGE_INVALID", "Neka fotografija nije dostupna. Dodaj je ponovo.");
+      }
+    }
+    if (opts.workTaskId) {
+      // A worker's approved completion photos join the „Riješeno" entry (they stay linked to their task).
+      await tx.$executeRaw`
+        UPDATE report_images
+        SET report_id = ${r.id}::uuid, status_history_id = ${history.id}::uuid, state = 'ATTACHED', updated_at = ${now}
+        WHERE work_task_id = ${opts.workTaskId}::uuid AND state = 'PENDING' AND report_id IS NULL`;
+    }
+    await tx.report.update({
+      where: { id: r.id },
+      data: {
+        status: to,
+        statusChangedAt: now,
+        ...(r.firstResponseAt ? {} : { firstResponseAt: now }),
+        // resolution_cycle counts resolutions (docs/DATABASE_DESIGN.md: "incremented on every RESOLVED");
+        // feedback is once per user and cycle.
+        ...(to === "RESOLVED" ? { resolvedAt: now, resolutionCycle: { increment: 1 } } : {}),
+        ...(to === "REOPENED" ? { resolvedAt: null } : {}),
+        ...(to === "DUPLICATE" ? { duplicateOfId } : r.status === "DUPLICATE" ? { duplicateOfId: null } : {}),
+        ...(body.estimatedResolutionAt ? { estimatedResolutionAt: new Date(body.estimatedResolutionAt) } : {}),
+      },
+    });
+    // Field work fits only a report that can still be resolved; elsewhere its active task ends (ADR 026).
+    if (!reportAcceptsWork(to)) {
+      await cancelReportWorkTasks(tx, { reportId: r.id, reason: "REPORT_CLOSED", actor, now, exceptTaskId: opts.workTaskId, meta });
+    }
+    await notifyStatus(tx, r, actor.userId, history.id, r.status, to, institutionId);
+    await recordAudit(tx, {
+      action: "report.status_changed",
+      entityType: "report",
+      entityId: r.id,
+      actor,
+      cityId: r.cityId,
+      institutionId,
+      metadata: { from: r.status, to, isPublic: body.isPublic ?? true },
+      requestId: meta.requestId,
+      ip: meta.ip,
+    });
+    return { historyId: history.id };
+  }
+
   return {
+    changeStatusInTx,
+
     async changeStatus(actor: Actor, reportId: string, body: ChangeStatusBody, meta: Meta): Promise<ReportDetail> {
-      const now = clock.now();
-      await db.$transaction(async (tx) => {
-        const r = await lockForStaff(tx, actor, reportId);
-        if (r.status !== body.expectedStatus) {
-          throw conflict("REPORT_STATUS_CONFLICT", "Status se u međuvremenu promijenio. Osvježi prijavu i pokušaj ponovo.", { currentStatus: r.status });
-        }
-        const to = body.toStatus;
-        if (!canTransition(r.status, to)) {
-          throw conflict("REPORT_INVALID_TRANSITION", "Ova promjena statusa nije dozvoljena.", { allowed: allowedTransitions(r.status) });
-        }
-        const req = transitionRequirements(r.status, to);
-        const reason = body.reason ? cleanUserText(body.reason, { multiline: true }) || null : null;
-        if (req.reasonRequired && !reason) {
-          throw badRequest("REASON_REQUIRED", "Za ovu promjenu je potrebno obrazloženje.", [{ path: "reason", code: "required", message: "Napiši obrazloženje." }]);
-        }
-        let duplicateOfId: string | null = null;
-        if (req.duplicateTargetRequired) {
-          const target = body.duplicateOfId
-            ? await tx.report.findUnique({ where: { id: body.duplicateOfId }, select: { id: true, cityId: true, status: true, contentState: true } })
-            : null;
-          if (!target || target.id === r.id || target.cityId !== r.cityId || target.status === "DUPLICATE" || target.contentState !== "VISIBLE") {
-            throw unprocessable("DUPLICATE_TARGET_INVALID", "Izvorna prijava mora biti druga vidljiva prijava iz istog grada.", [
-              { path: "duplicateOfId", code: "invalid", message: "Odaberi drugu prijavu iz istog grada." },
-            ]);
-          }
-          duplicateOfId = target.id;
-        }
-        const institutionId = actingInstitution(actor, r.cityId, r.assignments.map((a) => a.institutionId));
-        const history = await tx.reportStatusHistory.create({
-          data: { reportId: r.id, fromStatus: r.status, toStatus: to, changedById: actor.userId, institutionId, reason, isPublic: body.isPublic ?? true, createdAt: now },
-          select: { id: true },
-        });
-        if (body.evidenceImageIds?.length) {
-          const claimed = await tx.$executeRaw`
-            UPDATE report_images
-            SET report_id = ${r.id}::uuid, status_history_id = ${history.id}::uuid, state = 'ATTACHED', expires_at = NULL, updated_at = ${now}
-            WHERE id = ANY(${body.evidenceImageIds}::uuid[]) AND uploader_id = ${actor.userId}::uuid AND state = 'PENDING'
-              AND report_id IS NULL AND kind IN ('PROGRESS', 'RESOLUTION') AND expires_at > ${now}`;
-          if (claimed !== body.evidenceImageIds.length) {
-            throw unprocessable("PENDING_IMAGE_INVALID", "Neka fotografija nije dostupna. Dodaj je ponovo.");
-          }
-        }
-        await tx.report.update({
-          where: { id: r.id },
-          data: {
-            status: to,
-            statusChangedAt: now,
-            ...(r.firstResponseAt ? {} : { firstResponseAt: now }),
-            // resolution_cycle counts resolutions (docs/DATABASE_DESIGN.md: "incremented on every RESOLVED");
-            // feedback is once per user and cycle.
-            ...(to === "RESOLVED" ? { resolvedAt: now, resolutionCycle: { increment: 1 } } : {}),
-            ...(to === "REOPENED" ? { resolvedAt: null } : {}),
-            ...(to === "DUPLICATE" ? { duplicateOfId } : r.status === "DUPLICATE" ? { duplicateOfId: null } : {}),
-            ...(body.estimatedResolutionAt ? { estimatedResolutionAt: new Date(body.estimatedResolutionAt) } : {}),
-          },
-        });
-        await notifyStatus(tx, r, actor.userId, history.id, r.status, to, institutionId);
-        await recordAudit(tx, {
-          action: "report.status_changed",
-          entityType: "report",
-          entityId: r.id,
-          actor,
-          cityId: r.cityId,
-          institutionId,
-          metadata: { from: r.status, to, isPublic: body.isPublic ?? true },
-          requestId: meta.requestId,
-          ip: meta.ip,
-        });
-      });
+      await db.$transaction((tx) => changeStatusInTx(tx, actor, reportId, body, meta));
       return detailOf(reportId, actor);
     },
 
@@ -188,6 +218,8 @@ export function createLifecycleService(deps: AppDeps) {
           if (!d) throw unprocessable("VALIDATION_FAILED", "Odjel ne pripada toj instituciji.", [{ path: "departmentId", code: "invalid", message: "Odaberi odjel te institucije." }]);
         }
         await tx.reportAssignment.updateMany({ where: { reportId: r.id, endedAt: null }, data: { endedAt: now, endedById: actor.userId } });
+        // Another institution's field task cannot continue on a report it no longer holds (ADR 026).
+        await cancelReportWorkTasks(tx, { reportId: r.id, reason: "REPORT_REASSIGNED", actor, now, keepInstitutionId: inst.id, meta });
         const a = await tx.reportAssignment.create({
           data: {
             reportId: r.id,
@@ -214,8 +246,10 @@ export function createLifecycleService(deps: AppDeps) {
     async unassign(actor: Actor, reportId: string, meta: Meta) {
       await db.$transaction(async (tx) => {
         const r = await lockForStaff(tx, actor, reportId);
-        const { count } = await tx.reportAssignment.updateMany({ where: { reportId: r.id, endedAt: null }, data: { endedAt: clock.now(), endedById: actor.userId } });
+        const now = clock.now();
+        const { count } = await tx.reportAssignment.updateMany({ where: { reportId: r.id, endedAt: null }, data: { endedAt: now, endedById: actor.userId } });
         if (!count) throw conflict("ASSIGNMENT_CONFLICT", "Prijava nije dodijeljena.");
+        await cancelReportWorkTasks(tx, { reportId: r.id, reason: "REPORT_REASSIGNED", actor, now, meta });
         await recordAudit(tx, { action: "report.unassigned", entityType: "report", entityId: r.id, actor, cityId: r.cityId, requestId: meta.requestId, ip: meta.ip });
       });
     },

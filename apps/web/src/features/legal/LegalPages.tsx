@@ -76,6 +76,7 @@ export function PrivacyComponent() {
       <section>
         <h2>Ko vidi tvoje podatke</h2>
         <p>E-mail adresu ne prikazujemo javno. Javno su vidljivi ime za prikaz (ako je profil javan), prijave i komentari. Službe vide prijave dodijeljene njima.</p>
+        <p>Ako si terenski radnik neke službe, njeni službenici vide tvoje ime za prikaz i tvoje zadatke. Fotografije završenog posla postaju javne uz rješenje prijave tek kad ih službenik odobri, i to bez tvog imena.</p>
       </section>
       <section>
         <h2>Tvoja prava</h2>
