@@ -11,6 +11,9 @@ export const ACCOUNTS = {
   admin: "admin@demo.mojgrad.local",
   /** A field worker of Gradska uprava Sarajevo with seeded open tasks (Phase 14.4). */
   worker: "haris.kapetanovic@demo.mojgrad.local",
+  /** City leadership of Gradska uprava Sarajevo, and a municipal leader of Centar (Phase 14.5). */
+  leader: "jasna.catic@demo.mojgrad.local",
+  municipalLeader: "emir.hadziselimovic@demo.mojgrad.local",
 } as const;
 
 export const test = base.extend<{ externalRequests: string[]; cspViolations: string[] }>({

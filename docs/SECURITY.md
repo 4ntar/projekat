@@ -94,7 +94,7 @@ All data that crosses into the API (request bodies, uploaded files, feed XML, ge
 | Token | 32 random bytes (`crypto.randomBytes`), base64url in the cookie; SHA-256 hex stored in `sessions.token_hash` |
 | Cookie | `__Host-mg_session`; `HttpOnly; Secure; SameSite=Lax; Path=/`. Persistent (`Max-Age`) only with "Zapamti me". |
 | Citizen timeouts | Remember-me: idle 14 days, absolute 30 days. Without: idle 12 h, absolute 7 days (browser-session cookie). |
-| Privileged timeouts (staff, moderator, admin) | Idle **4 h**, absolute **12 h**. Remember-me not offered. Field workers (`WORKER` memberships, ADR 026) hold no staff authority, so they get the citizen timeouts. |
+| Privileged timeouts (staff, moderator, admin) | Idle **4 h**, absolute **12 h**. Remember-me not offered. Field workers (`WORKER` memberships, ADR 026) and city leadership (`LEADERSHIP`, ADR 027) hold no staff authority, so they get the citizen timeouts. |
 | Sliding | `last_seen_at` / `idle_expires_at` refreshed at most every 5 min |
 | Rotation | New session on login (the old one, if presented, is revoked). Membership or role change revokes **all** of the target's sessions (except a worker membership accepted or removed in the field-work flow, which changes no authority or timeout: §5.2, ADR 026). Password change revokes all others. Reset revokes all. |
 | Limits | ≤ 10 active sessions per user (the oldest is revoked) |
@@ -183,6 +183,7 @@ OpenID Connect authorization-code flow with PKCE, next to e-mail and password (b
 - **RBAC:** `User.role ∈ {CITIZEN, MODERATOR, SUPER_ADMIN}`.
 - **Scoped capabilities (ABAC):** active `InstitutionMembership` rows give `OFFICER` or `INSTITUTION_ADMIN` on an institution, which implies staff scope over `institution.cityId`.
 - **Field workers (Phase 14.4, ADR 026):** a `WORKER` membership gives **no** staff scope. The actor keeps worker memberships in their own list (`workerMemberships`), so `memberships`, `staffCityIds` and every staff check ignore them. A worker reads and completes only their own tasks, and only while the membership is active.
+- **City leadership (Phase 14.5, ADR 027):** a `LEADERSHIP` membership gives **no** staff scope either; the actor keeps it in `leadershipMemberships`. It adds one read: `leadershipPolicy.viewCity`, the city overview of a city where the actor holds it (a Super Admin: any city). The overview is aggregate numbers only (no report content, no names), `Cache-Control: private, no-store`. Only the session classifier and `auth.service` read membership roles; both list the staff roles explicitly (`STAFF_MEMBERSHIP_ROLES`), so a new role never becomes staff by default.
 - **Ownership:** author or uploader checks for edits, deletes and attachments.
 - **State conditions:** e.g. edit only while SUBMITTED, vote only on non-terminal statuses, feedback only on RESOLVED within 30 days.
 
@@ -213,6 +214,7 @@ export const policies = {
 - Staff mutations derive `cityId` from the report row, not from request input.
 - Role and membership changes: Super Admin only (P0). Never self-service. Cannot change one's own role. The last Super Admin cannot be demoted (checked under a row lock).
 - **The one exception (ADR 026):** an `INSTITUTION_ADMIN` may also grant the `WORKER` role of their own institution, by an e-mail invitation that the invitee accepts with a signed-in account whose verified e-mail is the invited address. The admin's own role still comes only from a Super Admin. Admins and Super Admins can revoke workers; revoking cancels the worker's active tasks. Access ends with the next request, because the actor is rebuilt from the active memberships on every request. A worker membership changes neither authority nor session timeouts, so accepting or losing one through the invitation flow keeps the person's sessions; a grant or revocation by a Super Admin in `/admin` revokes them, as for every membership.
+- LEADERSHIP is granted only by a Super Admin, and only in a city administration, municipality or district government (`LEADERSHIP_INSTITUTION_TYPES`; 422 otherwise). An institution admin cannot grant it.
 - `workPolicy` (field work): `view` (the institution's staff see its workers and tasks), `manageWorkers` (its admins invite and revoke), `manageTasks` (staff of the institution the report is assigned to give, review and cancel tasks), `workOn` (the task's own worker, while still a worker of that institution). Task lookups load the row first and answer 404 to anyone the policy refuses, so task ids cannot be probed.
 
 ### 5.3 Response shaping

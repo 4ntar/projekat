@@ -9,6 +9,7 @@ import {
   auditLogQuerySchema,
   grantMembershipBodySchema,
   INSTITUTION_VERIFICATIONS,
+  LEADERSHIP_INSTITUTION_TYPES,
   memberSchema,
   pageMetaSchema,
   REPORT_STATUSES,
@@ -21,7 +22,7 @@ import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
 import { verifyPassword } from "../../core/auth/password.ts";
 import { revokeAllSessions } from "../../core/auth/session.ts";
-import { badRequest, conflict, forbidden, notFound } from "../../core/errors/app-error.ts";
+import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../core/errors/app-error.ts";
 import { defineRoute, type HandlerContext } from "../../core/http/define-route.ts";
 import { envelope, problems } from "../../core/http/responses.ts";
 import { DAY_MS } from "../../core/time/clock.ts";
@@ -54,7 +55,7 @@ export function adminRoutes(deps: AppDeps) {
     if (actor.userId === userId) throw forbidden(`Ne možeš ${what} vlastiti nalog.`);
   };
   async function institutionBySlug(slug: string) {
-    const inst = await db.institution.findUnique({ where: { slug }, select: { id: true, cityId: true, name: true } });
+    const inst = await db.institution.findUnique({ where: { slug }, select: { id: true, cityId: true, name: true, type: true } });
     if (!inst) throw notFound("Institucija nije pronađena.");
     return inst;
   }
@@ -306,6 +307,15 @@ export function adminRoutes(deps: AppDeps) {
       responses: { 201: { description: "Granted", schema: envelope(z.strictObject({ membershipId: z.uuid() })) }, ...problems(400, 401, 403, 404, 409, 422) },
       handler: async (ctx) => {
         const inst = await institutionBySlug(ctx.params.slug);
+        // Leadership (ADR 027) belongs to a city administration, a municipality or a district government, and has no department.
+        if (ctx.body.role === "LEADERSHIP") {
+          if (!(LEADERSHIP_INSTITUTION_TYPES as readonly string[]).includes(inst.type)) {
+            throw unprocessable("LEADERSHIP_NOT_ALLOWED", "Rukovodstvo se dodjeljuje samo u gradskoj upravi, općini ili vladi distrikta.");
+          }
+          if (ctx.body.departmentId) {
+            throw badRequest("VALIDATION_FAILED", "Rukovodstvo nema odjel.", [{ path: "departmentId", code: "invalid", message: "Za rukovodstvo ne biraj odjel." }]);
+          }
+        }
         const user = await db.user.findUnique({ where: { email: ctx.body.userEmail }, select: { id: true, status: true } });
         if (!user || user.status !== "ACTIVE") throw notFound("Aktivan korisnik s tom e-mail adresom ne postoji.");
         if (ctx.body.departmentId) {

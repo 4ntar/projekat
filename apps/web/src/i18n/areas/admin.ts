@@ -21,7 +21,7 @@ export const admin = {
     superAdmins: "Super admini",
   },
   roles: { CITIZEN: "Građanin", MODERATOR: "Moderator", SUPER_ADMIN: "Super admin" },
-  memberRoles: { OFFICER: "Službenik", INSTITUTION_ADMIN: "Administrator institucije", WORKER: "Terenski radnik" },
+  memberRoles: { OFFICER: "Službenik", INSTITUTION_ADMIN: "Administrator institucije", WORKER: "Terenski radnik", LEADERSHIP: "Rukovodstvo" },
   userStatus: { ACTIVE: "Aktivan", SUSPENDED: "Suspendovan", DELETED: "Obrisan" },
   verification: { SIMULATED: "Simulacija", UNVERIFIED: "Nepotvrđena", VERIFIED: "Potvrđena" },
   users: {

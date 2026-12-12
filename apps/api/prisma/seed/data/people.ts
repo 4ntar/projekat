@@ -24,6 +24,15 @@ export interface SeedWorker {
   institution: string; // institution slug
 }
 
+/** City or municipal leadership (Phase 14.5, ADR 027): reads the city overview, no staff authority. */
+export interface SeedLeader {
+  email: string;
+  name: string;
+  city: string;
+  institution: string; // institution slug: a city administration, a municipality or a district government
+  title: string;
+}
+
 export const SEED_ADMINS = [
   { email: `admin@${DEMO_DOMAIN}`, name: "Selma Hadžić", role: "SUPER_ADMIN" as const, city: "sarajevo" },
   { email: `moderator@${DEMO_DOMAIN}`, name: "Nermin Kovač", role: "MODERATOR" as const, city: "tuzla" },
@@ -73,6 +82,12 @@ export const SEED_WORKERS: SeedWorker[] = [
   { email: `dario.perkovic@${DEMO_DOMAIN}`, name: "Dario Perković", city: "sarajevo", institution: "sluzba-za-javnu-rasvjetu-sarajevo" },
   { email: `nermin.colic@${DEMO_DOMAIN}`, name: "Nermin Čolić", city: "sarajevo", institution: "sluzba-za-ceste-i-saobracaj-sarajevo" },
   { email: `amar.salkic@${DEMO_DOMAIN}`, name: "Amar Salkić", city: "tuzla", institution: "komunalna-sluzba-tuzla" },
+];
+
+// One city-wide and one municipal leader, both granted by the Super Admin (only a Super Admin grants LEADERSHIP).
+export const SEED_LEADERS: SeedLeader[] = [
+  { email: `jasna.catic@${DEMO_DOMAIN}`, name: "Jasna Ćatić", city: "sarajevo", institution: "gradska-uprava-sarajevo", title: "Kabinet gradonačelnika" },
+  { email: `emir.hadziselimovic@${DEMO_DOMAIN}`, name: "Emir Hadžiselimović", city: "sarajevo", institution: "opcinske-sluzbe-centar", title: "Kabinet načelnika općine" },
 ];
 
 const CITIZENS_BY_CITY: Record<string, string[]> = {

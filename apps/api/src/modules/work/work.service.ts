@@ -1,4 +1,4 @@
-// Field workers and their tasks (Phase 14.4, docs/API_DESIGN.md §5.20, ARCHITECTURE ADR 026).
+// Field workers and their tasks (Phase 14.4, docs/API_DESIGN.md §5.19, ARCHITECTURE ADR 026).
 // An institution admin invites workers by e-mail; officers of the report's assigned institution give them tasks;
 // the worker sends one to three photos of the finished work; an officer approves it (the report is resolved
 // through the normal lifecycle, the photos join the „Riješeno" entry) or sends it back with a note.
@@ -9,6 +9,7 @@ import {
   isActiveWorkTask,
   LIMITS,
   reportAcceptsWork,
+  STAFF_MEMBERSHIP_ROLES,
   WORKER_INVITATION_TTL_DAYS,
   workStartsProgress,
   type ApproveWorkTaskBody,
@@ -24,6 +25,7 @@ import {
   type WorkerInvitationBody,
   type WorkerInvitationPreview,
   type WorkTask,
+  type WorkSummary,
   type WorkTaskState,
 } from "@mojgrad/shared";
 import type { AppDeps } from "../../app.ts";
@@ -442,6 +444,34 @@ export function createWorkService(deps: AppDeps) {
       };
     },
 
+    /** The command centre's field-work card: active tasks of the actor's institutions in one city (Phase 14.5). */
+    async summary(actor: Actor, cityId: string): Promise<WorkSummary | null> {
+      const institutionIds = actor.memberships.filter((m) => m.cityId === cityId).map((m) => m.institutionId);
+      if (!institutionIds.length) return null;
+      const [workerCount, groups] = await Promise.all([
+        db.institutionMembership.count({ where: { institutionId: { in: institutionIds }, role: "WORKER", revokedAt: null, user: { status: "ACTIVE" } } }),
+        db.workTask.groupBy({ by: ["membershipId", "state"], where: { institutionId: { in: institutionIds }, state: { in: ACTIVE } }, _count: { _all: true } }),
+      ]);
+      if (workerCount === 0 && groups.length === 0) return null;
+      const members = await db.institutionMembership.findMany({
+        where: { id: { in: [...new Set(groups.map((g) => g.membershipId))] } },
+        select: { id: true, user: { select: { displayName: true } }, institution: { select: { name: true } } },
+      });
+      const byId = new Map(members.map((m) => [m.id, { membershipId: m.id, displayName: m.user.displayName, institutionName: m.institution.name, submitted: 0, open: 0, returned: 0 }]));
+      const totals = { submitted: 0, open: 0, returned: 0 };
+      for (const g of groups) {
+        const key = g.state === "SUBMITTED" ? "submitted" : g.state === "RETURNED" ? "returned" : "open";
+        totals[key] += g._count._all;
+        const w = byId.get(g.membershipId);
+        if (w) w[key] += g._count._all;
+      }
+      // Work waiting for review first, then the most to do; names break ties.
+      const workers = [...byId.values()].sort(
+        (a, b) => b.submitted - a.submitted || b.open + b.returned - (a.open + a.returned) || a.displayName.localeCompare(b.displayName, "bs"),
+      );
+      return { ...totals, workers };
+    },
+
     async workspaceTasks(actor: Actor, query: { city?: string | undefined; state?: WorkTaskState | undefined }): Promise<WorkTask[]> {
       const city = query.city ? await db.city.findUnique({ where: { slug: query.city }, select: { id: true } }) : null;
       if (query.city && !city) throw notFound("Grad nije pronađen.");
@@ -689,7 +719,7 @@ export function createWorkService(deps: AppDeps) {
         // The officer who gave the task (and the one who sent it back) review it; if neither is staff there any more, all its staff.
         const named = [...new Set([task.createdById, task.reviewedById].filter((u): u is string => !!u))];
         const staff = await tx.institutionMembership.findMany({
-          where: { institutionId: task.institutionId, revokedAt: null, role: { not: "WORKER" } },
+          where: { institutionId: task.institutionId, revokedAt: null, role: { in: [...STAFF_MEMBERSHIP_ROLES] } },
           select: { userId: true },
         });
         const staffIds = new Set(staff.map((s) => s.userId));

@@ -139,10 +139,13 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | Invite or remove field workers | — | — | — | — | — | ○ own institution | — | ○ through `/admin` memberships |
 | Give, return, approve or cancel a field task | — | — | — | ○ staff of the institution the report is assigned to | — | ○ same as staff | — | — |
 | Accept a worker invitation | — | ○ signed in with the invited address, verified | ○ | ○ | ○ | ○ | ○ | ○ |
+| Read the city overview (`/leadership/cities/:citySlug/overview`, Phase 14.5) | — | — | — | — | — | — | — | ✓ any city (read-only) |
 
 In the initiative rows "Author" means the organiser.
 
 A **field worker** (`WORKER` membership, ADR 026) has a citizen's rights, plus their own tasks: read them and send completion photos (`/users/me/work-tasks*`). Nobody else can, a Super Admin included, and a worker has none of the staff rights above.
+
+**City leadership** (`LEADERSHIP` membership, ADR 027) has a citizen's rights, plus one read: the city overview of the cities where it holds the role (§5.20). It has none of the staff rights above: no workspace, no triage, no official response, no assignment. Only a Super Admin grants it, and only in a city administration, a municipality or a district government (`LEADERSHIP_INSTITUTION_TYPES`); `POST /institutions/:slug/members` answers 422 `LEADERSHIP_NOT_ALLOWED` for any other institution and 400 when a department is given.
 
 "Citizen" write actions (create report, vote, comment, flag, resolution feedback, start, support or join an initiative) require a **verified e-mail** whenever a mail driver is configured (`SECURITY.md` §3.4). Unverified accounts can browse, follow and save.
 
@@ -153,7 +156,7 @@ Super Admin is **not** implicitly city staff: lifecycle actions require a member
 - editing institution profiles and departments;
 - institution admins managing members (P1);
 - Super Admin management of cities, units, categories and news sources;
-- Super Admin reads of the workspace. Today every workspace route needs a membership, also for a Super Admin.
+- Super Admin reads of the staff workspace (queue, overview, map). Every workspace route needs a staff membership, also for a Super Admin; a Super Admin reads a city through the city overview instead (§5.20, Phase 14.5).
 
 What is built is pinned route by route in `apps/api/test/authz/matrix.ts` (`TESTING.md` §4.3).
 
@@ -246,7 +249,7 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 | PATCH | `/institutions/:slug` | Inst. admin, SA | Public profile fields only (verification is SA-only via `/admin`) | P1 |
 | GET / POST / PATCH | `/institutions/:slug/departments[/:id]` | Inst. admin, SA | Department management | P1 |
 | GET | `/institutions/:slug/members` | Inst. admin, SA | Members list | P0 (SA) / P1 |
-| POST | `/institutions/:slug/members` | SA (P0), Inst. admin (P1) | `{ userEmail, role, departmentId?, title? }`. The user must exist. Audited. Target sessions revoked. | P0 |
+| POST | `/institutions/:slug/members` | SA (P0), Inst. admin (P1) | `{ userEmail, role, departmentId?, title? }`, `role` one of OFFICER, INSTITUTION_ADMIN, WORKER, LEADERSHIP. The user must exist. Audited. Target sessions revoked. LEADERSHIP (ADR 027): only in a city administration, municipality or district government (else 422 `LEADERSHIP_NOT_ALLOWED`), never with a department (400) | P0 |
 | PATCH / DELETE | `/institutions/:slug/members/:membershipId` | SA, Inst. admin (P1) | Change role/department or revoke | P0 |
 | GET | `/institutions/:slug/announcements` | — | Published announcements (same visibility rules as the feed, max 20) | P1 |
 | POST / PATCH | `/institutions/:slug/announcements[/:id]` | Staff of the institution (membership; a Super Admin without one gets 403) | Create (`publish` defaults to false = draft), edit, publish (`published: true`, audited `announcement.published`) or take down (`published: false`). Validity window checked on both sides. | P1 |
@@ -344,9 +347,9 @@ Owner decision Q4 (2026-11-29): external feeds (RSS/Atom, World News API) stay o
 | Method | Path | Auth | Description | Pri |
 |---|---|---|---|---|
 | GET | `/workspace/context` | Staff | Memberships, cities, institutions, departments the actor can act for | P0 |
-| GET | `/workspace/overview?city=` | Staff (city) | `{ incomingToday, incomingWeek, unassigned, overdue, awaitingFirstResponse, pendingReopenRequests, possibleDuplicates }` | P0 |
-| GET | `/workspace/reports?city=&status=&category=&severity=&assigned=me\|my_institution\|unassigned\|any&institution=&department=&minAgeDays=&q=&sort=priority\|oldest\|newest\|due&page=&pageSize=` | Staff (city) | Table rows with priority score and its components | P0 |
-| GET | `/workspace/reports/map?city=&bbox=…` | Staff (city) | Operational map points (adds severity and assignment) | P0 |
+| GET | `/workspace/overview?city=` | Staff (city) | The city: `{ incomingToday, incomingWeek, unassigned, overdue, awaitingFirstResponse, pendingReopenRequests, possibleDuplicates }`. The command centre (Phase 14.5) adds: `mine` (the actor's institutions in the city, their open and overdue reports and the open ones by status, counted over the reports assigned to them now), `fieldWork` (`WorkSummary`: active tasks by state and per worker, „čeka pregled" first; null when the institutions have neither workers nor active tasks) and `feedback` (answers to „Je li riješeno?" on those reports in the last 90 days: confirmed, not resolved, and the five newest with a comment, without the author) | P0 |
+| GET | `/workspace/reports?city=&status=&category=&severity=&assigned=me\|my_institution\|unassigned\|any&institution=&department=&minAgeDays=&q=&overdue=true\|false&sort=priority\|oldest\|newest\|due&page=&pageSize=` | Staff (city) | Table rows with priority score and its components. `overdue=true`: only active reports past their estimate (ARCHITECTURE §10.3 „Overdue"); with a status filter, its active statuses only | P0 |
+| GET | `/workspace/map?city=` | Staff (city) | The command-centre map (Phase 14.5): `{ points: MapPoint[], truncated, total }`, the visible active reports assigned now to the actor's institutions in the city, newest first, capped at `LIMITS.mapPointCap`. `private, no-store` | P0 |
 | GET | `/workspace/reopen-requests?city=&page=` | Staff (city) | Pending NOT_RESOLVED feedback | P0 |
 | GET | `/workspace/activity?city=&cursor=` | Staff (city) | City-scoped activity (status changes, assignments, official responses) | P1 |
 
@@ -427,6 +430,16 @@ Field workers and their tasks (ARCHITECTURE ADR 026). States: OPEN → SUBMITTED
 `WorkTask` (staff): `id`, `state`, `instructions`, `dueAt`, `createdAt`, `submittedAt`, `completionNote`, `photos`, `reviewedAt`, `reviewNote`, `cancelledAt`, `cancelReason`, `simulated`, `report` (`id`, `number`, `title`, `status`), `institution`, `worker` (`membershipId`, `displayName`, `active`), `createdBy`, `reviewedBy`, `cancelNote`, `permissions` (`canReview`, `canCancel`). `MyWorkTask` (the worker) has the same task fields, the review note included, but no staff names, cancel note or permissions; it adds the institution, the report's public details (number, title, description, category, address, location note, coordinates and its visible photos) and `canSubmit`.
 
 Notifications: `WORK_TASK_ASSIGNED`, `WORK_TASK_SUBMITTED`, `WORK_TASK_RETURNED`, `WORK_TASK_APPROVED`, `WORK_TASK_CANCELLED`, with `data.taskId` and `data.audience`. Their `href` is `/zadaci/:taskId` for the worker and `/radni-prostor/radnici?prijava=<number>` for staff.
+
+### 5.20 City leadership (built in Phase 14.5)
+
+The read-only city overview for city and municipal leadership (ARCHITECTURE ADR 027, §10.3). Every number is a DB query.
+
+| Method | Path | Auth | Request | Response | Errors |
+|---|---|---|---|---|---|
+| GET | `/leadership/cities/:citySlug/overview` | `LEADERSHIP` in the city, or Super Admin (any city) | `range=7d\|30d\|90d\|365d` (default 30d); `unit=<uuid>`, a municipality of the city; `scope=city`, the whole city. Without `unit` and `scope`, a leader whose leadership in the city is all municipal opens on their municipality (its jurisdiction's MUNICIPALITY unit); everyone else on the whole city | `LeadershipOverview`: `city`, `period`, `timezone`, `unit` (or null), `units` (the city's municipalities), `kpis` (`open`, `overdue`, `unassigned` now; `created`, `resolved`, `medianFirstResponseHours`, `medianResolutionHours` (`{ value, n }`), `reopenRate` (`{ value, resolutions, reopened }`) and `satisfaction` (`{ value, confirmed, answers }`) in the period; values null below `KPI_MIN_N`), `institutions` (every active institution of the city, by name: `open`, `overdue`, `resolved`, `medianResolutionHours`), `areas` (the top-level areas, or the chosen municipality's own areas, plus one row without an area: `created`, `open`), `categories` (top 8 by reports created), `trend` (`interval`, `points`), `endorsedInitiatives` (newest six, whole city). `private, no-store` | 400, 401, 403 (no leadership in the city), 404 (city, or a unit that is not a municipality of the city) |
+
+Leadership is granted through `POST /institutions/:slug/members` with `role: "LEADERSHIP"` (Super Admin; 422 `LEADERSHIP_NOT_ALLOWED` outside a city administration, municipality or district government; 400 with a department). Sessions list it apart, as `leadershipMemberships`, and follow the standard (not the privileged) session policy.
 
 ---
 

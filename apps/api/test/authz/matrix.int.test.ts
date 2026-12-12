@@ -116,11 +116,13 @@ beforeAll(async () => {
     suspended: await createUser(db, { displayName: "Suspendovani" }),
     officer: await createUser(db, { displayName: "Službenik Sarajevo" }),
     worker: await createUser(db, { displayName: "Radnik Sarajevo" }),
+    leader: await createUser(db, { displayName: "Gradonačelnica Sarajevo" }),
     moderator: await createUser(db, { role: "MODERATOR", displayName: "Moderatorka" }),
     superAdmin,
   };
   await createMembership(db, { userId: w.users.officer.id, institutionId: w.instSa.id, grantedById: superAdmin.id });
   await createMembership(db, { userId: w.users.worker.id, institutionId: w.instSa.id, grantedById: superAdmin.id, role: "WORKER" });
+  await createMembership(db, { userId: w.users.leader.id, institutionId: w.instSa.id, grantedById: superAdmin.id, role: "LEADERSHIP" });
   w.officerTz = await createUser(db, { displayName: "Službenik Tuzla" });
   await createMembership(db, { userId: w.officerTz.id, institutionId: w.instTz.id, grantedById: superAdmin.id });
   w.author = await createUser(db, { displayName: "Autor" });

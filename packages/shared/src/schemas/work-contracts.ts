@@ -160,6 +160,29 @@ export const reportWorkTasksSchema = z
   .meta({ id: "ReportWorkTasks" });
 export type ReportWorkTasks = z.infer<typeof reportWorkTasksSchema>;
 
+/**
+ * The command centre's field-work card (Phase 14.5): active tasks of the staff member's institutions in one city,
+ * by state and per worker. Workers with nothing active are left out.
+ */
+export const workSummarySchema = z
+  .strictObject({
+    submitted: z.int().min(0),
+    open: z.int().min(0),
+    returned: z.int().min(0),
+    workers: z.array(
+      z.strictObject({
+        membershipId: z.uuid(),
+        displayName: z.string(),
+        institutionName: z.string(),
+        submitted: z.int().min(0),
+        open: z.int().min(0),
+        returned: z.int().min(0),
+      }),
+    ),
+  })
+  .meta({ id: "WorkSummary" });
+export type WorkSummary = z.infer<typeof workSummarySchema>;
+
 export const workspaceTasksQuerySchema = z.strictObject({
   city: z.string().min(1).max(60).optional(),
   state: z.enum(WORK_TASK_STATES).optional(),

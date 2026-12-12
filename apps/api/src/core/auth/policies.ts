@@ -87,6 +87,12 @@ export const workPolicy = {
     isActiveActor(a) && a.userId === task.workerId && !!workerMembershipIn(a, task.institutionId),
 } as const;
 
+/** The city overview (Phase 14.5, ADR 027): the city's leadership, or a Super Admin for any city. Read-only. */
+export const leadershipPolicy = {
+  viewCity: (a: Actor | null, cityId: string): boolean =>
+    isActiveActor(a) && (isSuperAdmin(a) || a.leadershipMemberships.some((m) => m.cityId === cityId)),
+} as const;
+
 /** Citizen initiatives (Phase 12.1). Endorsement: staff of an institution in the city or a Super Admin (ARCHITECTURE Q12). */
 export const initiativePolicy = {
   /** Hidden initiatives stay readable for the organiser, staff of the city and moderators. */

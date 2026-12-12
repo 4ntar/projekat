@@ -94,8 +94,10 @@ const ROLE_PAGES = {
   citizen: ["/profil", "/postavke", "/moje-prijave", "/aktivnosti", "/prijavi", "/sarajevo/inicijative/nova"],
   staff: ["/radni-prostor", "/radni-prostor/prijave", "/radni-prostor/ponovno-otvaranje", "/radni-prostor/obavjestenja", "/radni-prostor/radnici"],
   worker: ["/zadaci"],
+  leader: ["/radni-prostor/grad", "/radni-prostor/grad?period=365d"],
+  municipalLeader: ["/radni-prostor/grad"],
   moderator: ["/moderacija"],
-  admin: ["/admin"],
+  admin: ["/admin", "/radni-prostor/grad?grad=tuzla"],
 } as const;
 
 for (const [role, paths] of Object.entries(ROLE_PAGES) as [keyof typeof ROLE_PAGES, readonly string[]][]) {

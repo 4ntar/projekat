@@ -7,7 +7,7 @@ import { badRequest } from "../errors/app-error.ts";
 import { zodFieldErrors } from "./problem.ts";
 
 export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
-export type AuthRequirement = "public" | "user" | "verified" | "staff" | "worker" | "moderator" | "superAdmin";
+export type AuthRequirement = "public" | "user" | "verified" | "staff" | "worker" | "leadership" | "moderator" | "superAdmin";
 
 type Schema = z.ZodType | undefined;
 type Out<S extends Schema> = S extends z.ZodType ? z.output<S> : undefined;

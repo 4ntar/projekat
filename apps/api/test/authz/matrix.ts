@@ -8,7 +8,7 @@ import type { AuthRequirement } from "../../src/core/http/define-route.ts";
 
 export type Access = AuthRequirement;
 
-export const ARCHETYPES = ["guest", "unverified", "citizen", "suspended", "officer", "worker", "moderator", "superAdmin"] as const;
+export const ARCHETYPES = ["guest", "unverified", "citizen", "suspended", "officer", "worker", "leader", "moderator", "superAdmin"] as const;
 export type Archetype = (typeof ARCHETYPES)[number];
 
 export interface Outcome {
@@ -146,6 +146,7 @@ export const MATRIX: Record<string, MatrixRow> = {
   // workspace
   "GET /workspace/context": row("staff", ok()),
   "GET /workspace/overview": row("staff", noQuery),
+  "GET /workspace/map": row("staff", noQuery),
   "GET /workspace/reports": row("staff", noQuery),
   "GET /workspace/reopen-requests": row("staff", noQuery),
 
@@ -225,15 +226,19 @@ export const MATRIX: Record<string, MatrixRow> = {
   "GET /users/me/work-tasks": row("worker", ok()),
   "GET /users/me/work-tasks/{taskId}": row("worker", missing),
   "POST /users/me/work-tasks/{taskId}/submit": row("worker", unknownField),
+  // city leadership (Phase 14.5, ADR 027): an unknown city is not found for every actor the level lets through
+  "GET /leadership/cities/{citySlug}/overview": row("leadership", missing),
 };
 
 const ADMITTED: Record<Exclude<Access, "public">, readonly Archetype[]> = {
-  user: ["unverified", "citizen", "officer", "worker", "moderator", "superAdmin"],
-  verified: ["citizen", "officer", "worker", "moderator", "superAdmin"],
+  user: ["unverified", "citizen", "officer", "worker", "leader", "moderator", "superAdmin"],
+  verified: ["citizen", "officer", "worker", "leader", "moderator", "superAdmin"],
   // Super Admin is not implicitly city staff (docs/API_DESIGN.md §4): staff routes need a membership.
-  // A field worker's membership carries no staff authority (ADR 026): every staff route refuses it.
+  // Field workers (ADR 026) and city leadership (ADR 027) carry no staff authority: every staff route refuses them.
   staff: ["officer"],
   worker: ["worker"],
+  // Read-only: the leadership overview is the one route at this level; a Super Admin may open any city's.
+  leadership: ["leader", "superAdmin"],
   moderator: ["moderator", "superAdmin"],
   superAdmin: ["superAdmin"],
 };

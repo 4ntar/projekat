@@ -30,7 +30,7 @@ password below). Two more options exist for it:
 | Administrative units | Sarajevo's four municipalities with sample local communities; 4–7 local communities in every other city. A representative subset, not an official registry. |
 | 17 categories | From `packages/shared/src/catalog/categories.ts` |
 | 29 institutions | Generic simulated names, departments, category responsibilities; Sarajevo municipal bodies cover their own units |
-| Users | 1 Super Admin, 2 moderators, 30 staff members (memberships), 5 field workers (Phase 14.4), 60 citizens. Every institution that receives reports has at least one officer. |
+| Users | 1 Super Admin, 2 moderators, 30 staff members (memberships), 5 field workers (Phase 14.4), 2 leaders (Phase 14.5), 60 citizens. Every institution that receives reports has at least one officer. |
 | Reports (seed v2) | 360 demo reports (`is_demo`), see below. Skipped when demo reports already exist; use `--fresh` to rebuild. |
 | Field tasks (Phase 14.4) | Up to two open tasks per field worker, see below. Skipped when any task exists; use `--fresh` to rebuild. |
 
@@ -90,6 +90,7 @@ On the hosted demo the same accounts get `SEED_DEMO_PASSWORD` instead.
 | Officer (Sarajevo, javna rasvjeta) | `emir.mehic@demo.mojgrad.local` |
 | Officers (every other institution) | see `SEED_STAFF` in `data/people.ts`, e.g. `samra.beslija@demo.mojgrad.local` (Sarajevo, ceste i saobraćaj), `elvir.mustafic@demo.mojgrad.local` (Tuzla, komunalna služba) |
 | Field workers (Phase 14.4) | `haris.kapetanovic@demo.mojgrad.local` (Sarajevo, Gradska uprava), `mustafa.ibrisevic@demo.mojgrad.local` (Sarajevo, komunalna), `dario.perkovic@demo.mojgrad.local` (Sarajevo, javna rasvjeta), `nermin.colic@demo.mojgrad.local` (Sarajevo, ceste i saobraćaj), `amar.salkic@demo.mojgrad.local` (Tuzla, komunalna) |
+| City leadership (Phase 14.5) | `jasna.catic@demo.mojgrad.local` (Sarajevo, Gradska uprava: the whole city), `emir.hadziselimovic@demo.mojgrad.local` (Sarajevo, Općinske službe — Centar: opens on Centar) |
 | Citizens | e.g. `amra.kurtovic@demo.mojgrad.local`; full list in `SEED_CITIZENS` |
 
 For a real installation create the first administrator with the CLI instead (hidden password

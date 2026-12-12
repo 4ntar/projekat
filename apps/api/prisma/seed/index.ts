@@ -23,7 +23,7 @@ import { truncateAllTables } from "../../src/core/db/truncate.ts";
 import { PrismaClient } from "../../src/generated/prisma/client.ts";
 import { SEED_CITIES } from "./data/cities.ts";
 import { SEED_INSTITUTIONS } from "./data/institutions.ts";
-import { DEMO_PASSWORD, SEED_ADMINS, SEED_CITIZENS, SEED_STAFF, SEED_WORKERS } from "./data/people.ts";
+import { DEMO_PASSWORD, SEED_ADMINS, SEED_CITIZENS, SEED_LEADERS, SEED_STAFF, SEED_WORKERS } from "./data/people.ts";
 import { seedInitiatives } from "./initiatives.ts";
 import { seedNews } from "./news.ts";
 import { seedReports } from "./reports.ts";
@@ -212,8 +212,18 @@ async function seedUsers(db: PrismaClient, cities: Map<string, CityRef>, institu
     if (!existing) await db.institutionMembership.create({ data: { userId, institutionId: institution.id, grantedById: grantor, role: "WORKER" } });
   }
 
+  // City and municipal leadership (ADR 027): granted by the Super Admin, never by an institution's admin.
+  for (const l of SEED_LEADERS) {
+    const userId = await upsertUser({ email: l.email, name: l.name, city: l.city });
+    const institution = institutions.get(l.institution);
+    if (!institution) throw new Error(`Leader "${l.email}" references unknown institution "${l.institution}"`);
+    const existing = await db.institutionMembership.findFirst({ where: { userId, institutionId: institution.id, revokedAt: null }, select: { id: true } });
+    if (existing) await db.institutionMembership.update({ where: { id: existing.id }, data: { role: "LEADERSHIP", departmentId: null, title: l.title } });
+    else await db.institutionMembership.create({ data: { userId, institutionId: institution.id, grantedById, role: "LEADERSHIP", title: l.title } });
+  }
+
   for (const citizen of SEED_CITIZENS) await upsertUser(citizen);
-  return { admins: SEED_ADMINS.length, staff: SEED_STAFF.length, workers: SEED_WORKERS.length, citizens: SEED_CITIZENS.length };
+  return { admins: SEED_ADMINS.length, staff: SEED_STAFF.length, workers: SEED_WORKERS.length, leaders: SEED_LEADERS.length, citizens: SEED_CITIZENS.length };
 }
 
 async function main(): Promise<void> {
@@ -264,7 +274,7 @@ async function main(): Promise<void> {
     console.log(
       `Seeded ${database} in ${Math.round(performance.now() - started)} ms: ${cities.size} cities, ${units} units, ` +
         `${categories.size} categories, ${institutions.size} institutions, ${users.admins} admins/moderators, ` +
-        `${users.staff} staff, ${users.workers} field workers, ${users.citizens} citizens.`,
+        `${users.staff} staff, ${users.workers} field workers, ${users.leaders} leaders, ${users.citizens} citizens.`,
     );
 
     const reportsStarted = performance.now();

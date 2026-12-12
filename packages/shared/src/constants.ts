@@ -37,6 +37,9 @@ export const PENDING_UPLOAD_TTL_HOURS = 24;
 /** A worker invitation link works once, for this many days (Phase 14.4). */
 export const WORKER_INVITATION_TTL_DAYS = 7;
 export const KPI_MIN_N = 5;
+/** The city overview's periods (Phase 14.5). Here, not in leadership-contracts, so the web page imports it without zod. */
+export const LEADERSHIP_RANGES = ["7d", "30d", "90d", "365d"] as const;
+export type LeadershipRange = (typeof LEADERSHIP_RANGES)[number];
 export const DEFAULT_TIMEZONE = "Europe/Sarajevo";
 
 /** City slugs that would collide with top-level app routes (docs/ARCHITECTURE.md §8.2). */

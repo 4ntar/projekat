@@ -1,5 +1,5 @@
 import type { AuthTokenType, CompleteGoogleSignupBody, GoogleSignupInfo, LoginBody, RegisterBody, SessionPayload } from "@mojgrad/shared";
-import { normalizeForSearch, RESERVED_DISPLAY_NAME_TERMS, TERMS_VERSION } from "@mojgrad/shared";
+import { isStaffMembershipRole, normalizeForSearch, RESERVED_DISPLAY_NAME_TERMS, STAFF_MEMBERSHIP_ROLES, TERMS_VERSION } from "@mojgrad/shared";
 import { parseCookie } from "cookie";
 import type { Request, Response } from "express";
 import type { AppDeps } from "../../app.ts";
@@ -83,7 +83,7 @@ export function createAuthService(deps: AppDeps) {
         },
       },
     });
-    if (!user) return { user: null, memberships: [], workerMemberships: [] };
+    if (!user) return { user: null, memberships: [], workerMemberships: [], leadershipMemberships: [] };
     return {
       user: {
         id: user.id,
@@ -95,10 +95,13 @@ export function createAuthService(deps: AppDeps) {
         hasPassword: user.passwordHash !== null,
       },
       memberships: user.memberships.flatMap((m) =>
-        m.role === "WORKER" ? [] : [{ institutionSlug: m.institution.slug, institutionName: m.institution.name, citySlug: m.institution.city.slug, role: m.role }],
+        isStaffMembershipRole(m.role) ? [{ institutionSlug: m.institution.slug, institutionName: m.institution.name, citySlug: m.institution.city.slug, role: m.role }] : [],
       ),
       workerMemberships: user.memberships.flatMap((m) =>
         m.role === "WORKER" ? [{ institutionSlug: m.institution.slug, institutionName: m.institution.name, citySlug: m.institution.city.slug }] : [],
+      ),
+      leadershipMemberships: user.memberships.flatMap((m) =>
+        m.role === "LEADERSHIP" ? [{ institutionSlug: m.institution.slug, institutionName: m.institution.name, citySlug: m.institution.city.slug }] : [],
       ),
       ...(csrfToken ? { csrfToken } : {}),
     };
@@ -112,8 +115,8 @@ export function createAuthService(deps: AppDeps) {
     }
     const user = await db.user.findUniqueOrThrow({
       where: { id: userId },
-      // Field workers hold no staff authority, so their sessions follow the standard policy (ADR 026).
-      select: { role: true, _count: { select: { memberships: { where: { revokedAt: null, role: { not: "WORKER" } } } } } },
+      // Field workers and leadership hold no staff authority, so their sessions follow the standard policy (ADR 026, ADR 027).
+      select: { role: true, _count: { select: { memberships: { where: { revokedAt: null, role: { in: [...STAFF_MEMBERSHIP_ROLES] } } } } } },
     });
     const privileged = user.role !== "CITIZEN" || user._count.memberships > 0;
     const session = await createSession(db, { userId, privileged, remember, ip: req.ip, userAgent: req.get("user-agent"), now });

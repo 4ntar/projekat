@@ -1,7 +1,7 @@
 import "leaflet/dist/leaflet.css";
 import "react-leaflet-cluster/dist/assets/MarkerCluster.css";
 import { densityBreaks, type DensityCell, type MapPoint, type ReportStatus } from "@mojgrad/shared";
-import L from "leaflet";
+import type L from "leaflet";
 import { Grid2x2, Layers, Loader2, MapPin, Plus, X } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import { bboxBounds, MAX_ZOOM, TILE_ATTRIBUTION, TILE_URL } from "@/components/map/map-config";
+import { clusterIcon, markerIcon } from "@/components/map/status-markers";
 import { ErrorState } from "@/components/patterns/ErrorState";
 import { Segmented } from "@/components/patterns/Segmented";
 import { ReportRowCard } from "@/components/patterns/ReportCard";
@@ -37,48 +38,6 @@ const STATUS_GROUPS: Record<string, ReportStatus[]> = {
   progress: ["PLANNED", "IN_PROGRESS"],
   resolved: ["RESOLVED"],
 };
-
-// Solid status colours from the design tokens (read once; markers are plain DOM, not React).
-const STATUS_COLORS: Record<ReportStatus, string> = {
-  SUBMITTED: "#778190",
-  UNDER_REVIEW: "#6881f4",
-  VERIFIED: "#a163f7",
-  PLANNED: "#0b9db3",
-  IN_PROGRESS: "#e39b00",
-  RESOLVED: "#1f9d55",
-  REJECTED: "#df5868",
-  DUPLICATE: "#a3abb8",
-  REOPENED: "#f26b2a",
-};
-
-const iconCache = new Map<string, L.DivIcon>();
-function markerIcon(status: ReportStatus, selected: boolean): L.DivIcon {
-  const key = `${status}-${selected}`;
-  let icon = iconCache.get(key);
-  if (!icon) {
-    const size = selected ? 34 : 24;
-    icon = L.divIcon({
-      className: "mg-marker",
-      html: `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:${STATUS_COLORS[status]};border:3px solid #fff;box-shadow:0 4px 10px rgb(24 34 50 / .35)${selected ? ",0 0 0 6px rgb(161 99 247 / .35)" : ""}"></span>`,
-      iconSize: [size, size],
-      iconAnchor: [size / 2, size / 2],
-    });
-    iconCache.set(key, icon);
-  }
-  return icon;
-}
-
-// Typed structurally: @types/leaflet.markercluster is not installed, only the runtime plugin.
-function clusterIcon(cluster: { getChildCount(): number }): L.DivIcon {
-  const count = cluster.getChildCount();
-  const size = count < 10 ? 38 : count < 100 ? 46 : 54;
-  return L.divIcon({
-    className: "mg-cluster",
-    html: `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:linear-gradient(135deg,#8848da,#5166d7);color:#fff;font:800 ${count < 100 ? 14 : 13}px/1 Inter Variable,system-ui,sans-serif;border:3px solid rgb(255 255 255 / .9);box-shadow:0 8px 18px -6px rgb(61 19 107 / .6)">${formatNumber(count)}</span>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-  });
-}
 
 function BoundsTracker({ onChange }: { onChange: (b: MapBounds) => void }) {
   const map = useMapEvents({

@@ -37,16 +37,19 @@ const ROUTES = {
   home: "src/features/home/CityHomePage.tsx",
   map: "src/features/map/MapPage.tsx",
   analytics: "src/features/analytics/AnalyticsPage.tsx",
+  command: "src/features/workspace/CommandCentre.tsx",
 };
 const home = extra(ROUTES.home);
 const map = extra(ROUTES.map);
 const analytics = extra(ROUTES.analytics);
+const command = extra(ROUTES.command);
 const allCss = cssBytes(new Set(Object.values(manifest).flatMap((c) => c.css ?? [])));
 
 const rows = [
   ["Entry JS + home route (`/:city`)", jsBytes(entry) + home.js, 200],
   ["Map route, extra JS + CSS", map.js + map.css, 90],
   ["Analytics route, extra JS + CSS", analytics.js + analytics.css, 130],
+  ["Workspace command centre (`/radni-prostor`), extra JS + CSS", command.js + command.css, 75],
   ["CSS total (all files)", allCss, 35],
 ];
 let over = 0;

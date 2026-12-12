@@ -22,6 +22,7 @@ export const analytics = {
   medianDetail: "na osnovu {{n}} riješenih",
   notEnough: "Potrebno najmanje 5 prijava",
   trendTitle: "Prijavljeno i riješeno",
+  trendTable: "Prijavljeno i riješeno, tabela po periodima",
   trendTakeaway: "U ovom periodu prijavljeno je {{created}}, a riješeno {{resolved}} prijava.",
   created: "Prijavljeno",
   resolvedSeries: "Riješeno",

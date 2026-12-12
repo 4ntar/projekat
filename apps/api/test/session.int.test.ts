@@ -42,7 +42,7 @@ describe("GET /auth/session", () => {
   it("answers guests with an empty session and no CSRF token", async () => {
     const res = await request(t.app).get(`${API}/auth/session`);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ data: { user: null, memberships: [], workerMemberships: [] } });
+    expect(res.body).toEqual({ data: { user: null, memberships: [], workerMemberships: [], leadershipMemberships: [] } });
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(setCookieLine(res, COOKIE)).toBeUndefined();
   });
@@ -56,6 +56,7 @@ describe("GET /auth/session", () => {
       user: { id: user.id, displayName: user.displayName, avatarUrl: null, role: "CITIZEN", emailVerified: true, hasPassword: true, primaryCitySlug: null },
       memberships: [],
       workerMemberships: [],
+      leadershipMemberships: [],
       csrfToken,
     });
   });
@@ -154,7 +155,7 @@ describe("session timeouts (T-SESSION-01/02)", () => {
     t.clock.advance(12 * HOUR_MS + 1000);
 
     const guest = await request(t.app).get(`${API}/auth/session`).set("Cookie", cookie);
-    expect(guest.body).toEqual({ data: { user: null, memberships: [], workerMemberships: [] } });
+    expect(guest.body).toEqual({ data: { user: null, memberships: [], workerMemberships: [], leadershipMemberships: [] } });
     expect(isClearingCookie(setCookieLine(guest, COOKIE))).toBe(true);
 
     const res = await me(cookie);

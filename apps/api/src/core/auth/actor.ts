@@ -1,4 +1,4 @@
-import type { StaffMembershipRole, UserRole, UserStatus } from "@mojgrad/shared";
+import type { InstitutionType, StaffMembershipRole, UserRole, UserStatus } from "@mojgrad/shared";
 
 /** An active institution membership, flattened with the institution's city (staff scope). */
 export interface ActorMembership {
@@ -20,6 +20,16 @@ export interface ActorWorkerMembership {
   cityId: string;
 }
 
+/** An active leadership membership (Phase 14.5, ADR 027): reads the city overview, never staff authority. */
+export interface ActorLeadershipMembership {
+  membershipId: string;
+  institutionId: string;
+  institutionSlug: string;
+  institutionName: string;
+  institutionType: InstitutionType;
+  cityId: string;
+}
+
 /** The authenticated principal for one request (docs/SECURITY.md §5). */
 export interface Actor {
   userId: string;
@@ -28,9 +38,10 @@ export interface Actor {
   status: UserStatus;
   emailVerified: boolean;
   displayName: string;
-  /** Staff memberships (OFFICER, INSTITUTION_ADMIN). Worker memberships are kept apart, so no staff check ever counts them. */
+  /** Staff memberships (OFFICER, INSTITUTION_ADMIN). Worker and leadership memberships are kept apart, so no staff check ever counts them. */
   memberships: ActorMembership[];
   workerMemberships: ActorWorkerMembership[];
+  leadershipMemberships: ActorLeadershipMembership[];
   /** Cities in which the actor has staff authority (derived from memberships). */
   staffCityIds: string[];
 }

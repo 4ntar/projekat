@@ -13,6 +13,7 @@ Status: **approved** and built (written 2026-11-29, kept current with the code).
 | **Jasmin** (22), Mostar (guest) | Opens a report link shared on Viber | Understand the problem and its status without signing up | Fast public detail page, clear "what is this platform" cues, sign-up only at the moment of action |
 | **Lejla** (29), officer, "Gradska uprava — Sarajevo (simulacija)" | Desk, two monitors, keyboard-first, 60+ reports a day | Triage quickly, assign correctly, respond officially, avoid mistakes | Dense table, filters, priority sort, quick-triage side sheet, confirmations, 409 conflict handling |
 | **Haris** (38), field worker, „Gradska uprava — Sarajevo (simulacija)" (Phase 14.4) | Out on the street with a phone, often in gloves or in glare | See today's jobs, find the place, send photos of the finished work | Phone-first pages, the job's own photos and address first, large targets, camera and gallery buttons, no workspace |
+| **Jasna** (52), city leadership, „Gradska uprava — Sarajevo (simulacija)" (Phase 14.5) | The mayor's office: a laptop before meetings, a phone between them | See how the city and each institution are doing, and where problems gather, without reading single reports | One read-only page, plain definitions next to every number, the municipality filter, institutions by name and never ranked |
 | **Nermin** (40), moderator | Volunteer, short sessions | Clear flags fast and fairly, with recorded reasons | Queue with full context, one-click actions with a required reason, history |
 | **Selma** (45), Super Admin | Platform operations | Onboard institutions and staff, maintain categories and sources, audit | Admin tables, verification workflow, read-only audit with filters |
 
@@ -49,6 +50,7 @@ flowchart TB
     ws["/radni-prostor"] --> wsq["/radni-prostor/prijave"] --> wsd["/radni-prostor/prijave/:number"]
     ws --> wsm["/radni-prostor/mapa"]; ws --> wsa["/radni-prostor/analitika"]; ws --> wsi["/radni-prostor/institucija"]; ws --> wsh["/radni-prostor/aktivnost"]
     ws --> wsr["/radni-prostor/radnici Terenski rad"]
+    ws --> wsg["/radni-prostor/grad Pregled grada (leadership, read-only)"]
   end
   subgraph field["Field worker (Phase 14.4)"]
     zadaci["/zadaci Moji zadaci"] --> zadatak["/zadaci/:taskId Task"]
@@ -307,6 +309,15 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 - **Do the work:** the worker opens the notification or „Moji zadaci" (to do, waiting for review, finished in the last 30 days) → the task: instructions, the report's photos, address and location, „Upute do lokacije" (Google Maps in a new tab) → „Uslikaj" or „Iz galerije" for one to three photos, an optional note → „Pošalji na pregled".
 - **Review:** „Terenski rad" lists waiting work first → „Odobri i riješi prijavu" with a public resolution note (the report becomes „Riješeno" with the worker's photos, without the worker's name) or „Vrati na doradu" with a note (the worker sees it on the task and sends new photos).
 - Not built: GPS check-in or tracking, time sheets, routes over several tasks, chat, offline completion, rankings of workers.
+
+### J18. Command centre and city overview (built in Phase 14.5)
+
+- **Start the day (staff):** Lejla opens `/radni-prostor` → the city's tiles first (Kasni opens the queue with „Samo kasne") → „Prijave moje institucije": open and overdue for her institution and one chip per status (a chip opens the queue with that status and institution) → on a phone, „Prikaži na mapi" opens the map of those reports (a marker opens the report sheet) → the overdue, unassigned and top-priority lists → „Terenski rad" with „čeka pregled" first → what citizens said about resolved reports (a comment opens the report) → air quality and the notices in force.
+- **See the city (leadership):** Jasna signs in → the sidebar and the profile offer „Pregled grada" → `/radni-prostor/grad` (a leader asking for `/radni-prostor` or any staff page lands here) → now (open, overdue, unassigned) and the period (reported, resolved, first response, resolution, reopened, confirmed by citizens), each with its N → the trend (or its table) → every institution by name with its volume and times → areas („Prijave po području na mapi" opens the map's area view) and categories → endorsed initiatives, air quality, the notices → „Kako računamo".
+- **A municipality:** Emir, in „Općinske službe — Centar", opens on Centar; the Općina select switches to „Cijeli grad" or another municipality, kept in the URL with the period.
+- **Platform support:** a Super Admin opens „Pregled grada" for any city (`?grad=`), without a membership.
+- **Granting the role:** a Super Admin adds the person in `/admin` → the institution → „Rukovodstvo" (offered only for a city administration, municipality or district government).
+- Not built: PDF or CSV exports, custom date ranges, figures per person, reports sent by e-mail.
 
 ---
 

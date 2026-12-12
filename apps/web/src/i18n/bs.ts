@@ -15,6 +15,7 @@ import type { initiatives } from "./areas/initiatives";
 import type { sources } from "./areas/sources";
 import type { air } from "./areas/air";
 import type { work } from "./areas/work";
+import type { leadership } from "./areas/leadership";
 
 export const bs = {
   app: {
@@ -472,6 +473,7 @@ export const bs = {
     initiatives: "Inicijative",
     settings: "Postavke",
     workspace: "Radni prostor",
+    cityOverview: "Pregled grada",
     myTasks: "Moji zadaci",
     moderation: "Moderacija",
     admin: "Administracija",
@@ -634,4 +636,5 @@ export type Messages = typeof bs & {
   sources: typeof sources;
   air: typeof air;
   work: typeof work;
+  leadership: typeof leadership;
 };

@@ -1,29 +1,45 @@
-import { ArrowUpRight, HardHat, LayoutDashboard, ListChecks, Megaphone, RefreshCcw } from "lucide-react";
+import { ArrowUpRight, HardHat, Landmark, LayoutDashboard, ListChecks, Megaphone, RefreshCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet, useSearchParams } from "react-router";
+import { Link, NavLink, Outlet, useMatch, useSearchParams } from "react-router";
 import { Logo } from "@/components/brand/Logo";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
 import { Aurora } from "@/components/effects/Aurora";
+import { useOverviewCity } from "@/features/leadership/leadership-api";
+import { useSession } from "@/features/session/session";
 import { useWorkspaceCity, useWorkspaceContext } from "@/features/workspace/workspace-api";
 import { cn } from "@/lib/utils";
 import { OfflineBanner } from "@/components/patterns/OfflineBanner";
 import { SkipLink } from "./SkipLink";
 import "@/i18n/areas/workspace";
 
-/** Staff shell: institution context bar, compact navigation, wide content for tables. */
+/**
+ * Staff shell: institution context bar, compact navigation, wide content for tables. City and municipal leadership
+ * (ADR 027) and Super Admins share it for the city overview, the one tab they see unless they are also staff.
+ */
 export function WorkspaceLayout() {
   const { t } = useTranslation();
+  const { session, isStaff, isLeader, isSuperAdmin } = useSession();
   const ctx = useWorkspaceContext();
-  const { city, cities } = useWorkspaceCity();
+  const onOverview = !!useMatch("/radni-prostor/grad");
+  const staffCity = useWorkspaceCity();
+  const overviewCity = useOverviewCity();
+  const { city, cities } = onOverview ? overviewCity : staffCity;
   const [params, setParams] = useSearchParams();
   const membership = ctx.data?.memberships.find((m) => m.city.slug === city);
+  const leadership = session.leadershipMemberships.find((m) => m.citySlug === city);
+  const institutionName = onOverview ? (leadership?.institutionName ?? (isSuperAdmin ? t("workspace.nav.platformAdmin") : "…")) : (membership?.institution.name ?? "…");
   const q = city ? `?grad=${city}` : "";
   const items = [
-    { to: `/radni-prostor${q}`, end: true, icon: LayoutDashboard, label: t("workspace.nav.overview") },
-    { to: `/radni-prostor/prijave${q}`, icon: ListChecks, label: t("workspace.nav.queue") },
-    { to: `/radni-prostor/ponovno-otvaranje${q}`, icon: RefreshCcw, label: t("workspace.nav.reopen") },
-    { to: `/radni-prostor/obavjestenja${q}`, icon: Megaphone, label: t("workspace.nav.announcements") },
-    { to: `/radni-prostor/radnici${q}`, icon: HardHat, label: t("workspace.nav.field") },
+    ...(isStaff
+      ? [
+          { to: `/radni-prostor${q}`, end: true, icon: LayoutDashboard, label: t("workspace.nav.overview") },
+          { to: `/radni-prostor/prijave${q}`, icon: ListChecks, label: t("workspace.nav.queue") },
+          { to: `/radni-prostor/ponovno-otvaranje${q}`, icon: RefreshCcw, label: t("workspace.nav.reopen") },
+          { to: `/radni-prostor/obavjestenja${q}`, icon: Megaphone, label: t("workspace.nav.announcements") },
+          { to: `/radni-prostor/radnici${q}`, icon: HardHat, label: t("workspace.nav.field") },
+        ]
+      : []),
+    ...(isLeader || isSuperAdmin ? [{ to: `/radni-prostor/grad${q}`, icon: Landmark, label: t("workspace.nav.cityOverview") }] : []),
   ];
   return (
     <div className="relative isolate min-h-dvh">
@@ -38,12 +54,14 @@ export function WorkspaceLayout() {
           </Link>
           <div className="min-w-0">
             <p className="text-caption font-bold text-brand-700 uppercase">{t("workspace.title")}</p>
-            <p className="flex items-center gap-2 truncate text-body-sm font-bold text-ink-900">
-              {membership?.institution.name ?? "…"}
-              {membership?.institution.verification === "SIMULATED" && <SimulationBadge className="hidden sm:inline-flex" />}
+            {/* The name truncates in its own span: `truncate` on the flex row clipped it without an ellipsis (VA-49). */}
+            <p className="flex min-w-0 items-center gap-2 text-body-sm font-bold text-ink-900">
+              <span className="truncate">{institutionName}</span>
+              {!onOverview && membership?.institution.verification === "SIMULATED" && <SimulationBadge className="hidden shrink-0 sm:inline-flex" />}
             </p>
           </div>
-          {cities.length > 1 && (
+          {/* The city overview has its own city filter, with its municipality and period filters. */}
+          {cities.length > 1 && !onOverview && (
             <label className="ml-2 hidden items-center gap-2 text-body-sm font-semibold sm:flex">
               <span className="sr-only">{t("workspace.nav.city")}</span>
               <select
@@ -73,29 +91,31 @@ export function WorkspaceLayout() {
         </div>
         {/* Phones: the five labels do not fit one row, and a scroller clipped the current tab. Inactive tabs show
             their icon only (label kept for screen readers, tooltip on hover); the current one keeps its label. */}
-        <nav aria-label={t("workspace.title")} className="mx-auto flex max-w-[90rem] gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
-          {items.map(({ to, end, icon: Icon, label }) => (
-            <NavLink
-              key={label}
-              to={to}
-              end={end ?? false}
-              title={label}
-              className={({ isActive }) =>
-                cn(
-                  "inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-full text-body-sm font-bold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300 sm:px-4",
-                  isActive ? "bg-ink-900 px-4 text-white" : "px-3 text-ink-700 hover:bg-white/80",
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon className="size-4" aria-hidden="true" />
-                  <span className={cn(!isActive && "sr-only sm:not-sr-only")}>{label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
+        {items.length > 1 && (
+          <nav aria-label={t("workspace.title")} className="mx-auto flex max-w-[90rem] gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
+            {items.map(({ to, end, icon: Icon, label }) => (
+              <NavLink
+                key={label}
+                to={to}
+                end={end ?? false}
+                title={label}
+                className={({ isActive }) =>
+                  cn(
+                    "inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-full text-body-sm font-bold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300 sm:px-4",
+                    isActive ? "bg-ink-900 px-4 text-white" : "px-3 text-ink-700 hover:bg-white/80",
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className="size-4" aria-hidden="true" />
+                    <span className={cn(!isActive && "sr-only sm:not-sr-only")}>{label}</span>
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-[90rem] px-4 pt-6 pb-16 outline-none sm:px-6">
         <Outlet />

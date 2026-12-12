@@ -1,4 +1,4 @@
-import { BadgeCheck, Briefcase, ChevronRight, CircleHelp, FileText, Globe, HardHat, KeyRound, Lock, LogOut, MailWarning, Settings2, ShieldCheck, Sparkles, UserPen } from "lucide-react";
+import { BadgeCheck, Briefcase, ChevronRight, CircleHelp, FileText, Globe, HardHat, KeyRound, Landmark, Lock, LogOut, MailWarning, Settings2, ShieldCheck, Sparkles, UserPen } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -33,7 +33,7 @@ export function Component() {
   const me = useMe();
   const recognitions = useMyRecognitions();
   const logout = useLogout();
-  const { isModerator, isSuperAdmin, isStaff, isWorker } = useSession();
+  const { isModerator, isSuperAdmin, isStaff, isWorker, isLeader } = useSession();
   const user = me.data;
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:px-6 lg:pt-2">
@@ -91,6 +91,9 @@ export function Component() {
         <ul className="divide-y divide-ink-100">
           <MenuRow to="/moje-prijave" icon={<FileText className="size-5" aria-hidden="true" />} label={t("account.menu.myReports")} tone="bg-coral-100 text-coral-700" />
           {isStaff && <MenuRow to="/radni-prostor" icon={<Briefcase className="size-5" aria-hidden="true" />} label={t("nav.workspace")} tone="bg-brand-600 text-white" />}
+          {!isStaff && (isLeader || isSuperAdmin) && (
+            <MenuRow to="/radni-prostor/grad" icon={<Landmark className="size-5" aria-hidden="true" />} label={t("nav.cityOverview")} tone="bg-brand-600 text-white" />
+          )}
           {isWorker && <MenuRow to="/zadaci" icon={<HardHat className="size-5" aria-hidden="true" />} label={t("nav.myTasks")} tone="bg-iris-100 text-iris-700" />}
           {isModerator && <MenuRow to="/moderacija" icon={<ShieldCheck className="size-5" aria-hidden="true" />} label={t("account.menu.moderation")} tone="bg-warning-tint text-warning-fg" />}
           {isSuperAdmin && <MenuRow to="/admin" icon={<Settings2 className="size-5" aria-hidden="true" />} label={t("account.menu.admin")} tone="bg-ink-900 text-white" />}

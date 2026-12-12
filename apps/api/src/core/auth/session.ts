@@ -122,7 +122,7 @@ export function sessionMiddleware(deps: { db: DbClient; config: AppConfig; clock
                 id: true,
                 role: true,
                 departmentId: true,
-                institution: { select: { id: true, slug: true, name: true, cityId: true } },
+                institution: { select: { id: true, slug: true, name: true, type: true, cityId: true } },
               },
             },
           },
@@ -162,10 +162,13 @@ export function sessionMiddleware(deps: { db: DbClient; config: AppConfig; clock
     const suspended = user.status === "SUSPENDED" && (!user.suspendedUntil || user.suspendedUntil > now);
     const memberships: Actor["memberships"] = [];
     const workerMemberships: Actor["workerMemberships"] = [];
+    const leadershipMemberships: Actor["leadershipMemberships"] = [];
     for (const m of user.memberships) {
       const base = { membershipId: m.id, institutionId: m.institution.id, institutionSlug: m.institution.slug, institutionName: m.institution.name, cityId: m.institution.cityId };
-      // Field workers (ADR 026) have no staff authority: they never enter `memberships`, which every staff check reads.
+      // Only OFFICER and INSTITUTION_ADMIN carry staff authority. Field workers (ADR 026) and leadership (ADR 027)
+      // never enter `memberships`, which every staff check reads.
       if (m.role === "WORKER") workerMemberships.push(base);
+      else if (m.role === "LEADERSHIP") leadershipMemberships.push({ ...base, institutionType: m.institution.type });
       else memberships.push({ ...base, role: m.role, departmentId: m.departmentId });
     }
     const actor: Actor = {
@@ -177,6 +180,7 @@ export function sessionMiddleware(deps: { db: DbClient; config: AppConfig; clock
       displayName: user.displayName,
       memberships,
       workerMemberships,
+      leadershipMemberships,
       staffCityIds: [...new Set(memberships.map((m) => m.cityId))],
     };
     res.locals.actor = actor;

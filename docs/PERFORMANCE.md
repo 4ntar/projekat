@@ -14,16 +14,29 @@ rule 5: no OpenStreetMap tiles in automated measurements).
 "extra" is what it adds on top of the entry). Since 2026-12-06 CI's `build` job runs it with `--strict`, which
 fails the job when a budget is exceeded (NFR-PERF-03); that step has not run on GitHub yet.
 
-| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | After the bundle pass (2026-12-06) | After Phase 14.2 (2026-12-11) | After the catalogue split (2026-12-11) | After Phase 14.3 (2026-12-11) | Now (2026-12-12, after Phase 14.4) | Budget | Status |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | 197.8 kB (entry 177.8 JS + home 20.0 JS) | 199.4 kB (entry 179.3 JS + home 20.1 JS) | 188.5 kB (entry 167.8 JS + home 20.7 JS) | 186.1 kB (entry 168.4 JS + home 17.7 JS) | **186.7 kB** (entry 169.0 JS + home 17.6 JS) | 200 kB | within, 13.3 kB to spare |
-| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 81.5 kB | 81.5 kB | 83.0 kB | 83.0 kB | **82.9 kB** | 90 kB | within |
-| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 127.2 kB | 127.3 kB | 128.9 kB | 128.9 kB | **128.9 kB** | 130 kB | within, 1.1 kB to spare |
-| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 30.9 kB | 31.2 kB | 31.2 kB | 31.2 kB | **31.3 kB** | 35 kB | within |
+| Budget item | Start of Phase 10 | End of Phase 10 | After Phase 12.1 | After Phase 12.2 | After Phase 12.3 | After the bundle pass (2026-12-06) | After Phase 14.2 (2026-12-11) | After the catalogue split (2026-12-11) | After Phase 14.3 (2026-12-11) | After Phase 14.4 (2026-12-12) | Now (2026-12-13, after Phase 14.5) | Budget | Status |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Entry JS + home route (`/:city`) | 299 kB (entry 270 + home 29) | 217.7 kB | 222.0 kB (entry 196.0 JS + 23.9 CSS) | 222.5 kB (entry 196.6 JS + 24.2 CSS) | 223.1 kB (entry 197.1 JS + 24.2 CSS) | 197.8 kB (entry 177.8 JS + home 20.0 JS) | 199.4 kB (entry 179.3 JS + home 20.1 JS) | 188.5 kB (entry 167.8 JS + home 20.7 JS) | 186.1 kB (entry 168.4 JS + home 17.7 JS) | 186.7 kB (entry 169.0 JS + home 17.6 JS) | **187.2 kB** (entry 169.7 JS + home 17.6 JS) | 200 kB | within, 12.8 kB to spare |
+| Map route, extra JS + CSS | 82.3 kB | 83.3 kB | 84.2 kB | 87.7 kB | 87.7 kB | 81.5 kB | 81.5 kB | 83.0 kB | 83.0 kB | 82.9 kB | **83.5 kB** | 90 kB | within |
+| Analytics route, extra JS + CSS | 131.4 kB | 132.1 kB | 132.4 kB | 133.0 kB | 132.9 kB | 127.2 kB | 127.3 kB | 128.9 kB | 128.9 kB | 128.9 kB | **128.8 kB** | 130 kB | within, 1.2 kB to spare |
+| Workspace command centre (`/radni-prostor`), extra JS + CSS | — | — | — | — | — | — | — | — | — | — | **68.0 kB** | 75 kB | within, 7.0 kB to spare |
+| CSS total | 29.8 kB | 30.4 kB | 30.5 kB | 30.8 kB | 30.8 kB | 30.9 kB | 31.2 kB | 31.2 kB | 31.2 kB | 31.3 kB | **31.5 kB** | 35 kB | within |
 
 The first row adds the entry's JS and the JS the home route needs on top of it; CSS has its own row. In the
 three columns from Phase 12.1 to Phase 12.3 the brackets give the entry's JS and its CSS, which are not the
 two parts of that sum (the home route's JS was 26.0 kB after Phase 12.3).
+
+Phase 14.5 (dashboards) adds 0.7 kB to the entry JS (169.0 → 169.7 kB): the leadership route and guards, the
+„Pregled grada" entries in the sidebar and the profile, and the session's leadership memberships (not measured one by one).
+The map route grew by 0.6 kB: its marker colours and shapes moved to modules it now shares with the command centre's map,
+and shared modules sit in chunks of their own. The analytics route first grew by 1.0 kB, to 129.95 kB of 130, because the
+city overview shares its trend chart, card and table toggle, and those became chunks of their own (gzip compresses each
+file apart; concatenated, the five files are 0.9 kB smaller). Recharts 3.11 charts size themselves with a `responsive`
+prop, so the chart dropped `ResponsiveContainer`: 128.7 kB (128.8 kB after the table fix VA-50), with the same sizing at
+320 to 1920 px (checked in Chrome by resizing a loaded page). The new budget row covers the command centre (68.0 of 75 kB; like the queue page it carries the
+report sheet). Its map loads only when opened, or at once from 1024 px, and adds 62.6 kB (Leaflet and the map UI). The
+city overview is 16.9 kB, and the trend chart loads after it (Recharts, 115.7 kB). The overview first carried the shared zod
+schemas (31 kB more) because it took its period list from the zod contracts module; the list moved to `constants.ts`.
 
 Phase 14.4 (field workers) adds 0.6 kB to the entry JS (168.4 → 169.0 kB): its routes, the worker's navigation entry
 and icon, the session's worker memberships and the notification links (not measured one by one). The home route and the map

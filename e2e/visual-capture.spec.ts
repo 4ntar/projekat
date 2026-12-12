@@ -71,7 +71,7 @@ interface Result {
 
 // Top-level i18n namespaces (apps/web/src/i18n/bs.ts): a visible "nav.home" means a missing key.
 const I18N_KEY =
-  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|board|sources|air|work|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
+  /(?<![@\w./-])(?:app|hero|onboarding|search|forms|auth|cityPicker|home|account|publicProfile|recognitions|wizard|report|myReports|comments|engagement|analytics|notifications|institutions|initiatives|workspace|flag|moderation|admin|map|homeFeed|feed|actions|nav|states|demo|status|statusHelp|severity|categoryGroup|support|counts|pulse|news|board|sources|air|work|leadership|pwa|footer)\.[a-zA-Z]+(?:\.[a-zA-Z0-9]+)*/g;
 const RAW_TEXT = /\{\{|\bundefined\b|\bNaN\b|\[object Object\]|Lorem ipsum/g;
 
 const SHOTS: Record<Role, Shot[]> = {
@@ -251,7 +251,19 @@ const SHOTS: Record<Role, Shot[]> = {
     },
   ],
   staff: [
-    { id: "ws-overview", path: () => "/radni-prostor" },
+    // The command centre (Phase 14.5); on phones also with the map opened (Leaflet loads only then).
+    { id: "ws-overview", path: () => "/radni-prostor", focusCheck: true },
+    {
+      id: "ws-overview-map",
+      flow: async (page, capture, width) => {
+        await page.goto("/radni-prostor");
+        if (width < 1024) await page.getByRole("button", { name: "Prikaži na mapi" }).click();
+        await expect(page.locator(".leaflet-container")).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        await capture("ws-overview-map");
+      },
+    },
+    { id: "ws-queue-overdue", path: () => "/radni-prostor/prijave?kasni=1&sort=due" },
     { id: "ws-queue", path: () => "/radni-prostor/prijave" },
     // An account without recognitions: the empty state of the profile's „Priznanja" section.
     { id: "profile-staff", path: () => "/profil" },
@@ -318,6 +330,8 @@ const SHOTS: Record<Role, Shot[]> = {
   ],
   admin: [
     { id: "admin-overview", path: () => "/admin" },
+    // A Super Admin opens any city's overview (Phase 14.5): Tuzla, a city without municipalities.
+    { id: "city-overview-admin", path: () => "/radni-prostor/grad?grad=tuzla" },
     { id: "admin-users", path: () => "/admin?tab=korisnici" },
     { id: "admin-institutions", path: () => "/admin?tab=institucije" },
     { id: "admin-audit", path: () => "/admin?tab=audit" },
@@ -335,6 +349,21 @@ const SHOTS: Record<Role, Shot[]> = {
       },
     },
   ],
+  // City leadership (Phase 14.5, ADR 027): the city overview with its table view, and a municipal leader's.
+  leader: [
+    { id: "city-overview", path: () => "/radni-prostor/grad", focusCheck: true },
+    { id: "city-overview-year", path: () => "/radni-prostor/grad?period=365d" },
+    {
+      id: "city-overview-table",
+      flow: async (page, capture) => {
+        await page.goto("/radni-prostor/grad?period=90d");
+        await page.getByRole("button", { name: "Prikaži kao tabelu" }).click();
+        await expect(page.getByRole("table").first()).toBeVisible();
+        await capture("city-overview-table");
+      },
+    },
+  ],
+  municipalLeader: [{ id: "city-overview-municipality", path: () => "/radni-prostor/grad" }],
 };
 
 async function guardedContext(

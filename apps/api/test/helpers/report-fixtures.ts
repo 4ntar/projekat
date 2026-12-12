@@ -53,11 +53,15 @@ export async function createCityAt(
   });
 }
 
-export async function createUnitAt(db: DbClient, input: { cityId: string; name: string; lat: number; lng: number; isActive?: boolean; type?: "MUNICIPALITY" | "LOCAL_COMMUNITY" }) {
+export async function createUnitAt(
+  db: DbClient,
+  input: { cityId: string; name: string; lat: number; lng: number; isActive?: boolean; type?: "MUNICIPALITY" | "LOCAL_COMMUNITY"; parentId?: string },
+) {
   const n = next();
   return db.administrativeUnit.create({
     data: {
       cityId: input.cityId,
+      parentId: input.parentId ?? null,
       name: input.name,
       slug: `jedinica-${n}`,
       type: input.type ?? "LOCAL_COMMUNITY",

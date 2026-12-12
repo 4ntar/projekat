@@ -27,14 +27,22 @@ export interface SessionWorkerMembership {
   citySlug: string;
 }
 
+/** City or municipal leadership (ADR 027): the city overview only, no staff authority. */
+export interface SessionLeadershipMembership {
+  institutionSlug: string;
+  institutionName: string;
+  citySlug: string;
+}
+
 export interface Session {
   user: SessionUser | null;
   memberships: SessionMembership[];
   workerMemberships: SessionWorkerMembership[];
+  leadershipMemberships: SessionLeadershipMembership[];
   csrfToken?: string;
 }
 
-export const GUEST_SESSION: Session = { user: null, memberships: [], workerMemberships: [] };
+export const GUEST_SESSION: Session = { user: null, memberships: [], workerMemberships: [], leadershipMemberships: [] };
 const GUEST = GUEST_SESSION;
 
 export const sessionQueryKey = ["session"] as const;
@@ -63,6 +71,7 @@ export function useSession() {
     user: session.user,
     isStaff: session.memberships.length > 0,
     isWorker: session.workerMemberships.length > 0,
+    isLeader: session.leadershipMemberships.length > 0,
     isModerator: session.user?.role === "MODERATOR" || session.user?.role === "SUPER_ADMIN",
     isSuperAdmin: session.user?.role === "SUPER_ADMIN",
   };

@@ -217,7 +217,7 @@ Versions were read from the public npm registry on 2026-11-29. "Pin" is the vers
 | @tanstack/react-virtual | 3.14.29 | ^3 | Virtualised lists (map list panel, long feeds) |
 | react-hook-form + @hookform/resolvers | 7.92.0 / 7.0.9 | ^7 | v8 is still beta. The resolvers support zod ^4. |
 | zod | 4.6.7 | ^4.6 | Shared with the backend (`packages/shared`) |
-| recharts | 3.11.3 | ^3 | Lazy-loaded only on analytics routes; the trend chart only (the status donut is plain SVG) |
+| recharts | 3.11.3 | ^3 | Lazy-loaded only on the analytics route and with the city overview's trend card (Phase 14.5); the trend chart only (the status donut is plain SVG). The chart sizes itself with its `responsive` prop (3.3+), without `ResponsiveContainer` |
 | leaflet | 1.9.4 | 1.9.4 | 2.0 is still **beta.5**. react-leaflet 5 declares `leaflet ^1.9`. |
 | react-leaflet | 5.0.0 | ^5 | Peer react ^19. v6 is a beta. |
 | react-leaflet-cluster | 4.1.3 | ^4 | Declares react-leaflet ^5. Wraps `leaflet.markercluster` ^1.5.3 (spiderfy, `zoomToShowLayer`). |
@@ -595,6 +595,7 @@ Filters, sort, search, map viewport and selected report live in the **URL search
 | Entry JS for `/:city` (home) | ≤ 200 kB |
 | Map route chunk (Leaflet + cluster + map UI) | ≤ 90 kB extra |
 | Analytics route chunk (Recharts) | ≤ 130 kB extra |
+| Workspace command centre (`/radni-prostor`, Phase 14.5; its map loads apart, only when opened) | ≤ 75 kB extra |
 | CSS total | ≤ 35 kB |
 | Fonts on first paint | ≤ 2 woff2 files (Inter latin + latin-ext, `font-display: swap`). Apple devices render the system SF Pro and normally need none. |
 | Hero image | AVIF/WebP, responsive `srcset`, ≤ 120 kB at 390 px width |
@@ -685,6 +686,13 @@ The period P = [from, to) is in the city's time zone. Cohort = reports *created*
 | Awaiting first response (staff) | SUBMITTED, `firstResponseAt` null, age > 3 days |
 | Overdue (staff) | Active and `estimatedResolutionAt` < now |
 | Workload (staff) | Active count by assigned institution / department |
+| Unassigned (staff, leadership; Phase 14.5) | Active with no current assignment (`ended_at` null) |
+| Median time to first response (leadership; Phase 14.5) | `percentile_cont(0.5)` of (`firstResponseAt − createdAt`) for reports with `firstResponseAt` ∈ P. `firstResponseAt` is set by the first staff status change or official response. N is always shown; hidden when N < 5. |
+| Reopen rate (leadership; Phase 14.5) | Of the transitions to RESOLVED recorded in P (`report_status_history`), the share whose report has a later transition to REOPENED. Hidden when there are fewer than 5 resolutions; the counts are always shown. |
+| Citizen satisfaction (leadership; Phase 14.5) | CONFIRMED_RESOLVED ÷ all answers to „Je li riješeno?" given in P (`resolution_feedback.createdAt` ∈ P), whatever their review state. Hidden below 5 answers; the counts are always shown. |
+| Per institution (leadership; Phase 14.5) | For every active institution of the city, by name: the reports assigned to it now (an assignment ends only on reassignment or unassignment, so a resolved report stays with the institution that resolved it): open, overdue, resolved in P, median resolution time (N ≥ 5). Volume and time only, never per person, never ranked. |
+| Leadership scope (Phase 14.5) | The whole city, or one municipality: the MUNICIPALITY unit and every unit below it (`admin_unit_id` in its subtree). Areas list the top-level units (or the municipality's own units) with everything below them, plus one row for reports in no listed unit. |
+| Command-centre feedback (staff; Phase 14.5) | Answers to „Je li riješeno?" given in the last 90 days on reports assigned now to the actor's institutions in the city, whatever their review state: confirmed, not resolved, and the share confirming from 5 answers; the five newest with a comment, never with the author. |
 
 City Health Index (P2): a transparent weighted composite (resolution rate, median first response, median resolution time, reopen rate, backlog trend), named "Indeks uspješnosti rješavanja prijava". It shows its methodology, its data sufficiency, and why it changed. It never claims to measure quality of life.
 
@@ -863,6 +871,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | 024 | Free hosting on Render and Neon (2026-12-06): one Docker web service serves the API, the web app and media on one origin; Neon's free Postgres 17; media in Postgres; e-mail through Brevo's HTTPS API; the container provisions the runtime role, migrates and seeds an empty database when it starts | Owner's answer to Q7 (free hosting, Render or Railway). Details below. |
 | 025 | A tree-and-home logo (2026-12-11): the mark becomes a tree whose crown holds a home and whose trunk becomes a path; tile, gradient, sizes and clear space stay. Amends ADR 022. | The owner sent a reference picture and asked for it in the app's colours. Details below. |
 | 026 | Field workers (2026-12-11): a `WORKER` membership role without staff authority, granted by the institution's admin through an e-mail invitation (or by a Super Admin); officers give workers tasks on reports and approve their completion photos, which resolves the report. Amends rule 4. | The owner's answer to Q18. Details below. |
+| 027 | City and municipal leadership (2026-12-12): a read-only `LEADERSHIP` membership role without staff authority, granted only by a Super Admin and only in a city administration, municipality or district government; it opens the city overview `/radni-prostor/grad`, which a Super Admin may open for any city | The owner's answer to Q17 (both dashboards). Details below. |
 
 ### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
 
@@ -965,6 +974,25 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 - Invitations need e-mail: without a mail driver the invite route answers 503.
 - Approving locks the report row, then the task row, the same order as every status change, so concurrent approvals resolve the report exactly once, and a status change in between makes the approval fail with 409 (`T-WORK-07`).
 - Not built (the plan's "not in scope"): check-in or GPS tracking, time sheets, routes over several tasks, chat, completing a task offline, rankings of workers.
+
+### ADR 027: City and municipal leadership (2026-12-12)
+
+**Context.** The owner's answer to Q17: both dashboards, one for institution staff (the command centre) and one for city leadership. Leadership needs to see how a city and its institutions are doing without acting on reports, and no role could do that: staff memberships carry authority over reports, and a Super Admin is not city staff.
+
+**Decision.**
+
+- **A read-only role.** `MembershipRole.LEADERSHIP`, held in an institution of type CITY_ADMINISTRATION, MUNICIPALITY or DISTRICT_GOVERNMENT (`LEADERSHIP_INSTITUTION_TYPES`). Like `WORKER`, it never enters `Actor.memberships` or `staffCityIds`: the actor keeps `leadershipMemberships` apart, so no staff check counts it. A leader has a citizen's rights plus the city overview of their cities: no workspace, triage, status change, assignment or official response. Sessions follow the standard policy, not the privileged one.
+- **Who grants it.** Only a Super Admin, through `POST /institutions/:slug/members`. The API refuses it for any other institution type (422 `LEADERSHIP_NOT_ALLOWED`) and with a department (400). Rule 4 stands: staff authority comes from a Super Admin, and LEADERSHIP is no authority over reports.
+- **The page.** `/radni-prostor/grad`, in the workspace shell. A leader sees only that tab (`/radni-prostor` and the staff pages send them there); staff who also hold leadership see it next to their tabs; staff without it get the 403 page. A Super Admin opens it for any city without a membership, which settles, for this page only, the "Super Admin reads the workspace" row of `API_DESIGN.md` §4.1.
+- **Numbers.** One endpoint, `GET /leadership/cities/:citySlug/overview` (`API_DESIGN.md` §5.20), from DB queries with the §10.3 definitions. Medians and shares are hidden below `KPI_MIN_N`, and their N is always shown. Institutions are listed by name, never ranked, with volume and time only: no figures per person.
+- **Municipality filter.** A municipality limits every report number to its subtree. A leader whose leadership in the city is all municipal opens on the MUNICIPALITY unit of their institution's jurisdiction. The overview holds aggregate numbers only (no report content, no names), so they may switch to the whole city or another municipality of the same city. Endorsed initiatives stay city-wide: initiatives have no area.
+- **Demo seed.** Two simulated leaders: one in Gradska uprava — Sarajevo (city-wide), one in Općinske službe — Centar (opens on Centar).
+
+**Consequences.**
+
+- A migration adds the enum value (`20261212090000_leadership_role`); no table changes.
+- The authorization matrix has a `leader` archetype: every staff route refuses it, and the overview admits it and a Super Admin.
+- Not built (the plan's "not in scope"): PDF or CSV exports, custom date ranges, figures per person, reports sent by e-mail.
 
 ## 16. Open questions for the owner
 

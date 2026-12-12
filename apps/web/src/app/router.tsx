@@ -5,7 +5,7 @@ import { queryClient } from "./query-client";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { PublicShell } from "@/layouts/PublicShell";
 import { AccessDeniedPage, NotFoundPage, RouteErrorBoundary } from "@/features/system/SystemPages";
-import { GuestOnly, RequireAuth, RequireModerator, RequireStaff, RequireSuperAdmin, RequireWorker } from "./guards";
+import { GuestOnly, RequireAuth, RequireLeadership, RequireModerator, RequireStaff, RequireSuperAdmin, RequireWorker, RequireWorkspace } from "./guards";
 import { RootLayout } from "./RootLayout";
 
 // Route modules export `Component` and are code-split per page (spec §29 route-based splitting).
@@ -99,18 +99,25 @@ export const routes: RouteObject[] = [
         ],
       },
       {
-        element: <RequireStaff />,
+        element: <RequireWorkspace />,
         children: [
           {
             path: "radni-prostor",
-            // Lazy, with its strings: only staff ever open the workspace (docs/PERFORMANCE.md §1).
+            // Lazy, with its strings: only staff and leadership ever open the workspace (docs/PERFORMANCE.md §1).
             lazy: async () => ({ Component: (await import("@/layouts/WorkspaceLayout")).WorkspaceLayout }),
             children: [
-              { index: true, lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).OverviewComponent }) },
-              { path: "prijave", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).QueueComponent }) },
-              { path: "ponovno-otvaranje", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).ReopenComponent }) },
-              { path: "obavjestenja", lazy: () => import("@/features/workspace/AnnouncementsPage") },
-              { path: "radnici", lazy: () => import("@/features/work/WorkersPage") },
+              {
+                element: <RequireStaff />,
+                children: [
+                  { index: true, lazy: () => import("@/features/workspace/CommandCentre") },
+                  { path: "prijave", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).QueueComponent }) },
+                  { path: "ponovno-otvaranje", lazy: async () => ({ Component: (await import("@/features/workspace/WorkspacePages")).ReopenComponent }) },
+                  { path: "obavjestenja", lazy: () => import("@/features/workspace/AnnouncementsPage") },
+                  { path: "radnici", lazy: () => import("@/features/work/WorkersPage") },
+                ],
+              },
+              // The city overview for city and municipal leadership (Phase 14.5, ADR 027).
+              { element: <RequireLeadership />, children: [{ path: "grad", lazy: () => import("@/features/leadership/CityOverviewPage") }] },
             ],
           },
         ],

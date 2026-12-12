@@ -1,7 +1,11 @@
 // Staff workspace. Every city-scoped query checks that the actor is staff of that city; the
-// queue sorts by the shared priority score (ARCHITECTURE §10.2) computed server-side.
+// queue sorts by the shared priority score (ARCHITECTURE §10.2) computed server-side. The overview is the
+// command centre (Phase 14.5): the city's numbers for today plus the staff member's own institutions' reports,
+// field work and citizens' feedback.
 import {
   ACTIVE_STATUSES,
+  LIMITS,
+  mapPointSchema,
   STAFF_MEMBERSHIP_ROLES,
   pageMetaSchema,
   priorityScore,
@@ -20,11 +24,18 @@ import { defineRoute } from "../../core/http/define-route.ts";
 import { envelope, problems } from "../../core/http/responses.ts";
 import { DAY_MS } from "../../core/time/clock.ts";
 import { localDate, zonedMidnight } from "../analytics/period.ts";
+import { createWorkService } from "../work/work.service.ts";
 
 const cityQuery = z.strictObject({ city: z.string().min(1).max(60) });
+/** The command centre's feedback window. */
+const FEEDBACK_DAYS = 90;
+const workspaceMapSchema = z
+  .strictObject({ points: z.array(mapPointSchema), truncated: z.boolean(), total: z.int().min(0) })
+  .meta({ id: "WorkspaceMapPoints" });
 
 export function workspaceRoutes(deps: AppDeps) {
   const { db, clock } = deps;
+  const work = createWorkService(deps);
 
   async function staffCity(actor: Actor, slug: string) {
     const city = await db.city.findFirst({ where: { slug, isActive: true }, select: { id: true, timezone: true } });
@@ -33,6 +44,15 @@ export function workspaceRoutes(deps: AppDeps) {
     return city;
   }
   const visible = { contentState: "VISIBLE" as const, deletedAt: null };
+  /** The actor's institutions in one city (the command centre's "mine"). */
+  const mineIn = (actor: Actor, cityId: string) => {
+    const ms = actor.memberships.filter((m) => m.cityId === cityId);
+    return {
+      ids: [...new Set(ms.map((m) => m.institutionId))],
+      institutions: [...new Map(ms.map((m) => [m.institutionSlug, { slug: m.institutionSlug, name: m.institutionName }])).values()],
+    };
+  };
+  const assignedTo = (institutionIds: string[]) => ({ assignments: { some: { endedAt: null, institutionId: { in: institutionIds } } } });
   const author = (u: { id: string; displayName: string; status: string }, anonymous = false) =>
     anonymous ? ({ kind: "anonymous" } as const) : u.status === "DELETED" ? ({ kind: "former_user" } as const) : ({ kind: "user", id: u.id, displayName: u.displayName, avatarUrl: null } as const);
 
@@ -92,6 +112,23 @@ export function workspaceRoutes(deps: AppDeps) {
         const todayStart = zonedMidnight(localDate(now, city.timezone), city.timezone);
         const base = { cityId: city.id, ...visible };
         const active = { in: [...ACTIVE_STATUSES] };
+        const mine = mineIn(actor!, city.id);
+        const mineWhere = { ...base, ...assignedTo(mine.ids) };
+        const feedbackWhere = { createdAt: { gte: new Date(now.getTime() - FEEDBACK_DAYS * DAY_MS) }, report: mineWhere };
+        const [mineByStatus, mineOverdue, feedbackCounts, latestFeedback, fieldWork] = await Promise.all([
+          db.report.groupBy({ by: ["status"], where: { ...mineWhere, status: active }, _count: { _all: true } }),
+          db.report.count({ where: { ...mineWhere, status: active, estimatedResolutionAt: { lt: now } } }),
+          db.resolutionFeedback.groupBy({ by: ["type"], where: feedbackWhere, _count: { _all: true } }),
+          db.resolutionFeedback.findMany({
+            where: { ...feedbackWhere, AND: [{ comment: { not: null } }, { NOT: { comment: "" } }] },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: 5,
+            select: { id: true, type: true, comment: true, createdAt: true, report: { select: { number: true, title: true } } },
+          }),
+          work.summary(actor!, city.id),
+        ]);
+        const statusCount = new Map(mineByStatus.map((g) => [g.status, g._count._all]));
+        const feedbackOf = (type: string) => feedbackCounts.find((g) => g.type === type)?._count._all ?? 0;
         const [incomingToday, incomingWeek, unassigned, overdue, awaitingFirstResponse, pendingReopenRequests, possibleDuplicates] = await Promise.all([
           db.report.count({ where: { ...base, createdAt: { gte: todayStart } } }),
           db.report.count({ where: { ...base, createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) } } }),
@@ -101,7 +138,81 @@ export function workspaceRoutes(deps: AppDeps) {
           db.resolutionFeedback.count({ where: { type: "NOT_RESOLVED", review: "PENDING", report: base } }),
           db.contentFlag.count({ where: { status: "OPEN", reason: "POSSIBLE_DUPLICATE", report: base } }),
         ]);
-        return { body: { data: { incomingToday, incomingWeek, unassigned, overdue, awaitingFirstResponse, pendingReopenRequests, possibleDuplicates } } };
+        return {
+          body: {
+            data: {
+              incomingToday,
+              incomingWeek,
+              unassigned,
+              overdue,
+              awaitingFirstResponse,
+              pendingReopenRequests,
+              possibleDuplicates,
+              mine: {
+                institutions: mine.institutions,
+                open: [...statusCount.values()].reduce((n, c) => n + c, 0),
+                overdue: mineOverdue,
+                byStatus: ACTIVE_STATUSES.flatMap((status) => (statusCount.get(status) ? [{ status, count: statusCount.get(status)! }] : [])),
+              },
+              fieldWork,
+              feedback: {
+                days: FEEDBACK_DAYS,
+                confirmed: feedbackOf("CONFIRMED_RESOLVED"),
+                notResolved: feedbackOf("NOT_RESOLVED"),
+                latest: latestFeedback.map((f) => ({
+                  id: f.id,
+                  reportNumber: f.report.number,
+                  reportTitle: f.report.title,
+                  type: f.type,
+                  comment: f.comment!,
+                  createdAt: f.createdAt.toISOString(),
+                })),
+              },
+            },
+          },
+        };
+      },
+    }),
+    defineRoute({
+      method: "get",
+      path: "/workspace/map",
+      summary: "Open reports assigned to the staff member's institutions in a city, as map points",
+      description: `The command centre's map (Phase 14.5). At most ${LIMITS.mapPointCap} points, newest first; \`truncated\` says some were left out.`,
+      tags: ["Workspace"],
+      auth: "staff",
+      request: { query: cityQuery },
+      responses: { 200: { description: "Points", schema: envelope(workspaceMapSchema) }, ...problems(400, 401, 403, 404) },
+      handler: async ({ query, actor, res }) => {
+        res.setHeader("Cache-Control", "private, no-store");
+        const city = await staffCity(actor!, query.city);
+        const where = { cityId: city.id, ...visible, status: { in: [...ACTIVE_STATUSES] }, ...assignedTo(mineIn(actor!, city.id).ids) };
+        const [rows, total] = await Promise.all([
+          db.report.findMany({
+            where,
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: LIMITS.mapPointCap,
+            select: { id: true, number: true, latitude: true, longitude: true, status: true, categoryId: true, upvoteCount: true, downvoteCount: true, title: true },
+          }),
+          db.report.count({ where }),
+        ]);
+        return {
+          body: {
+            data: {
+              points: rows.map((r) => ({
+                id: r.id,
+                number: r.number,
+                lat: r.latitude,
+                lng: r.longitude,
+                status: r.status,
+                categoryId: r.categoryId,
+                net: r.upvoteCount - r.downvoteCount,
+                title: r.title.length > 80 ? `${r.title.slice(0, 79)}…` : r.title,
+              })),
+              truncated: total > rows.length,
+              total,
+            },
+          },
+        };
       },
     }),
     defineRoute({
@@ -127,10 +238,13 @@ export function workspaceRoutes(deps: AppDeps) {
               : query.assigned === "me"
                 ? { assignments: { some: { endedAt: null, assignedById: actor!.userId } } }
                 : {};
+        // Overdue = active and past the estimated resolution date (ARCHITECTURE §10.3), whatever else is chosen.
+        const statuses = query.status?.length ? query.status : [...ACTIVE_STATUSES];
         const where = {
           cityId: city.id,
           ...visible,
-          status: { in: query.status?.length ? query.status : [...ACTIVE_STATUSES] },
+          status: { in: query.overdue ? statuses.filter((s) => (ACTIVE_STATUSES as readonly string[]).includes(s)) : statuses },
+          ...(query.overdue ? { estimatedResolutionAt: { lt: now } } : {}),
           ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
           ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
           ...(query.minAgeDays ? { createdAt: { lt: new Date(now.getTime() - query.minAgeDays * DAY_MS) } } : {}),

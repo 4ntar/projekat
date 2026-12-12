@@ -1,6 +1,5 @@
-import type { WorkspaceReportRow } from "@mojgrad/shared";
-import { AlarmClock, ArrowRight, CalendarClock, CheckCheck, Copy, Hourglass, Inbox, RefreshCcw, Search, UserX } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { AlarmClock, CalendarClock, CheckCheck, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "@/lib/toast";
@@ -12,113 +11,12 @@ import { Button } from "@/components/ui/button";
 import { fieldControlClasses } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDateShort, formatNumber, formatRelative } from "@/lib/format";
+import { formatDateShort, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PriorityBadge, QueueRow } from "./queue-ui";
 import { ReportSheet } from "./ReportSheet";
-import { useReopenRequests, useReviewFeedback, useWorkspaceCity, useWorkspaceOverview, useWorkspaceReports } from "./workspace-api";
+import { useReopenRequests, useReviewFeedback, useWorkspaceCity, useWorkspaceReports } from "./workspace-api";
 import "@/i18n/areas/workspace";
-
-const BAND_TONE: Record<string, string> = {
-  CRITICAL: "bg-coral-600 text-white",
-  HIGH: "bg-orange-700 text-white", // 5.9:1; Orange 500 with white was 2.9:1
-  MEDIUM: "bg-amber-100 text-amber-700",
-  LOW: "bg-ink-100 text-ink-700",
-};
-
-function PriorityBadge({ row }: { row: WorkspaceReportRow }) {
-  const { t } = useTranslation();
-  const p = row.priority;
-  return (
-    <span
-      className={cn("inline-flex h-7 min-w-12 items-center justify-center rounded-full px-2 text-caption font-extrabold tabular", BAND_TONE[p.severityEffective])}
-      title={t("workspace.priorityTitle", { severity: t(`severity.${p.severityEffective}`), age: Math.round(p.agePoints), support: Math.round(p.supportPoints) })}
-    >
-      {Math.round(p.score)}
-    </span>
-  );
-}
-
-/** Compact report row (overview list; the queue below `lg`, where its table would be cut off). */
-function QueueRow({ row: r, onOpen }: { row: WorkspaceReportRow; onOpen: (number: number) => void }) {
-  const { t } = useTranslation();
-  return (
-    <button
-      type="button"
-      data-queue-row=""
-      onClick={() => onOpen(r.number)}
-      className="flex w-full items-center gap-3 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300"
-    >
-      <PriorityBadge row={r} />
-      <CategoryGlyph iconKey={r.category.iconKey} group={r.category.group} size="sm" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-body-sm font-bold text-ink-900">{r.title}</span>
-        <span className="block truncate text-caption text-ink-600">
-          #{r.number} · {r.location.adminUnit?.name ?? r.location.addressText ?? "—"} · {t("workspace.ageDays", { count: r.ageDays })}
-        </span>
-        <StatusPill status={r.status} size="sm" className="mt-1.5 sm:hidden" />
-      </span>
-      <StatusPill status={r.status} size="sm" className="hidden shrink-0 sm:inline-flex" />
-    </button>
-  );
-}
-
-function Tile({ icon, label, value, to, tone }: { icon: ReactNode; label: string; value: number | undefined; to: string; tone: string }) {
-  return (
-    <Link to={to} className="surface-card group flex flex-col gap-3 p-5 transition-[transform,box-shadow] duration-200 outline-none hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-brand-300">
-      <span className={cn("flex size-10 items-center justify-center rounded-2xl", tone)}>{icon}</span>
-      <span className="text-body-sm font-bold text-ink-700">{label}</span>
-      {value === undefined ? <Skeleton className="h-10 w-16 rounded-xl" /> : <span className="text-kpi text-ink-900 tabular">{formatNumber(value)}</span>}
-    </Link>
-  );
-}
-
-/** `/radni-prostor`: what needs attention today. */
-export function OverviewComponent() {
-  const { t } = useTranslation();
-  const { city } = useWorkspaceCity();
-  const o = useWorkspaceOverview(city);
-  const top = useWorkspaceReports(city, { sort: "priority", status: ["SUBMITTED", "UNDER_REVIEW", "VERIFIED", "PLANNED", "IN_PROGRESS", "REOPENED"] });
-  const [open, setOpen] = useState<number | null>(null);
-  const q = city ? `?grad=${city}` : "";
-  if (o.isError) return <ErrorState className="mt-16" error={o.error} onRetry={() => void o.refetch()} />;
-  const d = o.data;
-  return (
-    <div className="space-y-8">
-      <title>{`${t("workspace.overview")} · MojGrad.ba`}</title>
-      <div>
-        <h1 className="text-h1 text-ink-900">{t("workspace.overview")}</h1>
-        <p className="mt-2 text-body-lg text-ink-700">{t("workspace.overviewLead")}</p>
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <Tile icon={<Inbox className="size-5" aria-hidden="true" />} label={t("workspace.kpi.today")} value={d?.incomingToday} to={`/radni-prostor/prijave${q}`} tone="bg-iris-100 text-iris-700" />
-        <Tile icon={<UserX className="size-5" aria-hidden="true" />} label={t("workspace.kpi.unassigned")} value={d?.unassigned} to={`/radni-prostor/prijave${q ? `${q}&` : "?"}dodjela=unassigned`} tone="bg-brand-100 text-brand-700" />
-        <Tile icon={<AlarmClock className="size-5" aria-hidden="true" />} label={t("workspace.kpi.overdue")} value={d?.overdue} to={`/radni-prostor/prijave${q}`} tone="bg-danger-tint text-danger-fg" />
-        <Tile icon={<Hourglass className="size-5" aria-hidden="true" />} label={t("workspace.kpi.awaiting")} value={d?.awaitingFirstResponse} to={`/radni-prostor/prijave${q ? `${q}&` : "?"}status=SUBMITTED`} tone="bg-warning-tint text-warning-fg" />
-        <Tile icon={<RefreshCcw className="size-5" aria-hidden="true" />} label={t("workspace.kpi.reopen")} value={d?.pendingReopenRequests} to={`/radni-prostor/ponovno-otvaranje${q}`} tone="bg-orange-50 text-orange-700" />
-        <Tile icon={<Copy className="size-5" aria-hidden="true" />} label={t("workspace.kpi.duplicates")} value={d?.possibleDuplicates} to={`/radni-prostor/prijave${q}`} tone="bg-ink-100 text-ink-700" />
-      </div>
-      <section className="surface-card p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-h3 text-ink-900">{t("workspace.topPriority")}</h2>
-          <Button asChild variant="tertiary" size="sm">
-            <Link to={`/radni-prostor/prijave${q}`}>
-              {t("actions.seeAll")}
-              <ArrowRight aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
-        <ul className="mt-4 divide-y divide-ink-100">
-          {(top.data?.data ?? []).slice(0, 6).map((r) => (
-            <li key={r.id}>
-              <QueueRow row={r} onOpen={setOpen} />
-            </li>
-          ))}
-        </ul>
-      </section>
-      <ReportSheet number={open} onClose={() => setOpen(null)} />
-    </div>
-  );
-}
 
 /** `/radni-prostor/prijave`: the triage queue with filters in the URL. */
 export function QueueComponent() {
@@ -150,12 +48,15 @@ export function QueueComponent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce the search box only
   }, [query]);
   const page = Number(params.get("strana") ?? "1") || 1;
+  // „Kasni" (ARCHITECTURE §10.3): the command centre's overdue tile and list link here with ?kasni=1.
+  const overdueOnly = params.get("kasni") === "1";
   const rows = useWorkspaceReports(city, {
     status: params.get("status")?.split(",").filter(Boolean),
     severity: params.get("hitnost")?.split(",").filter(Boolean),
     assigned: params.get("dodjela") ?? "any",
     q: params.get("q") ?? undefined,
     sort: params.get("sort") ?? "priority",
+    overdue: overdueOnly,
     page,
   });
   const data = rows.data;
@@ -177,7 +78,8 @@ export function QueueComponent() {
         </div>
         {(
           [
-            ["status", t("workspace.filters.status"), [["", t("feed.allStatuses")], ["SUBMITTED", t("status.SUBMITTED")], ["UNDER_REVIEW", t("status.UNDER_REVIEW")], ["VERIFIED", t("status.VERIFIED")], ["PLANNED,IN_PROGRESS", t("feed.statusGroups.progress")], ["REOPENED", t("status.REOPENED")], ["RESOLVED", t("status.RESOLVED")]]],
+            // PLANNED and IN_PROGRESS also one by one: the command centre's status chips link to each.
+            ["status", t("workspace.filters.status"), [["", t("feed.allStatuses")], ["SUBMITTED", t("status.SUBMITTED")], ["UNDER_REVIEW", t("status.UNDER_REVIEW")], ["VERIFIED", t("status.VERIFIED")], ["PLANNED,IN_PROGRESS", t("feed.statusGroups.progress")], ["PLANNED", t("status.PLANNED")], ["IN_PROGRESS", t("status.IN_PROGRESS")], ["REOPENED", t("status.REOPENED")], ["RESOLVED", t("status.RESOLVED")]]],
             ["dodjela", t("workspace.filters.assigned"), [["any", t("workspace.assigned.any")], ["my_institution", t("workspace.assigned.my_institution")], ["me", t("workspace.assigned.me")], ["unassigned", t("workspace.assigned.unassigned")]]],
             ["hitnost", t("workspace.filters.severity"), [["", t("workspace.filters.anySeverity")], ["CRITICAL", t("severity.CRITICAL")], ["HIGH", t("severity.HIGH")], ["MEDIUM", t("severity.MEDIUM")], ["LOW", t("severity.LOW")], ["UNASSESSED", t("severity.UNASSESSED")]]],
             ["sort", t("workspace.filters.sort"), [["priority", t("workspace.sort.priority")], ["oldest", t("workspace.sort.oldest")], ["newest", t("workspace.sort.newest")], ["due", t("workspace.sort.due")]]],
@@ -199,6 +101,18 @@ export function QueueComponent() {
             </select>
           </label>
         ))}
+        <button
+          type="button"
+          aria-pressed={overdueOnly}
+          onClick={() => set("kasni", overdueOnly ? null : "1")}
+          className={cn(
+            "inline-flex h-12 flex-[1_1_calc(50%-0.25rem)] items-center justify-center gap-2 rounded-full border px-4 text-body-sm font-semibold transition-colors outline-none focus-visible:ring-4 focus-visible:ring-brand-500/20 sm:flex-none",
+            overdueOnly ? "border-danger-fg bg-danger-tint text-danger-fg" : "border-input bg-surface text-foreground hover:border-ink-600",
+          )}
+        >
+          <AlarmClock className="size-4" aria-hidden="true" />
+          {t("workspace.filters.overdueOnly")}
+        </button>
       </div>
 
       <div className="mt-5" aria-busy={rows.isFetching}>

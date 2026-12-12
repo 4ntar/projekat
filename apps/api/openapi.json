@@ -85,6 +85,12 @@
                   "$ref": "#/components/schemas/SessionWorkerMembership"
                 }
               },
+              "leadershipMemberships": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SessionLeadershipMembership"
+                }
+              },
               "csrfToken": {
                 "type": "string"
               }
@@ -92,7 +98,8 @@
             "required": [
               "user",
               "memberships",
-              "workerMemberships"
+              "workerMemberships",
+              "leadershipMemberships"
             ],
             "additionalProperties": false
           }
@@ -182,6 +189,26 @@
         "additionalProperties": false
       },
       "SessionWorkerMembership": {
+        "type": "object",
+        "properties": {
+          "institutionSlug": {
+            "type": "string"
+          },
+          "institutionName": {
+            "type": "string"
+          },
+          "citySlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "institutionSlug",
+          "institutionName",
+          "citySlug"
+        ],
+        "additionalProperties": false
+      },
+      "SessionLeadershipMembership": {
         "type": "object",
         "properties": {
           "institutionSlug": {
@@ -3478,6 +3505,142 @@
           "possibleDuplicates": {
             "type": "integer",
             "minimum": 0
+          },
+          "mine": {
+            "type": "object",
+            "properties": {
+              "institutions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "open": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "overdue": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "byStatus": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "SUBMITTED",
+                        "UNDER_REVIEW",
+                        "VERIFIED",
+                        "PLANNED",
+                        "IN_PROGRESS",
+                        "REOPENED"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "institutions",
+              "open",
+              "overdue",
+              "byStatus"
+            ],
+            "additionalProperties": false
+          },
+          "fieldWork": {
+            "$ref": "#/components/schemas/WorkSummary"
+          },
+          "feedback": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "confirmed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "notResolved": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "latest": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "reportNumber": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "reportTitle": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "CONFIRMED_RESOLVED",
+                        "NOT_RESOLVED"
+                      ]
+                    },
+                    "comment": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "reportNumber",
+                    "reportTitle",
+                    "type",
+                    "comment",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "days",
+              "confirmed",
+              "notResolved",
+              "latest"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -3487,7 +3650,100 @@
           "overdue",
           "awaitingFirstResponse",
           "pendingReopenRequests",
-          "possibleDuplicates"
+          "possibleDuplicates",
+          "mine",
+          "fieldWork",
+          "feedback"
+        ],
+        "additionalProperties": false
+      },
+      "WorkSummary": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "submitted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "open": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "returned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "workers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "membershipId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "institutionName": {
+                  "type": "string"
+                },
+                "submitted": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "open": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "returned": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "membershipId",
+                "displayName",
+                "institutionName",
+                "submitted",
+                "open",
+                "returned"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "submitted",
+          "open",
+          "returned",
+          "workers"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceMapPoints": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapPoint"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "points",
+          "truncated",
+          "total"
         ],
         "additionalProperties": false
       },
@@ -4570,6 +4826,469 @@
         },
         "required": [
           "imageIds"
+        ],
+        "additionalProperties": false
+      },
+      "LeadershipOverview": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "7d",
+                  "30d",
+                  "90d",
+                  "365d"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "preset"
+            ],
+            "additionalProperties": false
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "kpis": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "overdue": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unassigned": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "created": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "resolved": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "medianFirstResponseHours": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "value",
+                  "n"
+                ],
+                "additionalProperties": false
+              },
+              "medianResolutionHours": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "value",
+                  "n"
+                ],
+                "additionalProperties": false
+              },
+              "reopenRate": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "resolutions": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "reopened": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "value",
+                  "resolutions",
+                  "reopened"
+                ],
+                "additionalProperties": false
+              },
+              "satisfaction": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "confirmed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "answers": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "value",
+                  "confirmed",
+                  "answers"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "open",
+              "overdue",
+              "unassigned",
+              "created",
+              "resolved",
+              "medianFirstResponseHours",
+              "medianResolutionHours",
+              "reopenRate",
+              "satisfaction"
+            ],
+            "additionalProperties": false
+          },
+          "institutions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "CITY_ADMINISTRATION",
+                    "MUNICIPALITY",
+                    "DISTRICT_GOVERNMENT",
+                    "CANTONAL_AUTHORITY",
+                    "PUBLIC_UTILITY",
+                    "PUBLIC_COMPANY",
+                    "OTHER_PUBLIC_BODY"
+                  ]
+                },
+                "open": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "overdue": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "resolved": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "medianResolutionHours": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "n": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "n"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "slug",
+                "name",
+                "type",
+                "open",
+                "overdue",
+                "resolved",
+                "medianResolutionHours"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unit": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "created": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "open": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "unit",
+                "created",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "$ref": "#/components/schemas/CategoryRef"
+                },
+                "created": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "category",
+                "created"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "trend": {
+            "type": "object",
+            "properties": {
+              "interval": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month"
+                ]
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "bucket": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "created": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "resolved": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "bucket",
+                    "created",
+                    "resolved"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "interval",
+              "points"
+            ],
+            "additionalProperties": false
+          },
+          "endorsedInitiatives": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "OPEN",
+                    "SCHEDULED",
+                    "COMPLETED",
+                    "CANCELLED"
+                  ]
+                },
+                "endorsedBy": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "endorsedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "status",
+                "endorsedBy",
+                "endorsedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "city",
+          "period",
+          "timezone",
+          "unit",
+          "units",
+          "kpis",
+          "institutions",
+          "areas",
+          "categories",
+          "trend",
+          "endorsedInitiatives"
         ],
         "additionalProperties": false
       },
@@ -6844,7 +7563,8 @@
                   "enum": [
                     "OFFICER",
                     "INSTITUTION_ADMIN",
-                    "WORKER"
+                    "WORKER",
+                    "LEADERSHIP"
                   ]
                 }
               },
@@ -6973,7 +7693,8 @@
             "enum": [
               "OFFICER",
               "INSTITUTION_ADMIN",
-              "WORKER"
+              "WORKER",
+              "LEADERSHIP"
             ]
           },
           "title": {
@@ -12946,6 +13667,93 @@
         }
       }
     },
+    "/workspace/map": {
+      "get": {
+        "summary": "Open reports assigned to the staff member's institutions in a city, as map points",
+        "description": "The command centre's map (Phase 14.5). At most 2000 points, newest first; `truncated` says some were left out.",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "required": true,
+            "name": "city",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Points",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkspaceMapPoints"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (Problem Details with field errors)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (role, CSRF, origin, e-mail verification)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspace/reports": {
       "get": {
         "summary": "Triage queue with priority scores",
@@ -13036,6 +13844,18 @@
             },
             "required": false,
             "name": "minAgeDays",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "overdue",
             "in": "query"
           },
           {
@@ -14574,6 +15394,128 @@
           },
           "422": {
             "description": "Business rule violated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leadership/cities/{citySlug}/overview": {
+      "get": {
+        "summary": "The city overview for its leadership (read-only)",
+        "description": "Open to an active LEADERSHIP membership in the city and to a Super Admin for any city. A municipal leader opens on their own municipality unless `unit` or `scope=city` says otherwise. Medians and shares are null below KPI_MIN_N.",
+        "tags": [
+          "Leadership"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "required": true,
+            "name": "citySlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "365d"
+              ],
+              "default": "30d"
+            },
+            "required": false,
+            "name": "range",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "unit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "city"
+              ]
+            },
+            "required": false,
+            "name": "scope",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LeadershipOverview"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (Problem Details with field errors)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (role, CSRF, origin, e-mail verification)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18182,7 +19124,8 @@
                     "enum": [
                       "OFFICER",
                       "INSTITUTION_ADMIN",
-                      "WORKER"
+                      "WORKER",
+                      "LEADERSHIP"
                     ]
                   },
                   "departmentId": {

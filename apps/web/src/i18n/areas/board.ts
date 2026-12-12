@@ -35,6 +35,9 @@ export const board = {
   emptyFiltered: "Nema obavještenja za odabrane filtere",
   homeTitle: "Obavještenja na snazi",
   homeLink: "Oglasna ploča",
+  summaryMore_one: "i još {{count}} na ploči",
+  summaryMore_few: "i još {{count}} na ploči",
+  summaryMore_other: "i još {{count}} na ploči",
 } as const;
 
 addStrings({ board });

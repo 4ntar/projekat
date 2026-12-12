@@ -1,9 +1,8 @@
-import type { AnalyticsRange, AnalyticsTimeseries, CategoryGroup, StatusMix } from "@mojgrad/shared";
-import { ArrowDownRight, ArrowUpRight, BarChart3, ChevronDown, Minus, Table2 } from "lucide-react";
+import type { AnalyticsRange, CategoryGroup, StatusMix } from "@mojgrad/shared";
+import { ArrowDownRight, ArrowUpRight, BarChart3, ChevronDown, Minus } from "lucide-react";
 import { lazy, Suspense, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router";
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CategoryGlyph } from "@/components/patterns/CategoryGlyph";
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
@@ -12,17 +11,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCityDetail } from "@/features/cities/cities";
 import { formatDurationHours, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { AnalyticsCard as Card } from "./AnalyticsCard";
+import { AnalyticsCard as Card, TableToggle } from "./AnalyticsCard";
 import { useAnalyticsAreas, useAnalyticsCategories, useAnalyticsStatuses, useAnalyticsSummary, useAnalyticsTimeseries } from "./analytics-api";
 import { StatusDonut } from "./StatusDonut";
+import { TrendChart, trendTotals } from "./TrendChart";
 import "@/i18n/areas/analytics";
 
 // Last card on the page and the route is over its size budget (docs/PERFORMANCE.md §1): its own chunk.
 const Hotspots = lazy(() => import("./Hotspots").then((m) => ({ default: m.Hotspots })));
 
 const RANGES: Exclude<AnalyticsRange, "custom">[] = ["7d", "30d", "90d", "365d"];
-// Validated with the dataviz palette checker (CVD + contrast); see docs/DESIGN_SYSTEM.md §2.4.
-const SERIES = { created: "#8848da", resolved: "#187a43" } as const;
+// Validated with the dataviz palette checker (CVD + contrast); see docs/DESIGN_SYSTEM.md §2.4 (the trend's in TrendChart).
 const STATUS_COLORS: Record<StatusMix["items"][number]["group"], string> = { open: "#5166d7", resolved: "#187a43", progress: "#e39b00", closed: "#c13d4f" };
 const GROUP_VAR: Record<CategoryGroup, string> = {
   ROADS_TRAFFIC: "roads",
@@ -34,28 +33,6 @@ const GROUP_VAR: Record<CategoryGroup, string> = {
   ENVIRONMENT: "env",
   OTHER: "other",
 };
-const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
-
-function bucketLabel(bucket: string, interval: AnalyticsTimeseries["interval"]) {
-  const [, m, d] = bucket.split("-").map(Number) as [number, number, number];
-  return interval === "month" ? MONTHS[m - 1] : `${d}. ${m}.`;
-}
-
-function TableToggle({ table, onToggle }: { table: boolean; onToggle: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={table}
-      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption font-bold text-brand-700 outline-none hover:bg-brand-50 focus-visible:ring-[3px] focus-visible:ring-brand-300"
-    >
-      {table ? <BarChart3 className="size-4" aria-hidden="true" /> : <Table2 className="size-4" aria-hidden="true" />}
-      {table ? t("analytics.showChart") : t("analytics.showTable")}
-    </button>
-  );
-}
-
 function Delta({ value }: { value: number | null }) {
   const { t } = useTranslation();
   if (value === null) return <p className="mt-2 text-caption font-semibold text-ink-600">{t("analytics.noComparison")}</p>;
@@ -115,8 +92,7 @@ export function Component() {
 
   if (summary.isError) return <ErrorState className="mt-16" error={summary.error} onRetry={() => void summary.refetch()} />;
   const k = summary.data?.kpis;
-  const points = (series.data?.points ?? []).map((p) => ({ ...p, label: bucketLabel(p.bucket, series.data?.interval ?? "day") }));
-  const totals = points.reduce((acc, p) => ({ created: acc.created + p.created, resolved: acc.resolved + p.resolved }), { created: 0, resolved: 0 });
+  const totals = trendTotals(series.data?.points ?? []);
   const topCats = (categories.data?.items ?? []).slice(0, 7);
   const restCats = (categories.data?.items ?? []).slice(7).reduce((s, x) => s + x.count, 0);
   const maxArea = Math.max(1, ...(areas.data?.items ?? []).map((a) => a.count));
@@ -189,71 +165,16 @@ export function Component() {
             takeaway={series.data ? t("analytics.trendTakeaway", { created: formatNumber(totals.created), resolved: formatNumber(totals.resolved) }) : undefined}
             action={<TableToggle table={!!tables.trend} onToggle={() => toggle("trend")} />}
           >
-            <div className="mb-3 flex gap-4 text-caption font-semibold text-ink-700">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-[3px] w-4 rounded-full" style={{ background: SERIES.created }} aria-hidden="true" /> {t("analytics.created")}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-0 w-4 border-t-[3px] border-dashed" style={{ borderColor: SERIES.resolved }} aria-hidden="true" /> {t("analytics.resolvedSeries")}
-              </span>
-            </div>
-            {tables.trend ? (
-              <div className="max-h-72 overflow-auto rounded-2xl ring-1 ring-ink-100">
-                <table className="w-full text-left text-body-sm">
-                  <thead className="sticky top-0 bg-ink-50 text-caption font-bold text-ink-600 uppercase">
-                    <tr>
-                      <th className="px-4 py-2">{t("analytics.tableDate")}</th>
-                      <th className="px-4 py-2 text-right">{t("analytics.created")}</th>
-                      <th className="px-4 py-2 text-right">{t("analytics.resolvedSeries")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-ink-100">
-                    {points.map((p) => (
-                      <tr key={p.bucket}>
-                        <td className="px-4 py-2">{p.label}</td>
-                        <td className="px-4 py-2 text-right tabular">{p.created}</td>
-                        <td className="px-4 py-2 text-right tabular">{p.resolved}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : !series.data ? (
+            {!series.data ? (
               <Skeleton className="h-64 rounded-2xl" />
             ) : (
-              <div className="h-64" role="img" aria-label={t("analytics.trendTakeaway", { created: totals.created, resolved: totals.resolved })}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-                    <defs>
-                      <linearGradient id="an-created" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor={SERIES.created} stopOpacity={0.28} />
-                        <stop offset="1" stopColor={SERIES.created} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid vertical={false} stroke="var(--color-ink-200)" strokeDasharray="0" />
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--color-ink-600)", fontSize: 12 }} interval="preserveStartEnd" minTickGap={16} />
-                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "var(--color-ink-600)", fontSize: 12 }} width={40} />
-                    <Tooltip
-                      cursor={{ stroke: "var(--color-ink-400)", strokeWidth: 1 }}
-                      content={({ active, payload, label }) =>
-                        active && payload?.length ? (
-                          <div className="glass rounded-2xl px-3 py-2 text-caption shadow-md">
-                            <p className="font-bold text-ink-900">{label}</p>
-                            <p className="mt-1 text-ink-700">
-                              {t("analytics.created")}: <strong className="text-ink-900 tabular">{payload.find((x) => x.dataKey === "created")?.value}</strong>
-                            </p>
-                            <p className="text-ink-700">
-                              {t("analytics.resolvedSeries")}: <strong className="text-ink-900 tabular">{payload.find((x) => x.dataKey === "resolved")?.value}</strong>
-                            </p>
-                          </div>
-                        ) : null
-                      }
-                    />
-                    <Area type="monotone" dataKey="created" stroke={SERIES.created} strokeWidth={2} fill="url(#an-created)" activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff" }} />
-                    <Line type="monotone" dataKey="resolved" stroke={SERIES.resolved} strokeWidth={2} strokeDasharray="6 5" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff" }} />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
+              <TrendChart
+                points={series.data.points}
+                interval={series.data.interval}
+                table={!!tables.trend}
+                gradientId="an-created"
+                label={t("analytics.trendTakeaway", { created: totals.created, resolved: totals.resolved })}
+              />
             )}
           </Card>
 

@@ -10,6 +10,7 @@ import { engagementRoutes } from "./modules/engagement/engagement.routes.ts";
 import { geocodingRoutes } from "./modules/geocoding/geocoding.routes.ts";
 import { initiativesRoutes } from "./modules/initiatives/initiatives.routes.ts";
 import { institutionsRoutes } from "./modules/institutions/institutions.routes.ts";
+import { leadershipRoutes } from "./modules/leadership/leadership.routes.ts";
 import { lifecycleRoutes } from "./modules/lifecycle/lifecycle.routes.ts";
 import { mediaRoutes } from "./modules/media/media.routes.ts";
 import { metaRoutes } from "./modules/meta/meta.routes.ts";
@@ -35,6 +36,7 @@ export function buildRoutes(input: AppDeps): AnyRoute[] {
     ...lifecycleRoutes(deps),
     ...workspaceRoutes(deps),
     ...workRoutes(deps),
+    ...leadershipRoutes(deps),
     ...mediaRoutes(deps),
     ...geocodingRoutes(deps),
     ...institutionsRoutes(deps),

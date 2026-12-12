@@ -21,13 +21,30 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** Workspace pages: staff only (memberships granted by a Super Admin). Others see a clear 403 page. */
-export function RequireStaff() {
-  const { user, isStaff, isPending } = useSession();
+/** The workspace shell: staff, city leadership and Super Admins (who see only the city overview there). */
+export function RequireWorkspace() {
+  const { user, isStaff, isLeader, isSuperAdmin, isPending } = useSession();
   const location = useLocation();
   if (isPending) return null;
   if (!user) return <Navigate to={`/prijavi-se?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
-  if (!isStaff) return <Navigate to="/zabranjen-pristup" replace />;
+  if (!isStaff && !isLeader && !isSuperAdmin) return <Navigate to="/zabranjen-pristup" replace />;
+  return <Outlet />;
+}
+
+/** Workspace pages: staff only (memberships granted by a Super Admin). Leadership and Super Admins go to the city overview. */
+export function RequireStaff() {
+  const { isStaff, isLeader, isSuperAdmin, isPending } = useSession();
+  const location = useLocation();
+  if (isPending) return null;
+  if (!isStaff) return <Navigate to={isLeader || isSuperAdmin ? `/radni-prostor/grad${location.search}` : "/zabranjen-pristup"} replace />;
+  return <Outlet />;
+}
+
+/** The city overview (ADR 027): city and municipal leadership, and Super Admins. */
+export function RequireLeadership() {
+  const { isLeader, isSuperAdmin, isPending } = useSession();
+  if (isPending) return null;
+  if (!isLeader && !isSuperAdmin) return <Navigate to="/zabranjen-pristup" replace />;
   return <Outlet />;
 }
 

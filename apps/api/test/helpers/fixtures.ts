@@ -4,6 +4,7 @@ import {
   TERMS_VERSION,
   type CategoryGroup,
   type CityGrammar,
+  type InstitutionType,
   type MembershipRole,
   type ReportStatus,
   type UserRole,
@@ -125,7 +126,7 @@ export async function createAdminUnit(
 
 export async function createInstitution(
   db: DbClient,
-  input: { cityId: string; name?: string; slug?: string; logoKey?: string; isActive?: boolean },
+  input: { cityId: string; name?: string; slug?: string; logoKey?: string; isActive?: boolean; type?: InstitutionType },
 ) {
   const n = next();
   return db.institution.create({
@@ -133,7 +134,7 @@ export async function createInstitution(
       cityId: input.cityId,
       slug: input.slug ?? `institucija-${n}`,
       name: input.name ?? `Gradska služba ${n}`,
-      type: "CITY_ADMINISTRATION",
+      type: input.type ?? "CITY_ADMINISTRATION",
       verification: "SIMULATED",
       logoKey: input.logoKey ?? null,
       isActive: input.isActive ?? true,

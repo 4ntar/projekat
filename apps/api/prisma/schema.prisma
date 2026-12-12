@@ -58,10 +58,14 @@ enum InstitutionVerification {
   VERIFIED
 }
 
+/// WORKER: a field worker (Phase 14.4, ADR 026). LEADERSHIP: city or municipal leadership reading the city overview
+/// (Phase 14.5, ADR 027); granted only by a Super Admin, only in a city administration, municipality or district government.
+/// Neither carries staff authority.
 enum MembershipRole {
   OFFICER
   INSTITUTION_ADMIN
   WORKER
+  LEADERSHIP
 }
 
 /// Field tasks (Phase 14.4, ADR 026).

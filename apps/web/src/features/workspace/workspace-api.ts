@@ -1,6 +1,7 @@
 import type {
   AssignmentBody,
   ChangeStatusBody,
+  MapPoint,
   ReopenRequest,
   ReportDetail,
   ReviewFeedbackBody,
@@ -12,13 +13,17 @@ import type {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { reportKeys } from "@/features/reports/reports-api";
+import { useSession } from "@/features/session/session";
 import { api, isApiError } from "@/lib/api/client";
 
 type PageMeta = { page: number; pageSize: number; total: number; totalPages: number };
 
 export function useWorkspaceContext() {
+  // Leadership and Super Admins share the shell but hold no staff membership: the staff context is not theirs to load.
+  const { isStaff } = useSession();
   return useQuery({
     queryKey: ["workspace", "context"],
+    enabled: isStaff,
     queryFn: () => api<{ data: WorkspaceContext }>("/workspace/context").then((r) => r.data),
     staleTime: 5 * 60_000,
   });
@@ -49,7 +54,10 @@ export interface QueueFilters {
   assigned?: string;
   q?: string;
   sort?: string;
+  /** Only reports past their estimated resolution date (ARCHITECTURE §10.3 "Overdue"). */
+  overdue?: boolean;
   page?: number;
+  pageSize?: number;
 }
 
 export function useWorkspaceReports(city: string | null, f: QueueFilters) {
@@ -67,9 +75,22 @@ export function useWorkspaceReports(city: string | null, f: QueueFilters) {
           assigned: f.assigned,
           q: f.q && f.q.length >= 2 ? f.q : undefined,
           sort: f.sort,
+          overdue: f.overdue ? "true" : undefined,
           page: f.page,
+          pageSize: f.pageSize,
         },
       }),
+  });
+}
+
+/** The command centre's map: open reports of the staff member's institutions in the city. */
+export function useWorkspaceMap(city: string | null) {
+  return useQuery({
+    queryKey: ["workspace", "map", city],
+    enabled: !!city,
+    refetchInterval: 60_000,
+    queryFn: ({ signal }) =>
+      api<{ data: { points: MapPoint[]; truncated: boolean; total: number } }>("/workspace/map", { signal, query: { city: city ?? undefined } }).then((r) => r.data),
   });
 }
 

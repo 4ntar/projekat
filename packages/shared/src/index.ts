@@ -24,6 +24,7 @@ export * from "./schemas/news-contracts";
 export * from "./schemas/initiative-contracts";
 export * from "./schemas/air-quality-contracts";
 export * from "./schemas/work-contracts";
+export * from "./schemas/leadership-contracts";
 export * from "./catalog/categories";
 export * from "./schemas/auth";
 export * from "./schemas/places";

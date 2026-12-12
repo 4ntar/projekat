@@ -620,6 +620,31 @@ One column (max 768 px, like the news page before it). h1 „Oglasna ploča Sara
 - **„Terenski rad"** (workspace, hard-hat nav icon): h1 and lead; the tasks with a Segmented filter „Aktivni · Odobreni · Otkazani" (`?prikaz=`), waiting work first; a row opens the report sheet on „Teren". One card per institution: its workers with the date they joined and their active task counts; for its admins also „Ukloni" per worker (behind a confirmation), the open invitations („Pošalji ponovo", „Povuci") and the invitation form (the address field and „Pošalji poziv" side by side only while the card spans the page; stacked in the 26 rem column from `xl`, VA-46).
 - **„Teren" tab** (the report sheet's last tab; with five tabs the row wraps below about 365 px, four tabs and then „Teren" on its own line, each tab growing to fill its line, VA-47): first the new-task form (worker with their active task count, instructions, due date and time, the „U toku" switch when the lifecycle allows it) or one info line saying why no task can be given now; then „Zadaci za ovu prijavu", newest first. Each task shows its pill, the worker, the due line, the instructions, who gave it and when, the photos and the notes; the active one has the inline review: „Odobri i riješi prijavu" (asks for the public resolution note), „Vrati na doradu" (asks what to redo) and „Otkaži zadatak" (an optional note for staff), each opening a small panel with its own confirm button.
 
+
+### 12.14 Command centre (`/radni-prostor`, Phase 14.5)
+
+The staff workspace's first screen. One column on phones, the KPI tiles first; from 1280 px a main column and a 24 rem side column.
+
+- **KPI tiles** for the city, as before (Novo danas, Nedodijeljeno, Kasni, Čeka prvi odgovor, Ponovno otvaranje, Mogući duplikati); each opens the queue with the matching filter (Kasni: `?kasni=1&sort=due`, the queue's „Samo kasne" toggle, `aria-pressed`).
+- **„Prijave moje institucije"** (plural for several): the institutions' names, two figures (Otvoreno, Kasni on the danger tint when above 0), then one chip per status: the status's map colour as a swatch beside the StatusPill (icon and label) and the count; a chip opens the queue filtered to the institution and that status. Below, the map of those reports (markers and clusters of the public map, §12.2); a marker opens the report sheet, also with Enter or Space. On phones the map sits behind „Prikaži na mapi" / „Sakrij mapu" (a toggle that stays in place, `aria-expanded`), and Leaflet loads only on the first opening.
+- **Lists:** „Kasne (moja institucija)" (most overdue first, „kasni N dana"), „Čekaju dodjelu" (oldest first), „Najviši prioritet"; five rows each with „Vidi sve"; side by side from 1536 px.
+- **„Terenski rad"** (when the institutions have workers or tasks): the counts by state as WorkStatePills, then one line per worker with „čeka pregled" first.
+- **„Mišljenje građana"**: answers to „Je li riješeno?" of the last 90 days, the share confirming only from 5 answers, „Riješeno" and „Nije riješeno" chips, and the latest comments as plain text, each with a button that opens the report.
+- Side column: „Zrak danas" (§12.11, compact) and „Obavještenja na snazi" (§12.12, up to three), each loading lazily and hidden when off.
+
+### 12.15 City overview (`/radni-prostor/grad`, Phase 14.5)
+
+Read-only, for city and municipal leadership (ADR 027) and Super Admins, in the workspace shell. A leader without staff memberships sees no tab row (one tab only); the header names the leader's institution, or „Administracija platforme" for a Super Admin.
+
+- Overline with the city (Landmark icon), h1 „Pregled grada", a lead that says it is read-only.
+- Filters in one row, all in the URL: Grad (only with more than one city; `grad`), Općina („Cijeli grad" and the municipalities, only where the city has them; `opcina`, `sve` for the whole city), and the period Segmented (7 dana, 30 dana, 90 dana, Godina; `period`).
+- **„Sada"**: three figures (Otvoreno, Kasni on the danger tint when above 0, Čeka dodjelu), each a labelled group with a one-line hint; one per row below 420 px.
+- **„U odabranom periodu"**: Prijavljeno, Riješeno, Prvi odgovor and Rješavanje (medians as durations, with „Medijan od N prijava"), Ponovo otvoreno and Građani potvrdili (percentages with their counts). Below `KPI_MIN_N` the value is „—" with „Premalo podataka (N od potrebnih 5)". Two columns on phones, three from 1024 px, six from 1536 px.
+- **„Prijavljeno i riješeno"**: the analytics trend chart (§12.6, the same validated series) with its table toggle; Recharts loads with this card only.
+- **„Institucije"**: every institution of the city by name, with the lead „Poredano po nazivu, ne po učinku": a table from 640 px (Otvoreno, Kasni, Riješeno u periodu, Medijan rješavanja or „premalo podataka"), one block per institution below. Names link to the public profile.
+- **„Po područjima"** (municipalities, or the chosen municipality's areas, plus „Bez područja" / „Bez mjesne zajednice"): a bar of reports created in the period and both counts in words, with „Prijave po području na mapi". **„Najčešće kategorije"**: up to eight, glyph, name and count.
+- Side column: „Inicijative s podrškom institucija" (status and the endorsing institution), „Zrak danas", „Obavještenja na snazi". „Kako računamo" closes the page (the §10.3 definitions in plain words).
+
 ### 12.8 Onboarding (`/` for guests, `/o-platformi` for everyone)
 
 The first screen for guests (owner's brief): how the app works in four illustrated steps, then „Započni" or „Prijavi se". It sits outside the app shell, on the vivid aurora.

@@ -18,6 +18,7 @@ function actor(overrides: Partial<Actor> = {}): Actor {
     displayName: "Ana",
     memberships: [],
     workerMemberships: [],
+    leadershipMemberships: [],
     staffCityIds: [],
     ...overrides,
   };

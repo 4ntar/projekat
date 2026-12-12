@@ -111,12 +111,22 @@ export const sessionWorkerMembershipSchema = z
   })
   .meta({ id: "SessionWorkerMembership" });
 
+/** A leadership membership (Phase 14.5, ADR 027): opens the city overview, never the staff workspace. */
+export const sessionLeadershipMembershipSchema = z
+  .strictObject({
+    institutionSlug: z.string(),
+    institutionName: z.string(),
+    citySlug: z.string(),
+  })
+  .meta({ id: "SessionLeadershipMembership" });
+
 export const sessionResponseSchema = z
   .strictObject({
     data: z.strictObject({
       user: sessionUserSchema.nullable(),
       memberships: z.array(sessionMembershipSchema),
       workerMemberships: z.array(sessionWorkerMembershipSchema),
+      leadershipMemberships: z.array(sessionLeadershipMembershipSchema),
       csrfToken: z.string().optional(),
     }),
   })

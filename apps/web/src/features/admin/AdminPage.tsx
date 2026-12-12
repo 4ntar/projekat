@@ -1,5 +1,5 @@
 import type { AdminInstitution, AdminStats, AdminUser, AuditLogEntry, InstitutionMember, InstitutionVerification, MembershipRole, UserRole } from "@mojgrad/shared";
-import { AUDIT_ACTIONS, INSTITUTION_VERIFICATIONS, REPORT_STATUSES, USER_ROLES, isAuditAction, isAuditEntityType } from "@mojgrad/shared";
+import { AUDIT_ACTIONS, INSTITUTION_VERIFICATIONS, LEADERSHIP_INSTITUTION_TYPES, REPORT_STATUSES, USER_ROLES, isAuditAction, isAuditEntityType } from "@mojgrad/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Search, UserMinus, UserPlus } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
@@ -294,6 +294,8 @@ function Members({ inst }: { inst: AdminInstitution }) {
             <option value="OFFICER">{t("admin.memberRoles.OFFICER")}</option>
             <option value="INSTITUTION_ADMIN">{t("admin.memberRoles.INSTITUTION_ADMIN")}</option>
             <option value="WORKER">{t("admin.memberRoles.WORKER")}</option>
+            {/* City and municipal leadership (ADR 027): only a city administration, a municipality or a district government. */}
+            {(LEADERSHIP_INSTITUTION_TYPES as readonly string[]).includes(inst.type) && <option value="LEADERSHIP">{t("admin.memberRoles.LEADERSHIP")}</option>}
           </select>
         </label>
         <Button type="submit" size="sm" loading={grant.isPending} disabled={!email.includes("@")}>

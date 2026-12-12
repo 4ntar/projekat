@@ -33,9 +33,15 @@ export type InstitutionVerification = (typeof INSTITUTION_VERIFICATIONS)[number]
 /** Roles with staff authority (triage, status, official answers). Only a Super Admin grants them. */
 export const STAFF_MEMBERSHIP_ROLES = ["OFFICER", "INSTITUTION_ADMIN"] as const;
 export type StaffMembershipRole = (typeof STAFF_MEMBERSHIP_ROLES)[number];
-/** WORKER (Phase 14.4, ADR 026): a field worker who completes tasks; no staff authority. An admin of the institution may also grant it. */
-export const MEMBERSHIP_ROLES = [...STAFF_MEMBERSHIP_ROLES, "WORKER"] as const;
+/**
+ * WORKER (Phase 14.4, ADR 026): a field worker who completes tasks; an admin of the institution may also grant it.
+ * LEADERSHIP (Phase 14.5, ADR 027): city or municipal leadership; reads the city overview. Neither carries staff authority.
+ */
+export const MEMBERSHIP_ROLES = [...STAFF_MEMBERSHIP_ROLES, "WORKER", "LEADERSHIP"] as const;
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
+/** The institutions whose people may hold LEADERSHIP (ADR 027); a Super Admin grants it in no other. */
+export const LEADERSHIP_INSTITUTION_TYPES = ["CITY_ADMINISTRATION", "MUNICIPALITY", "DISTRICT_GOVERNMENT"] as const satisfies readonly InstitutionType[];
+export const isStaffMembershipRole = (role: MembershipRole): role is StaffMembershipRole => (STAFF_MEMBERSHIP_ROLES as readonly string[]).includes(role);
 
 export const CATEGORY_GROUPS = [
   "ROADS_TRAFFIC",

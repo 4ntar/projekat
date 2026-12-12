@@ -6,7 +6,7 @@ import "@/i18n";
 import { sessionQueryKey, type Session } from "@/features/session/session";
 import { BottomNav } from "./BottomNav";
 
-const GUEST: Session = { user: null, memberships: [], workerMemberships: [] };
+const GUEST: Session = { user: null, memberships: [], workerMemberships: [], leadershipMemberships: [] };
 
 /** The pill nav on `path`, with the city list and a guest session already cached (no network). */
 function renderNav(path: string, cities: { slug: string }[] | undefined = [{ slug: "sarajevo" }]) {

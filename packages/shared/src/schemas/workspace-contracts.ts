@@ -1,9 +1,11 @@
 // Municipal workspace and lifecycle contracts (docs/API_DESIGN.md §5.7 staff routes, §5.14, §7).
 import { z } from "zod";
 import { LIMITS } from "../constants";
-import { INSTITUTION_VERIFICATIONS, REPORT_SEVERITIES, REPORT_STATUSES, STAFF_MEMBERSHIP_ROLES } from "../enums";
+import { FEEDBACK_TYPES, INSTITUTION_VERIFICATIONS, REPORT_SEVERITIES, REPORT_STATUSES, STAFF_MEMBERSHIP_ROLES } from "../enums";
+import { ACTIVE_STATUSES } from "../lifecycle";
 import { authorRefSchema, institutionRefSchema, isoDateTime, pageMetaSchema } from "./common";
 import { categoryRefSchema } from "./reports";
+import { workSummarySchema } from "./work-contracts";
 
 const csvList = <T extends z.ZodType<unknown, string>>(item: T) =>
   z
@@ -51,6 +53,33 @@ export const workspaceOverviewSchema = z
     awaitingFirstResponse: z.int().min(0),
     pendingReopenRequests: z.int().min(0),
     possibleDuplicates: z.int().min(0),
+    /** The command centre (Phase 14.5): reports now assigned to the staff member's institutions in this city. */
+    mine: z.strictObject({
+      institutions: z.array(z.strictObject({ slug: z.string(), name: z.string() })),
+      open: z.int().min(0),
+      overdue: z.int().min(0),
+      /** Open reports by status, in lifecycle order; statuses with none are left out. */
+      byStatus: z.array(z.strictObject({ status: z.enum(ACTIVE_STATUSES), count: z.int().min(1) })),
+    }),
+    /** Field work of those institutions; null when they have no workers and no active tasks. */
+    fieldWork: workSummarySchema.nullable(),
+    /** Citizens' answers to „Je li riješeno?" on reports assigned to those institutions, in the last `days` days. */
+    feedback: z.strictObject({
+      days: z.int().positive(),
+      confirmed: z.int().min(0),
+      notResolved: z.int().min(0),
+      /** The latest answers with a comment, newest first (at most five). */
+      latest: z.array(
+        z.strictObject({
+          id: z.uuid(),
+          reportNumber: z.int().positive(),
+          reportTitle: z.string(),
+          type: z.enum(FEEDBACK_TYPES),
+          comment: z.string(),
+          createdAt: isoDateTime,
+        }),
+      ),
+    }),
   })
   .meta({ id: "WorkspaceOverview" });
 export type WorkspaceOverview = z.infer<typeof workspaceOverviewSchema>;
@@ -67,6 +96,11 @@ export const workspaceReportsQuerySchema = z.strictObject({
   institution: z.string().max(120).optional(),
   department: z.uuid().optional(),
   minAgeDays: z.coerce.number().int().min(0).max(3650).optional(),
+  /** Only reports past their estimated resolution date (active ones: ARCHITECTURE §10.3 "Overdue"). */
+  overdue: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
   q: z.string().trim().min(LIMITS.searchQuery.min).max(LIMITS.searchQuery.max).optional(),
   sort: z.enum(WORKSPACE_SORTS).default("priority"),
   page: z.coerce.number().int().min(1).default(1),

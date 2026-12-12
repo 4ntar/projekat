@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { Briefcase, ChevronsUpDown, LogIn, MapPin } from "lucide-react";
+import { Briefcase, ChevronsUpDown, Landmark, LogIn, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router";
 import { Logo } from "@/components/brand/Logo";
@@ -47,7 +47,7 @@ function SideLink({ item, citySlug, badge }: { item: NavItem; citySlug: string |
 export function Sidebar({ cityName, unread = 0 }: { cityName: string | null; unread?: number }) {
   const { t } = useTranslation();
   const citySlug = useCurrentCitySlug();
-  const { user, isStaff, isWorker, isModerator, isSuperAdmin } = useSession();
+  const { user, isStaff, isWorker, isLeader, isModerator, isSuperAdmin } = useSession();
   return (
     <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 p-3 lg:block">
       <div className="glass flex h-full flex-col rounded-[28px] shadow-lg">
@@ -90,13 +90,14 @@ export function Sidebar({ cityName, unread = 0 }: { cityName: string | null; unr
         <div className="p-3">
           {user ? (
             <>
-              {isStaff && (
+              {/* Staff open their workspace; city leadership and Super Admins its city overview (ADR 027). */}
+              {(isStaff || isLeader || isSuperAdmin) && (
                 <Link
-                  to="/radni-prostor"
+                  to={isStaff ? "/radni-prostor" : "/radni-prostor/grad"}
                   className="mb-2 flex h-11 items-center gap-3 rounded-2xl bg-[image:var(--gradient-cta)] px-3.5 text-body-sm font-bold text-white shadow-glow outline-none hover:brightness-110 focus-visible:ring-[3px] focus-visible:ring-brand-300"
                 >
-                  <Briefcase className="size-[18px]" aria-hidden="true" />
-                  {t("nav.workspace")}
+                  {isStaff ? <Briefcase className="size-[18px]" aria-hidden="true" /> : <Landmark className="size-[18px]" aria-hidden="true" />}
+                  {t(isStaff ? "nav.workspace" : "nav.cityOverview")}
                 </Link>
               )}
               <div className="flex items-center gap-3 rounded-2xl bg-white/70 px-2.5 py-2 ring-1 ring-ink-900/[0.05]">

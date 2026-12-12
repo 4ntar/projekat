@@ -309,6 +309,17 @@ Status: **approved** with the plan (written 2026-11-29). The checkboxes are tick
 | AC-WORK-06 | A task ends by itself when the report closes or moves to another institution, or the worker leaves; the right person is notified | T-WORK-09, 10 |
 | AC-WORK-07 | Nothing crosses institutions: other institutions' staff and workers never see or act on a task | T-WORK-11 |
 
+### 3.24 Dashboards for institutions and city leadership (built in Phase 14.5)
+
+| ID | Criterion | Verified by |
+|---|---|---|
+| AC-DASH-01 | The command centre shows the actor's institutions' open and overdue reports, the open ones by status, field work by state and per worker („čeka pregled" first) and citizens' answers of the last 90 days; every number equals a direct DB count, and each tile or chip opens the queue with the same filter | T-DASH-01, 02; E2E T-DASH-E2E-01 |
+| AC-DASH-02 | On phones the command centre is one column with the tiles first, and its map (Leaflet) loads only when opened; no horizontal overflow at 320 px | E2E T-DASH-E2E-02; visual capture (VISUAL_AUDIT) |
+| AC-DASH-03 | The city overview shows the §10.3 KPIs (medians and shares with their N, hidden below 5), every institution by name with volume and times and never ranked, areas, categories, the trend with a table view and endorsed initiatives; every number equals a direct DB count | T-DASH-03; E2E T-DASH-E2E-03 |
+| AC-DASH-04 | Only leadership of the city and Super Admins read the overview; leadership has no staff authority (workspace, triage, official answer refused) and the standard session policy | T-DASH-04, 06; T-AUTHZ-MATRIX-01; E2E T-DASH-E2E-04 |
+| AC-DASH-05 | A municipal leader opens on their municipality and can switch to the whole city; the filters live in the URL | T-DASH-05; E2E T-DASH-E2E-03 |
+| AC-DASH-06 | Only a Super Admin grants LEADERSHIP, only in a city administration, municipality or district government, without a department; the grant is audited | T-DASH-06 |
+
 ---
 
 ## 4. Page acceptance checklist
@@ -339,7 +350,7 @@ Each page below must pass: real data or real interactions · loading, empty and 
 | 20 | Account settings | Profile, security and sessions, notifications, privacy, deletion |
 | 21 | Privacy policy | Real content, "potrebna pravna provjera" status visible in the repo docs |
 | 22 | Terms of use | Same |
-| 23 | Municipal dashboard | AC-WS-01 |
+| 23 | Municipal dashboard | AC-WS-01; the command centre and the city overview (Phase 14.5): AC-DASH-01..06 |
 | 24 | Municipal report management | AC-WS-02..04, AC-LIFE-* |
 | 25 | Municipal analytics | AC-ANL-07 |
 | 26 | Super admin dashboard | AC-ADMIN-01 |
