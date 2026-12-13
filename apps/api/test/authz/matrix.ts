@@ -180,6 +180,14 @@ export const MATRIX: Record<string, MatrixRow> = {
   "POST /notifications/{notificationId}/read": row("user", missing),
   "POST /notifications/read-all": row("user", ok(204)),
 
+  // Web Push (Phase 14.6): the person's own settings and devices. Push is off in this suite (no VAPID keys).
+  "GET /push/config": row("user", ok()),
+  "GET /push/settings": row("user", ok()),
+  "PUT /push/preferences": row("user", unknownField),
+  "POST /push/subscriptions": row("user", unknownField),
+  "DELETE /push/subscriptions": row("user", unknownField),
+  "POST /push/test": row("user", unknownField),
+
   // moderation
   "POST /moderation/flags": row("user", unknownField),
   "GET /moderation/flags": row("moderator", ok()),

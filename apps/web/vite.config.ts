@@ -95,6 +95,8 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         cleanupOutdatedCaches: true,
+        // The push handlers (Phase 14.6, ADR 028): a plain script in public/, registered alone in development.
+        importScripts: ["/push-sw.js"],
         // The first install controls the open tab at once, so runtime caching starts on the first visit.
         // Updates still wait for the person's "Osvježi" (registerType: "prompt").
         clientsClaim: true,

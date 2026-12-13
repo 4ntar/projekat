@@ -507,9 +507,10 @@ UQ `(report_id, user_id, resolution_cycle)`. IX `(report_id, review)` partial `W
 | data | jsonb | | Small render payload, e.g. `{ fromStatus, toStatus, reportNumber, title }`. Never secrets. |
 | dedupe_key | varchar(200) | | UQ `(user_id, dedupe_key)`, e.g. `status:{historyId}` |
 | read_at | timestamptz | ✓ | |
+| push_pending | boolean | | Web Push outbox (Phase 14.6, ADR 028): true until the push loop has looked at the row. Default true; rows from before the migration are false, and the seed writes false. |
 | created_at | timestamptz | | |
 
-IX `(user_id, created_at DESC)`; partial `(user_id) WHERE read_at IS NULL` for the unread counter.
+IX `(user_id, created_at DESC)`; partial `(user_id) WHERE read_at IS NULL` for the unread counter; partial `(created_at) WHERE push_pending` for the push loop.
 
 **`notification_preferences`**: PK `(user_id, type)`. Columns `in_app boolean`, `email boolean` (P2). Missing rows mean the defaults in `packages/shared`.
 
@@ -578,8 +579,9 @@ IX `(city_id, published_at DESC)`; `(source_id, published_at DESC)`.
 | valid_from, valid_until | timestamptz | ✓ | |
 | published_at | timestamptz | ✓ | Null means draft |
 | content_state | ContentState | | |
+| push_pending | boolean | | Web Push outbox (Phase 14.6): the push loop takes a row once it is published. Default true; older rows and seeded notices are false. |
 
-IX `(city_id, published_at DESC)`; `(institution_id, published_at DESC)`.
+IX `(city_id, published_at DESC)`; `(institution_id, published_at DESC)`; partial `(published_at) WHERE push_pending AND published_at IS NOT NULL` for the push loop.
 
 ### 4.7 Moderation and audit
 
@@ -713,6 +715,30 @@ Partial UQ `(report_id) WHERE state IN ('OPEN', 'SUBMITTED', 'RETURNED')`: one a
 
 ---
 
+### 4.12 Web Push (Phase 14.6)
+
+ARCHITECTURE ADR 028 and §11.6. Migration `20261213090000_web_push`.
+
+**`push_subscriptions`**: one row per browser that receives pushes.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | | PK |
+| user_id | uuid | | FK→users (CASCADE). IX |
+| session_id | uuid | ✓ | FK→sessions (SET NULL). The session that subscribed: signing out deletes its rows (`core/auth/session.ts`). IX |
+| endpoint | varchar(1000) | | The push service's URL for this browser. CK `push_subscriptions_endpoint_https` (`^https?://`; the allowlist in the service admits plain http only for test hosts) |
+| endpoint_hash | char(64) | | UQ. SHA-256 of the endpoint: a browser is one row, and the settings ask by hash, never by URL |
+| p256dh | varchar(100) | | The browser's P-256 public key (base64url, 65 octets) |
+| auth | varchar(30) | | The browser's authentication secret (base64url, 16 octets) |
+| device | varchar(60) | | "Chrome · Android", from the User-Agent at subscription |
+| created_at | timestamptz | | |
+| last_success_at, last_failure_at | timestamptz | ✓ | |
+| failure_count | integer | | Failures since the last success. At 15 with no success for 7 days, the row is deleted. |
+
+**`push_preferences`**: PK and FK `user_id` (CASCADE). Booleans `reports`, `work`, `air`, `announcements`, plus `updated_at`. No row means the defaults of Q21 (`PUSH_DEFAULTS` in `packages/shared/src/push.ts`: reports and work on, air and announcements off).
+
+**`push_daily_marks`**: PK `(key, day)`, with `created_at`. `INSERT … ON CONFLICT DO NOTHING` keeps the air alert to once a day per city (`air:{cityId}`) and the morning summary to once a day per person (`overdue:{userId}`). `day` is the city's local date.
+
 ## 5. Constraints and triggers added in raw SQL migrations
 
 Prisma cannot express these. They live in hand-edited migration files under `apps/api/prisma/migrations/*/migration.sql` and are covered by DB constraint tests (`TESTING.md` §4.4).
@@ -747,6 +773,10 @@ ALTER TABLE work_tasks ADD CONSTRAINT work_tasks_submitted_ck CHECK (state NOT I
 ALTER TABLE work_tasks ADD CONSTRAINT work_tasks_reviewed_ck CHECK (state NOT IN ('RETURNED', 'APPROVED') OR (reviewed_at IS NOT NULL AND reviewed_by_id IS NOT NULL));
 ALTER TABLE work_tasks ADD CONSTRAINT work_tasks_cancelled_ck CHECK ((state = 'CANCELLED') = (cancelled_at IS NOT NULL AND cancel_reason IS NOT NULL));
 ALTER TABLE report_images ADD CONSTRAINT report_images_work_task_kind_ck CHECK (work_task_id IS NULL OR kind = 'RESOLUTION');
+-- Web Push (Phase 14.6): the outbox indexes stay small, since a row leaves them within seconds
+CREATE INDEX notifications_push_pending ON notifications (created_at) WHERE push_pending;
+CREATE INDEX official_announcements_push_pending ON official_announcements (published_at) WHERE push_pending AND published_at IS NOT NULL;
+ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_endpoint_https CHECK (endpoint ~ '^https?://');
 CREATE UNIQUE INDEX content_flags_one_open ON content_flags
   (reporter_id, report_id, comment_id, image_id, initiative_id, target_user_id) NULLS NOT DISTINCT
   WHERE status = 'OPEN';
@@ -841,7 +871,9 @@ So "Džemala Bijedića", "dzemala bijedica" and "Џемала Биједића" 
 | **Approve a field task** | Lock the report, then the task; check SUBMITTED; change the status to RESOLVED through the status-change path with `expectedStatus` (its evidence: the task's photos); store the history id on the task, set APPROVED, notify, audit. | Report then task row locks (the order of every status change), so a second approval sees APPROVED → 409 |
 | **Cancel field tasks** | `UPDATE work_tasks SET state='CANCELLED' … WHERE state IN (active) AND …` (by task, by report, or by membership), release their photos to the expiry purge, notify, audit. Runs inside the status change, assignment, membership revocation or account deletion that caused it. | The conditional update |
 | **Grant / revoke membership or role** | Insert or update the membership or role. Revoke the target's sessions. Audit. | Last-super-admin check inside the transaction (`SELECT … FOR UPDATE` on super admins) |
-| **Delete account** | Anonymise the user (§9). Delete sessions, tokens, notifications, saved, follows and preferences. Revoke memberships. Audit. | — |
+| **Delete account** | Anonymise the user (§9). Delete sessions, tokens, notifications, saved, follows, preferences, push subscriptions and push preferences. Revoke memberships. Audit. | — |
+| **Push outbox** (Phase 14.6) | `UPDATE notifications SET push_pending = false WHERE id IN (SELECT id … WHERE push_pending ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED) RETURNING …` (and the same for published announcements), then send outside the transaction. | `SKIP LOCKED`: two loops never take the same row; a row is sent at most once |
+| **Sign out, revoke sessions** | Revoke the session(s) and delete their push subscriptions in the same transaction: one session on sign-out or „Odjavi"; all but the current one on „Odjavi sve ostale uređaje", a password change or a reset. | Conditional `UPDATE … WHERE revoked_at IS NULL` |
 
 All transactions use READ COMMITTED (the PostgreSQL default) with explicit locks where listed, and a 10 s timeout.
 
@@ -858,6 +890,8 @@ All transactions use READ COMMITTED (the PostgreSQL default) with explicit locks
 | Worker invitations (Phase 14.4) | Kept with the institution as the record of who invited whom (accepted, revoked and expired ones too). No purge yet. |
 | Sessions / auth tokens | Purged 7 days after expiry or use. Session IPs are therefore retained ≤ ~30 days. |
 | Notifications | Read notifications are purged after 180 days |
+| Push subscriptions (Phase 14.6) | Deleted when the push service answers 404 or 410, after 15 failures in a row with no success for 7 days, on signing out of that session, on revoking sessions, and with the account. At most 10 per person. |
+| Push daily marks | Deleted after 7 days by the hourly morning-summary job |
 | News articles | Purged after 90 days (headline cache only) |
 | Geocode cache | Purged at `expires_at` |
 | Air quality readings (Phase 14.2) | Only the latest reading per station. Each refresh replaces it and deletes stations that left the city's box (WAQI's terms: no archive). |

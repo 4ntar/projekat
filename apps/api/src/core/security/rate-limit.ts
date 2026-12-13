@@ -29,6 +29,8 @@ const LIMITS = {
   csvExport: { points: 10, duration: HOUR },
   workerInvite: { points: 30, duration: DAY },
   invitationToken: { points: 30, duration: HOUR },
+  pushSubscribe: { points: 30, duration: HOUR },
+  pushTest: { points: 10, duration: HOUR },
 } as const;
 export type LimitName = keyof typeof LIMITS;
 

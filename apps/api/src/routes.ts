@@ -17,6 +17,7 @@ import { metaRoutes } from "./modules/meta/meta.routes.ts";
 import { moderationRoutes } from "./modules/moderation/moderation.routes.ts";
 import { newsRoutes } from "./modules/news/news.routes.ts";
 import { notificationsRoutes } from "./modules/notifications/notifications.routes.ts";
+import { pushRoutes } from "./modules/push/push.routes.ts";
 import { reportsRoutes } from "./modules/reports/reports.routes.ts";
 import { usersRoutes } from "./modules/users/users.routes.ts";
 import { workspaceRoutes } from "./modules/workspace/workspace.routes.ts";
@@ -43,6 +44,7 @@ export function buildRoutes(input: AppDeps): AnyRoute[] {
     ...analyticsRoutes(deps),
     ...airQualityRoutes(deps),
     ...notificationsRoutes(deps),
+    ...pushRoutes(deps),
     ...moderationRoutes(deps),
     ...newsRoutes(deps),
     ...adminRoutes(deps),

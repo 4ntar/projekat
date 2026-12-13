@@ -13,7 +13,8 @@ import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
 import { randomToken } from "../../core/auth/crypto.ts";
 import { hashPassword, passwordPolicyError, verifyPassword } from "../../core/auth/password.ts";
-import { clearSessionCookie, revokeAllSessions } from "../../core/auth/session.ts";
+import { clearSessionCookie, revokeAllSessions, revokeSession } from "../../core/auth/session.ts";
+import { describeDevice } from "../../core/http/device.ts";
 import { badRequest, notFound, unprocessable } from "../../core/errors/app-error.ts";
 import { defineRoute } from "../../core/http/define-route.ts";
 import { envelope, problems, statusOnly } from "../../core/http/responses.ts";
@@ -25,14 +26,6 @@ import { displayNameError } from "../auth/auth.service.ts";
 import { loadProfileFacts } from "./profile-facts.ts";
 
 const TAGS = ["Users"];
-
-/** "Chrome · Windows" from a User-Agent, for the sessions list (no fingerprinting beyond that). */
-export function describeDevice(ua: string | null): string {
-  if (!ua) return "Nepoznat uređaj";
-  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Preglednik";
-  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
-  return os ? `${browser} · ${os}` : browser;
-}
 
 export function usersRoutes(deps: AppDeps) {
   const { db, config, clock, mailer } = deps;
@@ -187,10 +180,7 @@ export function usersRoutes(deps: AppDeps) {
       request: { params: z.object({ sessionId: z.uuid() }) },
       responses: { 204: { description: "Revoked" }, ...problems(401, 403, 404) },
       handler: async ({ actor, params }) => {
-        const { count } = await db.session.updateMany({
-          where: { id: params.sessionId, userId: me(actor).userId, revokedAt: null },
-          data: { revokedAt: clock.now(), revokedReason: "user" },
-        });
+        const count = await db.$transaction((tx) => revokeSession(tx, { id: params.sessionId, userId: me(actor).userId }, "user", clock.now()));
         if (count === 0) throw notFound("Sesija nije pronađena.");
       },
     }),
@@ -245,6 +235,8 @@ export function usersRoutes(deps: AppDeps) {
           await tx.authToken.deleteMany({ where: { userId: a.userId } });
           await tx.notification.deleteMany({ where: { userId: a.userId } });
           await tx.notificationPreference.deleteMany({ where: { userId: a.userId } });
+          await tx.pushSubscription.deleteMany({ where: { userId: a.userId } });
+          await tx.pushPreference.deleteMany({ where: { userId: a.userId } });
           await tx.savedReport.deleteMany({ where: { userId: a.userId } });
           await tx.reportFollower.deleteMany({ where: { userId: a.userId } });
           // A field worker's open tasks go back to the officers who gave them (ADR 026).

@@ -5,7 +5,7 @@ import type { Request, Response } from "express";
 import type { AppDeps } from "../../app.ts";
 import { randomToken, safeEqual, sha256Hex } from "../../core/auth/crypto.ts";
 import { hashPassword, needsRehash, passwordPolicyError, verifyAgainstDummy, verifyPassword } from "../../core/auth/password.ts";
-import { clearSessionCookie, createSession, revokeAllSessions, setSessionCookie } from "../../core/auth/session.ts";
+import { clearSessionCookie, createSession, revokeAllSessions, revokeSession, setSessionCookie } from "../../core/auth/session.ts";
 import type { DbClient } from "../../core/db/database.ts";
 import { AppError, badRequest, conflict, forbidden, notFound, unauthenticated } from "../../core/errors/app-error.ts";
 import { accountExistsEmail, passwordChangedEmail, passwordResetEmail, verificationEmail } from "../../core/mail/templates.ts";
@@ -341,7 +341,7 @@ export function createAuthService(deps: AppDeps) {
     async logout(res: Response): Promise<void> {
       const actor = res.locals.actor;
       if (actor) {
-        await db.session.update({ where: { id: actor.sessionId }, data: { revokedAt: clock.now(), revokedReason: "logout" } });
+        await db.$transaction((tx) => revokeSession(tx, { id: actor.sessionId, userId: actor.userId }, "logout", clock.now()));
       }
       clearSessionCookie(res, config);
     },

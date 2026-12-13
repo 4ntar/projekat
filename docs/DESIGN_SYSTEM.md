@@ -64,6 +64,9 @@ Personality: **trustworthy, warm, local, competent and friendly**, with moments 
 | Simulated institution | badge „Simulacija" | — |
 | Citizen initiative: support / take part | „Inicijativa", „Podržavam" / „Učestvujem" | „Prijavi učešće" („Prijavi" is taken by reports and signing in), „peticija" |
 | Initiative endorsed by an institution | „Službeno podržava: …" or „Nije službeno odobreno" | „Odobreno" without the institution's name |
+| In-app notification / its page | „obavijest" / „Aktivnosti" | „notifikacija" |
+| Official announcement (the board) | „obavještenje" | „obavijest" for an announcement |
+| Web Push on a device (Phase 14.6) | „Obavještenja na telefonu" (the settings section), „uređaj" | „push", „notifikacije" |
 
 ### 1.4 City names in sentences
 
@@ -644,6 +647,12 @@ Read-only, for city and municipal leadership (ADR 027) and Super Admins, in the 
 - **„Institucije"**: every institution of the city by name, with the lead „Poredano po nazivu, ne po učinku": a table from 640 px (Otvoreno, Kasni, Riješeno u periodu, Medijan rješavanja or „premalo podataka"), one block per institution below. Names link to the public profile.
 - **„Po područjima"** (municipalities, or the chosen municipality's areas, plus „Bez područja" / „Bez mjesne zajednice"): a bar of reports created in the period and both counts in words, with „Prijave po području na mapi". **„Najčešće kategorije"**: up to eight, glyph, name and count.
 - Side column: „Inicijative s podrškom institucija" (status and the endorsing institution), „Zrak danas", „Obavještenja na snazi". „Kako računamo" closes the page (the §10.3 definitions in plain words).
+
+### 12.16 Phone notifications (Postavke → „Obavještenja na telefonu", Phase 14.6)
+
+A settings section (`#obavjestenja`, after „Pristupačnost"), rendered only while the server has push keys. A lead paragraph, then the device card (`bg-ink-50`, radius 2xl): „Na ovom uređaju" with a one-line state and a switch on the right, the whole label clickable. Where the switch cannot work the card says why instead, in one sentence: a Safari tab on iPhone or iPad (Home Screen steps), plain http, a browser without push, or a blocked permission (how to allow it). With the device on, a secondary small „Pošalji probno obavještenje" button with the bell icon. Then a fieldset „Šta ti javljamo" (legend in `text-title`): how many devices receive pushes, then one row per kind the person can get, title, a one-line hint and a switch, in an `ink-50` list with dividers. Results come as toasts. The kind switches change at once and roll back on error; the device switch is busy until the browser and the server agree.
+
+The notification itself: the title (at most 120 characters) and one line of text (300), the app icon, `lang="bs"`. Messages about one report or task share a tag, so a newer one replaces an older one and alerts again.
 
 ### 12.8 Onboarding (`/` for guests, `/o-platformi` for everyone)
 

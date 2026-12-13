@@ -16,8 +16,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useCities } from "@/features/cities/cities";
 import { setReducedMotion, useReducedMotionPreference } from "@/features/preferences/motion";
+import { usePushConfig } from "@/features/push/push-api";
+import { forgetThisBrowserPush } from "@/features/push/forget";
+import { PushSettings } from "@/features/push/PushSettings";
 import { GUEST_SESSION, sessionQueryKey, useSession } from "@/features/session/session";
 import { setCsrfToken } from "@/lib/api/client";
+import { ErrorState } from "@/components/patterns/ErrorState";
 import { InstallSection } from "@/pwa/InstallUi";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -209,6 +213,8 @@ function DeleteAccount() {
     setFormError(null);
     try {
       await del.mutateAsync(v);
+      // The API dropped the account's push subscriptions; this browser forgets its own as well.
+      await forgetThisBrowserPush();
       setCsrfToken(null);
       qc.clear();
       qc.setQueryData(sessionQueryKey, GUEST_SESSION);
@@ -254,6 +260,24 @@ function DeleteAccount() {
   );
 }
 
+/** Web Push (Phase 14.6): only where the server has VAPID keys (ADR 028); elsewhere the section is left out. */
+function PushSection() {
+  const { t } = useTranslation();
+  const config = usePushConfig();
+  if (config.data && !config.data.enabled) return null;
+  return (
+    <Section id="obavjestenja" title={t("account.sections.push")}>
+      {config.isPending ? (
+        <Skeleton className="h-56 rounded-3xl" />
+      ) : config.isError || !config.data.publicKey ? (
+        <ErrorState compact error={config.error} onRetry={() => void config.refetch()} />
+      ) : (
+        <PushSettings publicKey={config.data.publicKey} />
+      )}
+    </Section>
+  );
+}
+
 export function Component() {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotionPreference();
@@ -279,6 +303,7 @@ export function Component() {
           <Switch id="motion-toggle" checked={reduceMotion} onCheckedChange={setReducedMotion} />
         </div>
       </Section>
+      <PushSection />
       <Section id="aplikacija" title={t("account.sections.app")}>
         <InstallSection />
       </Section>

@@ -210,7 +210,7 @@ Disabled states with reasons: guest (sign-in sheet), author („Ovo je tvoja pri
 | 4 | Content moderated | The content's author | „Tvoj komentar je sakriven: razlog …" |
 | 5 | Assignment | Members of the assigned institution | „Nova dodijeljena prijava #10042" |
 
-The unread badge appears on Aktivnosti (mobile) and the bell (desktop). Tapping a notification opens the report at the relevant timeline entry and marks it read. „Označi sve kao pročitano". Preferences in `/postavke → Obavijesti`. Dedupe: one notification per event per recipient.
+The unread badge appears on Aktivnosti (mobile) and the bell (desktop). Tapping a notification opens the report at the relevant timeline entry and marks it read. „Označi sve kao pročitano". Pushes to the phone for some of these: J19. Dedupe: one notification per event per recipient.
 
 ### J8. Resolution feedback and reopen request
 
@@ -299,7 +299,7 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 
 ### J16. Account settings
 
-`/postavke`: Profil (display name, avatar, city, public profile toggle) · Sigurnost (change password, active sessions with revoke) · Obavijesti (per-type toggles) · Privatnost (how data is used, link to the policy) · Brisanje naloga (explains anonymisation, requires the password + typing „OBRIŠI").
+`/postavke`: Profil (display name, primary city, public profile toggle) · Lozinka i uređaji (change password, active sessions with revoke) · Pristupačnost (reduce motion) · Obavještenja na telefonu (Phase 14.6, J19) · Aplikacija (install) · Brisanje računa (explains anonymisation, requires the password + typing „OBRIŠI"). The privacy policy is linked from the profile menu. Not built: avatars, and per-type settings for the in-app notifications.
 
 ### J17. Field work (built in Phase 14.4)
 
@@ -318,6 +318,15 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 - **Platform support:** a Super Admin opens „Pregled grada" for any city (`?grad=`), without a membership.
 - **Granting the role:** a Super Admin adds the person in `/admin` → the institution → „Rukovodstvo" (offered only for a city administration, municipality or district government).
 - Not built: PDF or CSV exports, custom date ranges, figures per person, reports sent by e-mail.
+
+### J19. Notifications on the phone (built in Phase 14.6)
+
+- **Turn on:** Postavke → „Obavještenja na telefonu" → „Na ovom uređaju" → the browser asks for permission (only now) → allowed: „Obavještenja su uključena na ovom uređaju." → „Pošalji probno obavještenje" shows „Probno obavještenje" on the device within seconds. Refused: the section says how to allow it in the browser's settings.
+- **Choose:** „Šta ti javljamo", for all the person's devices: Prijave (own and followed: status, official response; on), Terenski rad (only with a membership; on), Kvalitet zraka (only while air quality is on; off), Oglasna ploča (off). The line under the title says how many devices receive pushes.
+- **Receive:** Amra's pothole moves to „U toku" → her phone shows „Prijava je sada: U toku" with „#10042 Rupa kod škole" → a tap opens the report at its timeline. A worker gets „Novi terenski zadatak" (→ the task), an officer „Posao čeka tvoj pregled" (→ „Terenski rad") and, on weekday mornings, „Jutarnji pregled: prijave koje kasne" (→ the queue with „Samo kasne"). With the kinds on: „Zrak u Sarajevu je nezdrav" (→ the air page, once a day) and „Novo obavještenje: {institucija}" (→ the notice board).
+- **iPhone and iPad:** in a Safari tab the section explains: Podijeli → Dodaj na početni ekran, then open MojGrad.ba from there (iOS 16.4 or newer).
+- **Stop:** the switch off, or signing out (that device), „Odjavi" on another device, „Odjavi sve ostale uređaje", a password change, or deleting the account.
+- Not built: e-mail notifications, quiet hours, action buttons in the notification, native apps.
 
 ---
 

@@ -2,6 +2,7 @@ import type { ForgotPasswordBody, LoginBody, RegisterBody, ResetPasswordBody } f
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { homePathFor } from "@/features/cities/city-preference";
+import { forgetThisBrowserPush } from "@/features/push/forget";
 import { GUEST_SESSION, sessionQueryKey, type Session } from "@/features/session/session";
 import { api, setCsrfToken } from "@/lib/api/client";
 
@@ -71,7 +72,10 @@ export function useLogout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
-    mutationFn: () => api<void>("/auth/logout", { method: "POST" }),
+    // The API drops this session's push subscriptions; meanwhile the browser forgets its own (Phase 14.6).
+    mutationFn: async () => {
+      await Promise.all([forgetThisBrowserPush(), api<void>("/auth/logout", { method: "POST" })]);
+    },
     onSettled: () => {
       setCsrfToken(null);
       queryClient.setQueryData(sessionQueryKey, GUEST_SESSION);

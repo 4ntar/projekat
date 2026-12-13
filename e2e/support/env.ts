@@ -1,5 +1,6 @@
 // The e2e stack: its own database (mojgrad_e2e), API on :4100 and a production preview on :4174 that
 // proxies /api to it. Nothing here talks to the dev stack, OpenStreetMap or Nominatim; e-mail goes to the local Mailpit.
+import { createECDH } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 try {
@@ -23,6 +24,17 @@ export const FAKE_WAQI_PORT = 4198;
 // 127.0.0.1, not localhost: the API calls it from Node, which may resolve "localhost" to ::1 first.
 export const FAKE_WAQI_URL = `http://127.0.0.1:${FAKE_WAQI_PORT}`;
 export const FAKE_WAQI_TOKEN = "e2e-waqi-token";
+export const FAKE_PUSH_PORT = 4197;
+/** The stubbed PushManager (e2e/push.spec.ts) hands out endpoints here; the API posts to it from Node. */
+export const FAKE_PUSH_URL = `http://127.0.0.1:${FAKE_PUSH_PORT}`;
+
+// Web Push: a VAPID key pair made for this run, never the developer's own from .env.
+const vapid = (() => {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  const privateKey = ecdh.getPrivateKey();
+  return { publicKey: ecdh.getPublicKey().toString("base64url"), privateKey: Buffer.concat([Buffer.alloc(32 - privateKey.length), privateKey]).toString("base64url") };
+})();
 export const WEB_PORT = 4174;
 export const BASE_URL = `http://localhost:${WEB_PORT}`;
 
@@ -63,6 +75,11 @@ export const apiEnv = (): Record<string, string> => ({
   // here because Playwright passes the developer's environment (with .env loaded above) to the API.
   WAQI_TOKEN: FAKE_WAQI_TOKEN,
   WAQI_BASE_URL: FAKE_WAQI_URL,
+  // Web Push to the local fake push service only (e2e/support/fake-push.mjs, port 4197).
+  VAPID_PUBLIC_KEY: vapid.publicKey,
+  VAPID_PRIVATE_KEY: vapid.privateKey,
+  VAPID_SUBJECT: BASE_URL,
+  PUSH_TEST_ENDPOINT_HOSTS: `127.0.0.1:${FAKE_PUSH_PORT}`,
   JOBS_ENABLED: "false",
   COOKIE_SECURE: "false",
   STORAGE_DRIVER: "local",

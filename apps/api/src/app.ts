@@ -22,6 +22,7 @@ import type { Clock } from "./core/time/clock.ts";
 import { resolveAppDeps } from "./app-deps.ts";
 import type { AirQualityService } from "./modules/air-quality/air-quality.service.ts";
 import type { Geocoder } from "./modules/geocoding/geocoder.ts";
+import type { PushService } from "./modules/push/push.service.ts";
 import { healthRouter } from "./modules/health/health.router.ts";
 import { buildRoutes } from "./routes.ts";
 
@@ -38,6 +39,8 @@ export interface AppDeps {
   geocoder?: Geocoder;
   /** City air quality (WAQI). One per process, shared by the routes and the job; defaults to WAQI_TOKEN. */
   airQuality?: AirQualityService;
+  /** Web Push (ADR 028). One per process: the routes, the outbox loop and the jobs share it; on while VAPID keys are set. */
+  push?: PushService;
 }
 
 // Validation messages in Bosnian for every zod schema (API Problem field errors).

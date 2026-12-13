@@ -113,6 +113,7 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | Official response (`asOfficial`) | — | — | — | ✓ | — | ○ same city | — | — |
 | Edit / delete own comment | — | ○ own | ○ own | ○ own | ○ own | ○ own | ○ own | ○ own |
 | Follow / save | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Own push settings, devices and test push (`/push/*`, Phase 14.6) | — | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own |
 | Flag content | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Change status, triage, set estimate | — | — | — | ✓ | — | ○ same city | — | — |
 | Assign / unassign | — | — | — | ✓ | — | ○ same city | — | — |
@@ -441,6 +442,24 @@ The read-only city overview for city and municipal leadership (ARCHITECTURE ADR 
 
 Leadership is granted through `POST /institutions/:slug/members` with `role: "LEADERSHIP"` (Super Admin; 422 `LEADERSHIP_NOT_ALLOWED` outside a city administration, municipality or district government; 400 with a department). Sessions list it apart, as `leadershipMemberships`, and follow the standard (not the privileged) session policy.
 
+
+### 5.21 Web Push (built in Phase 14.6)
+
+The person's own push settings and devices (ARCHITECTURE ADR 028, §11.6). Every route needs a session and acts only on the caller's own rows. Push is off while the server has no VAPID keys: `config` says so, subscribing answers 404, and the settings page leaves the section out.
+
+| Method | Path | Auth | Request | Response | Errors |
+|---|---|---|---|---|---|
+| GET | `/push/config` | S | — | `{ enabled, publicKey }`: the VAPID public key (base64url), PushManager's `applicationServerKey` | 401 |
+| GET | `/push/settings` | S | `endpointHash=<64 hex>`, the SHA-256 of this browser's endpoint, so the endpoint never travels in a URL | `PushSettings { preferences, devices, thisDevice, available }`; `thisDevice` is null without a hash. `Cache-Control: private, no-store` | 400, 401 |
+| PUT | `/push/preferences` | S | `{ reports, work, air, announcements }`, all four, for all the person's devices | `PushSettings` | 400, 401 |
+| POST | `/push/subscriptions` | S, 30 an hour | `{ endpoint, expirationTime?, keys: { p256dh, auth } }`, as `PushSubscription.toJSON()` gives it | 201 `PushSettings` | 400, 401, 404 (push off), 422 `PUSH_ENDPOINT_NOT_ALLOWED`, 422 `PUSH_KEYS_INVALID`, 429 |
+| DELETE | `/push/subscriptions` | S | `{ endpoint }` | 204, also when it was not there | 400, 401 |
+| POST | `/push/test` | S, 10 an hour | `{ endpoint }` | `{ result: "sent" \| "gone" \| "failed" }`. `gone`: the push service no longer knows the browser, so the row is deleted | 400, 401, 404 (not the caller's device, or push off), 429 |
+
+- The endpoint must be on the push-service allowlist (`SECURITY.md` §15). `p256dh` must be an uncompressed P-256 point and `auth` 16 octets.
+- A browser belongs to the last person who subscribed with it: subscribing again moves the row to the caller and to the current session. At most 10 devices per person; the oldest goes.
+- `available` lists the kinds this person can get: `work` with a staff or field-worker membership, `air` while air quality is on (`/meta` `airQuality`).
+- What the service worker receives (encrypted, RFC 8291): `{ title, body, path, tag }`, where `path` is a path in the app and `tag` groups messages about one report or task.
 ---
 
 ## 6. Key DTOs

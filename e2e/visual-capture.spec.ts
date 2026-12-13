@@ -8,9 +8,13 @@
 // Output (gitignored): artifacts/visual/<tag>/<page>@<width>.png and report-<role>-<width>.json.
 import AxeBuilder from "@axe-core/playwright";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { browserKeys } from "../apps/api/test/helpers/push.ts";
 import { apiAs, signInApi } from "./support/api.ts";
+import { FAKE_PUSH_URL } from "./support/env.ts";
 import { appLink, uniqueEmail, waitForMail } from "./support/mail.ts";
+import { stubPushManager } from "./support/push-stub.ts";
 import { ACCOUNTS, expect, signIn, test } from "./support/test.ts";
 
 const TAG = process.env.VISUAL_TAG ?? "latest";
@@ -251,6 +255,24 @@ const SHOTS: Record<Role, Shot[]> = {
     },
   ],
   staff: [
+    {
+      // „Obavještenja na telefonu" turned on (Phase 14.6): all four kinds and the test button. PushManager is
+      // stubbed as in push.spec, so nothing reaches a real push service; the flow turns pushes off again.
+      id: "settings-push-on",
+      flow: async (page, capture) => {
+        const keys = browserKeys();
+        await page.context().grantPermissions(["notifications"]);
+        await page.addInitScript(stubPushManager, { endpoint: `${FAKE_PUSH_URL}/push/${randomUUID()}`, p256dh: keys.p256dh, auth: keys.auth });
+        await page.goto("/postavke#obavjestenja");
+        const device = page.locator("#obavjestenja").getByRole("switch", { name: /Na ovom uređaju/ });
+        await device.click();
+        await expect(device).toBeChecked();
+        await expect(page.getByText("Obavještenja su uključena na ovom uređaju.")).toBeHidden({ timeout: 15_000 });
+        await capture("settings-push-on");
+        await device.click();
+        await expect(device).not.toBeChecked();
+      },
+    },
     // The command centre (Phase 14.5); on phones also with the map opened (Leaflet loads only then).
     { id: "ws-overview", path: () => "/radni-prostor", focusCheck: true },
     {

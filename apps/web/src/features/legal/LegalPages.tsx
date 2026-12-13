@@ -79,6 +79,15 @@ export function PrivacyComponent() {
         <p>Ako si terenski radnik neke službe, njeni službenici vide tvoje ime za prikaz i tvoje zadatke. Fotografije završenog posla postaju javne uz rješenje prijave tek kad ih službenik odobri, i to bez tvog imena.</p>
       </section>
       <section>
+        <h2>Obavještenja na telefonu</h2>
+        <p>
+          Ako ih uključiš, čuvamo adresu koju je tvoj preglednik dobio od svog servisa za obavještenja (Google za Chrome, Mozilla za Firefox, Apple za Safari,
+          Microsoft za Edge na Windowsu), ključeve za šifrovanje i kratak opis uređaja. Sadržaj obavještenja šifrujemo tako da ga taj servis ne može pročitati:
+          vidi samo da mu MojGrad.ba šalje poruku, kada i koliko je velika.
+        </p>
+        <p>Obavještenja isključuješ u postavkama. Odjava s uređaja briše njegove podatke za obavještenja, a brisanje računa sve.</p>
+      </section>
+      <section>
         <h2>Tvoja prava</h2>
         <p>U postavkama možeš promijeniti podatke, odjaviti uređaje, sakriti profil ili obrisati račun. Brisanjem računa uklanjamo tvoje lične podatke; prijave ostaju javne bez tvog imena kako bi rješavanje moglo biti završeno.</p>
       </section>

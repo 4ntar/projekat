@@ -286,6 +286,8 @@ model User {
   workTasksCreated        WorkTask[]               @relation("WorkTaskCreatedBy")
   workTasksReviewed       WorkTask[]               @relation("WorkTaskReviewedBy")
   workTasksCancelled      WorkTask[]               @relation("WorkTaskCancelledBy")
+  pushSubscriptions       PushSubscription[]
+  pushPreference          PushPreference?
 
   @@index([primaryCityId])
   @@map("users")
@@ -337,7 +339,8 @@ model Session {
   ipAddress         String?   @map("ip_address") @db.Inet
   userAgent         String?   @map("user_agent") @db.VarChar(255)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pushSubscriptions PushSubscription[]
 
   @@index([userId])
   @@index([absoluteExpiresAt])
@@ -884,6 +887,9 @@ model Notification {
   data               Json             @default("{}")
   dedupeKey          String           @map("dedupe_key") @db.VarChar(200)
   readAt             DateTime?        @map("read_at") @db.Timestamptz(3)
+  /// Web Push outbox (Phase 14.6, ADR 028): true until the push dispatcher has looked at the row. Rows
+  /// from before the migration are false; a partial index covers the pending ones.
+  pushPending        Boolean          @default(true) @map("push_pending")
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -906,6 +912,60 @@ model NotificationPreference {
 
   @@id([userId, type])
   @@map("notification_preferences")
+}
+
+/// A browser that receives Web Push for one person (Phase 14.6, docs/DATABASE_DESIGN.md §2.10, ADR 028).
+/// The endpoint is a capability URL at a push service on the allowlist; its SHA-256 is unique, so a
+/// browser belongs to one person at a time (the last to subscribe with it).
+model PushSubscription {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  /// The session that subscribed. Signing out of it, or a revocation the person asks for, removes the row.
+  sessionId     String?   @map("session_id") @db.Uuid
+  endpoint      String    @db.VarChar(1000)
+  endpointHash  String    @unique @map("endpoint_hash") @db.Char(64)
+  /// The browser's P-256 public key and authentication secret (base64url), for RFC 8291 encryption.
+  p256dh        String    @db.VarChar(100)
+  auth          String    @db.VarChar(30)
+  /// "Chrome · Android", from the User-Agent at subscription.
+  device        String    @db.VarChar(60)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSuccessAt DateTime? @map("last_success_at") @db.Timestamptz(3)
+  lastFailureAt DateTime? @map("last_failure_at") @db.Timestamptz(3)
+  /// Failed deliveries since the last success. A 404 or 410 from the push service deletes the row instead.
+  failureCount  Int       @default(0) @map("failure_count")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@map("push_subscriptions")
+}
+
+/// Which kinds of push a person wants (Q21). No row means the defaults: reports and work on, air and announcements off.
+model PushPreference {
+  userId        String   @id @map("user_id") @db.Uuid
+  reports       Boolean  @default(true)
+  work          Boolean  @default(true)
+  air           Boolean  @default(false)
+  announcements Boolean  @default(false)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("push_preferences")
+}
+
+/// Pushes that go out at most once a day per key, by the city's local date: the air alert per city
+/// (`air:<cityId>`) and the morning summary of overdue reports per staff member (`overdue:<userId>`).
+model PushDailyMark {
+  key       String   @db.VarChar(100)
+  day       DateTime @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([key, day])
+  @@map("push_daily_marks")
 }
 
 // ───────────────────────── news & announcements ─────────────────────────
@@ -982,6 +1042,9 @@ model OfficialAnnouncement {
   publishedAt   DateTime?        @map("published_at") @db.Timestamptz(3)
   isDemo        Boolean          @default(false) @map("is_demo")
   contentState  ContentState     @default(VISIBLE) @map("content_state")
+  /// Web Push outbox (Phase 14.6): true until the dispatcher has sent the announcement's push, which
+  /// happens once it is published. Rows from before the migration are false.
+  pushPending   Boolean          @default(true) @map("push_pending")
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 

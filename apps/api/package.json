@@ -19,7 +19,8 @@
     "db:reset": "prisma migrate reset --force && prisma generate && prisma db seed",
     "openapi": "tsx --env-file-if-exists=../../.env scripts/generate-openapi.ts",
     "admin:create": "tsx --env-file=../../.env scripts/create-admin.ts",
-    "accounts:test": "tsx --env-file=../../.env scripts/create-test-accounts.ts"
+    "accounts:test": "tsx --env-file=../../.env scripts/create-test-accounts.ts",
+    "push:keys": "tsx scripts/push-keys.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",

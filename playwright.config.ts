@@ -9,6 +9,8 @@ import {
   FAKE_GOOGLE_CLIENT_ID,
   FAKE_GOOGLE_PORT,
   FAKE_GOOGLE_URL,
+  FAKE_PUSH_PORT,
+  FAKE_PUSH_URL,
   FAKE_WAQI_PORT,
   FAKE_WAQI_TOKEN,
   FAKE_WAQI_URL,
@@ -50,6 +52,14 @@ export default defineConfig({
       command: "node e2e/support/fake-waqi.mjs",
       url: `${FAKE_WAQI_URL}/health`,
       env: { FAKE_WAQI_PORT: String(FAKE_WAQI_PORT), FAKE_WAQI_TOKEN },
+      reuseExistingServer: !process.env.CI,
+      timeout: 15_000,
+    },
+    {
+      // Local stand-in for a browser push service (e2e/support/fake-push.mjs).
+      command: "node e2e/support/fake-push.mjs",
+      url: `${FAKE_PUSH_URL}/health`,
+      env: { FAKE_PUSH_PORT: String(FAKE_PUSH_PORT) },
       reuseExistingServer: !process.env.CI,
       timeout: 15_000,
     },

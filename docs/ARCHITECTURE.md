@@ -587,6 +587,7 @@ Filters, sort, search, map viewport and selected report live in the **URL search
 - Drafts: IndexedDB (`idb-keyval`) stores the form state and references to photos already uploaded (photos upload immediately, so adding photos is disabled offline with an explanation). The wizard says "Nije poslano. Sačuvano samo na ovom uređaju." while a draft exists and the device accepted it.
 - An online/offline banner (`navigator.onLine`) in every shell. Submit is disabled offline, with a clear explanation. No background sync in P1. It is a P2 option where supported.
 - Install: Chromium's `beforeinstallprompt` is captured at startup; a dismissible card on the city home and Settings → Aplikacija offer installation only when the browser can actually install (iOS gets the Share → Add to Home Screen steps).
+- Web Push (Phase 14.6, ADR 028): the Workbox worker imports `public/push-sw.js` (`workbox.importScripts`). It shows each push as a notification (one per report or task: a newer one with the same tag replaces it) and, on a click, opens only a path on this site. Development has no Workbox worker, so the settings page registers `push-sw.js` alone. The precache is unchanged.
 
 ### 8.8 Performance budget (initial, revised after the Phase 1 measurement)
 
@@ -802,6 +803,19 @@ Design: `NewsProvider` interface (RSS/Atom adapter with per-source parser option
   - free with a personal token, never in a paid product. **Public use by a non-profit needs a prior e-mail to WAQI.** The app stays on localhost (Q22), so it is not public use. Before any public deployment, e-mail WAQI first or leave `WAQI_TOKEN` empty (`OPERATIONS.md` §1.4).
 - **WAQI data quirks seen on 2026-12-11.** Station 12656 „Visoko centar" is listed at Zenica's coordinates (44.199, 17.913), so it falls inside Zenica's box and shows there under its own name. Two of Zenica's stations (9267, 9268) and one of Tuzla's (9321) had no current index.
 
+
+### 11.6 Web Push (Phase 14.6, owner decision Q21)
+
+| Use | Provider | Rules we implement |
+|---|---|---|
+| „Obavještenja na telefonu" | The browser's own push service, which the browser chooses: Google's (FCM) for Chrome, Mozilla's for Firefox, Apple's for Safari, Microsoft's (WNS) for Edge on Windows | **On only when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set** (`npm run push:keys`). Every message is encrypted for the browser (RFC 8291) and signed with our VAPID key (RFC 8292). The API posts only to the services' own hosts (`SECURITY.md` §15). |
+
+- **The allowlist.** `fcm.googleapis.com`, `updates.push.services.mozilla.com`, one label under `.push.apple.com` and one under `.notify.windows.com`, over https on the default port, without credentials or a fragment. Taken on 2026-12-13 from Pushpad's overview of the browser push services and a Stack Overflow answer that lists their endpoints. A browser whose service is not on the list gets 422 `PUSH_ENDPOINT_NOT_ALLOWED`, and the settings say so. Tests add exact `host:port` pairs with `PUSH_TEST_ENDPOINT_HOSTS`, which production refuses to start with.
+- **What a push service sees.** That we send a message, when, how large, its urgency, an opaque 32-character topic (an HMAC of the message's tag, so not „prijava-12") and our VAPID public key and subject. Never the content.
+- **Messages.** A title, one short line and a path in the app (`apps/api/src/modules/push/push-messages.ts`), a few hundred bytes before encryption (the limit is 3,993). TTL 24 hours: what waited longer in the outbox is dropped, not sent late. Urgency normal, high for the test message.
+- **Delivery is not guaranteed.** A push service may drop a message to a browser that stays offline past the TTL, and phones may delay pushes to save battery. The in-app notifications (polled every 60 s) stay the record.
+- **VAPID subject.** `VAPID_SUBJECT`, else `APP_ORIGIN`. RFC 8292 asks for an https: or mailto: contact, so production refuses anything else; Apple's service also refuses a localhost subject. Never a personal address.
+
 ---
 
 ## 12. Spatial strategy
@@ -872,6 +886,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | 025 | A tree-and-home logo (2026-12-11): the mark becomes a tree whose crown holds a home and whose trunk becomes a path; tile, gradient, sizes and clear space stay. Amends ADR 022. | The owner sent a reference picture and asked for it in the app's colours. Details below. |
 | 026 | Field workers (2026-12-11): a `WORKER` membership role without staff authority, granted by the institution's admin through an e-mail invitation (or by a Super Admin); officers give workers tasks on reports and approve their completion photos, which resolves the report. Amends rule 4. | The owner's answer to Q18. Details below. |
 | 027 | City and municipal leadership (2026-12-12): a read-only `LEADERSHIP` membership role without staff authority, granted only by a Super Admin and only in a city administration, municipality or district government; it opens the city overview `/radni-prostor/grad`, which a Super Admin may open for any city | The owner's answer to Q17 (both dashboards). Details below. |
+| 028 | Web Push (2026-12-13): our own RFC 8291 encryption and RFC 8292 VAPID on `node:crypto` instead of the `web-push` package; an outbox flag on notification and announcement rows, drained by an in-process loop, instead of a pg-boss job per event; posts only to the push services' own hosts | The owner's answer to Q21, and the dependency check the plan asked for. Details below. |
 
 ### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
 
@@ -994,6 +1009,30 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 - The authorization matrix has a `leader` archetype: every staff route refuses it, and the overview admits it and a Super Admin.
 - Not built (the plan's "not in scope"): PDF or CSV exports, custom date ranges, figures per person, reports sent by e-mail.
 
+### ADR 028: Web Push (2026-12-13)
+
+**Context.** The owner's answer to Q21: pushes for own and followed reports, field tasks, unhealthy air in the person's city and new announcements there. The approved plan named the `web-push` package after a dependency check, a pg-boss job per send, and a fake `self` for testing the service worker's handlers.
+
+**Decision.**
+
+- **Our own Web Push on `node:crypto`.** The check (2026-12-13, `npm view web-push`): version 4.0.0 (MPL-2.0) brings four dependencies, `jws`, `asn1.js`, `http_ece` and `https-proxy-agent`, with their own, for what Node 24's `crypto` does natively: P-256 ECDH, HKDF, AES-128-GCM and ES256 signatures. It also makes the HTTP request itself, outside our `fetch` with the allowlist check, `redirect: "error"` and a timeout. So it fails the dependency rule in `CLAUDE.md`. `apps/api/src/modules/push/web-push.ts` (98 lines) encrypts one aes128gcm record (RFC 8291, RFC 8188) and signs a 12-hour ES256 JWT (RFC 8292). Its test reproduces RFC 8291's Appendix A byte for byte (T-PUSH-01).
+- **An outbox, not a job per event.** Notifications are written inside the services' own transactions (lifecycle, comments, field work). A pg-boss job queued there goes through pg-boss's own connection pool, so it could run before the commit or survive a rollback. Instead every new `notifications` and `official_announcements` row carries `push_pending` (true by default; rows from before the migration are false), committed with the row. An in-process loop claims pending rows every 2 s with `FOR UPDATE SKIP LOCKED`, clears the flag and sends: at most once, never twice. It runs only with `JOBS_ENABLED`, and without VAPID keys it only clears flags. The scheduled pushes are pg-boss cron jobs: `push-air-alerts` at :15 and :45 (only while air quality is on) and `push-overdue-digest` at :02, which sends on weekdays from 07:00 to 11:59 city time. `push_daily_marks` keeps both to once a day per city or person.
+- **Kinds (Q21), with their defaults.**
+  - `reports`, on: a status change or an official response on one's own or a followed report.
+  - `work`, on: a new or returned task for a field worker; submitted work and the morning summary of overdue reports for staff.
+  - `air`, off: a station in the person's primary city at index 151 or more, read in the last three hours; at most once a day per city.
+  - `announcements`, off: a newly published announcement in the person's primary city; never to its author, never for seeded demo notices.
+  - The settings offer only the kinds a person can get (`available`): `work` needs a staff or worker membership, `air` needs air quality on. Never a push for one's own action: the in-app notifications already leave out the actor.
+- **Subscriptions.** One row per browser endpoint (unique by its SHA-256), bound to the person and to the session that subscribed; a browser belongs to the last person who subscribed with it; at most 10 per person (the oldest goes). A row is deleted on a 404 or 410 from the push service, after 15 failures in a row with no success for 7 days, on signing out (that session's), on „Odjavi" for one device, on signing out everywhere else and on a password change or reset (the other sessions'), and with the account. A new staff role ends sessions so the person signs in again, but keeps the devices. On signing out the browser also drops its own subscription.
+- **Testing the worker.** Instead of a fake `self`, the e2e spec dispatches real `PushEvent` and `NotificationEvent` objects inside the production service worker in Chrome (T-PUSH-E2E-02): the shipped file, in the worker that ships it.
+
+**Consequences.**
+
+- Migration `20261213090000_web_push`: three tables (`push_subscriptions`, `push_preferences`, `push_daily_marks`) and the two outbox columns with partial indexes (`DATABASE_DESIGN.md` §4.12).
+- No new dependency. The authorization matrix has six `/push` rows; each acts on the caller's own rows only.
+- The seed marks its simulated notifications and notices as already pushed, so demo data never reaches a real phone.
+- Not built (the plan's "not in scope"): e-mail notifications, native apps, action buttons in notifications, quiet hours. Also not `pushsubscriptionchange`: when a browser replaces its subscription, the old endpoint answers 410 and is deleted, and the settings show pushes as off until the person turns them on again.
+
 ## 16. Open questions for the owner
 
 | # | Question | Default if no answer |
@@ -1025,7 +1064,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 
 ## 17. Known limitations and future improvements
 
-Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State on 2026-12-06, after Phase 13. Each item points to where it is described in detail.
+Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State on 2026-12-13, after Phase 14.6. Each item points to where it is described in detail.
 
 ### 17.1 Known limitations
 
@@ -1044,7 +1083,7 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 - **Simulated institutions.** Institutions, staff and their activity are simulated and labelled „Simulacija". No real institution has been onboarded (§4).
 - **Reference data.** The administrative units are a representative subset, not an official registry, and the city centres and boxes are approximate (`apps/api/prisma/seed/README.md`).
 - **News.** Only labelled demo news and official announcements; external feeds stay off (Q4, §11.3).
-- **Notifications.** In-app only: the unread count is polled every 60 s, with no e-mail notifications, Web Push or per-type settings.
+- **Notifications.** In the app the unread count is polled every 60 s, without per-type settings. Web Push covers four kinds (§11.6, ADR 028); there are no e-mail notifications. Delivery of a push is not guaranteed, the scheduled pushes (air, the morning summary) run only while the API runs, and iPhone and iPad receive pushes only for the app added to the Home Screen (iOS 16.4 or newer).
 - **Language.** The interface is in Bosnian only.
 - **Background jobs.** Of the jobs in §7.4 only the media purge runs: no counter reconciliation and no reminders.
 - **Administration.** No screens to manage cities, units or categories (they come from the seed), no GeoJSON boundary upload, no failed-jobs viewer, and institutions cannot edit their own profile and departments (`PROGRESS.md`, Phase 8).
@@ -1057,13 +1096,13 @@ Kept current as the product changes (spec §35, ACCEPTANCE_CRITERIA §6). State 
 **Quality evidence**
 
 - **Bundle size.** All four budgets are met since 2026-12-06, but the entry and home route has only 2.2 kB to spare (197.8 of 200 kB gzip; `PERFORMANCE.md` §1 names the next step).
-- **Not tested by hand.** No real phone, and no screen-reader pass with NVDA or VoiceOver (`ACCESSIBILITY.md` §3). Lighthouse was last run before Phase 12 (`PERFORMANCE.md` §3).
+- **Not tested by hand.** No real phone, and no screen-reader pass with NVDA or VoiceOver (`ACCESSIBILITY.md` §3). Web Push was tested against a local fake push service only: no message has gone through Google's, Mozilla's, Apple's or Microsoft's service (§11.6). Lighthouse was last run before Phase 12 (`PERFORMANCE.md` §3).
 - **Documented, not built.** Some rows of the permission matrix have no route yet, for example the CSV export per city and Super Admin reads of the workspace (`API_DESIGN.md` §4.1 lists them).
 
 ### 17.2 Future improvements
 
 - **Hosting:** a paid instance or a small VPS (no sleep, more CPU); a faster API start on small instances (bundle the dependencies so fewer modules load) and migrations from a separate image, so the runtime image drops the Prisma CLI; S3-compatible object storage for photos behind a CDN; a separate worker process; scheduled encrypted backups with retention tiers and short-interval point-in-time restore (`DATABASE_DESIGN.md` §14); error tracking and uptime alerts; a domain of our own with SPF, DKIM and DMARC.
-- **The rest of the Phase 12 backlog** (`IMPLEMENTATION_PLAN.md`): City Health Index, e-mail notifications with preferences and digests, Web Push, English localisation with groundwork for hr / sr-Latn / sr-Cyrl, open-data exports, share previews, dark mode, TOTP for staff.
+- **The rest of the Phase 12 backlog** (`IMPLEMENTATION_PLAN.md`): City Health Index, e-mail notifications with preferences and digests, English localisation with groundwork for hr / sr-Latn / sr-Cyrl, open-data exports, share previews, dark mode, TOTP for staff.
 - **Institutions:** onboarding real institutions with verification of the institution and its staff; links to municipal systems.
 - **News:** official external feeds, headline and link only, once permission is recorded (§11.3).
 - **Sharing:** a before/after card and link previews for reports. The owner wants these later (2026-12-11).

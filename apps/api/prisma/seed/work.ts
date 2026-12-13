@@ -85,6 +85,8 @@ export async function seedWorkTasks(db: PrismaClient, now: Date): Promise<WorkSe
               dedupeKey: `work-task-assigned:${task.id}`,
               data: { taskId: task.id, audience: "worker", reportNumber: r.number, title: r.title, institutionName: w.institution.name },
               createdAt,
+              // Simulated: never a push (ADR 028).
+              pushPending: false,
             },
           });
           tasks += 1;

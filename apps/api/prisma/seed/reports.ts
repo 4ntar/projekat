@@ -35,7 +35,8 @@ export async function seedReports(db: PrismaClient, refs: Omit<PlanRefs, "users"
       await tx.reportVote.createMany({ data: plan.votes });
       await tx.reportFollower.createMany({ data: plan.followers });
       await tx.savedReport.createMany({ data: plan.saved });
-      await tx.notification.createMany({ data: plan.notifications });
+      // Simulated activity never becomes a push on a real phone (ADR 028): the rows leave the outbox at once.
+      await tx.notification.createMany({ data: plan.notifications.map((n) => ({ ...n, pushPending: false })) });
 
       // Demo accounts predate their seeded activity; memberships predate the first staff action.
       for (const [id, createdAt] of plan.accountsSince) {

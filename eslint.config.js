@@ -76,6 +76,11 @@ export default defineConfig(
     rules: { "no-restricted-imports": ["error", { paths: MOTION }] },
   },
   {
+    // The push handlers the Workbox service worker imports (Phase 14.6): a classic script in a worker.
+    files: ["apps/web/public/**/*.js"],
+    languageOptions: { globals: globals.serviceworker, sourceType: "script" },
+  },
+  {
     files: ["apps/api/**/*.ts", "packages/**/*.ts", "e2e/**/*.{ts,mjs}", "scripts/**/*.{js,mjs}", "apps/*/scripts/**/*.{js,mjs,ts}", "**/*.config.{ts,js}", "*.cjs"],
     languageOptions: { globals: globals.node },
   },

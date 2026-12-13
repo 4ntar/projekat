@@ -60,6 +60,17 @@ const schema = z.object({
   WAQI_TOKEN: z.string().optional(),
   WAQI_BASE_URL: z.url().default("https://api.waqi.info"),
 
+  /**
+   * Web Push (ADR 028): off unless both VAPID keys are set (base64url, P-256; `npm run push:keys` makes a
+   * pair). The private key never leaves the server. The subject is the contact push services see: the
+   * site's URL by default, never a personal e-mail. Apple refuses a localhost subject.
+   */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
+  /** Test-only escape hatch for the push-service allowlist (host:port of a local mock push service); refused in production. */
+  PUSH_TEST_ENDPOINT_HOSTS: z.string().default(""),
+
   GEOCODER_PROVIDER: z.enum(["nominatim", "none"]).default("none"),
   GEOCODER_BASE_URL: z.url().default("https://nominatim.openstreetmap.org"),
   GEOCODER_USER_AGENT: z.string().min(8).default("MojGrad.ba/0.1"),
@@ -84,6 +95,9 @@ export type AppConfig = z.infer<typeof schema> & {
   mailEnabled: boolean;
   googleEnabled: boolean;
   airQualityEnabled: boolean;
+  pushEnabled: boolean;
+  vapidSubject: string;
+  pushTestEndpointHosts: string[];
   sessionCookieName: string;
 };
 
@@ -104,7 +118,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     if (c.MAIL_DRIVER === "brevo" && !c.BREVO_API_URL.startsWith("https://")) throw new Error("BREVO_API_URL must be https in production");
     // The token travels in the query string: never over plain http.
     if (c.WAQI_TOKEN && !c.WAQI_BASE_URL.startsWith("https://")) throw new Error("WAQI_BASE_URL must be https in production");
+    if (c.PUSH_TEST_ENDPOINT_HOSTS) throw new Error("PUSH_TEST_ENDPOINT_HOSTS is for tests only");
+    const subject = c.VAPID_SUBJECT ?? c.APP_ORIGIN;
+    if (c.VAPID_PUBLIC_KEY && !/^(https:\/\/|mailto:)/.test(subject)) throw new Error("VAPID_SUBJECT must be an https: URL or a mailto: address in production");
   }
+  if (!!c.VAPID_PUBLIC_KEY !== !!c.VAPID_PRIVATE_KEY) throw new Error("VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are set together or not at all");
   if (c.MAIL_DRIVER === "brevo" && !c.BREVO_API_KEY) throw new Error("BREVO_API_KEY is required when MAIL_DRIVER=brevo");
   return {
     ...c,
@@ -113,6 +131,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     mailEnabled: c.MAIL_DRIVER !== "none",
     googleEnabled: !!(c.GOOGLE_CLIENT_ID && c.GOOGLE_CLIENT_SECRET),
     airQualityEnabled: !!c.WAQI_TOKEN,
+    pushEnabled: !!(c.VAPID_PUBLIC_KEY && c.VAPID_PRIVATE_KEY),
+    vapidSubject: c.VAPID_SUBJECT ?? c.APP_ORIGIN,
+    pushTestEndpointHosts: c.PUSH_TEST_ENDPOINT_HOSTS.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     // The __Host- prefix requires the Secure attribute (docs/SECURITY.md §3.3).
     sessionCookieName: c.COOKIE_SECURE ? `__Host-${c.SESSION_COOKIE_NAME}` : c.SESSION_COOKIE_NAME,
   };

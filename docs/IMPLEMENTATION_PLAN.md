@@ -547,6 +547,10 @@ Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITE
   - the service-worker handlers, with a fake `self`.
   - e2e of the settings uses a stubbed `PushManager`, because a real subscription would contact Google's push service, which no automated test may do.
 - *Not in scope:* e-mail notifications, native apps, action buttons in notifications, quiet hours.
+- *Built (2026-12-13, ARCHITECTURE ADR 028), with three departures from this plan:*
+  - no `web-push`: it failed the dependency check (four dependencies for what `node:crypto` does, and its own HTTP request outside the allowlist check), so the encryption and VAPID are ours, tested against RFC 8291's example;
+  - an outbox instead of a pg-boss job per send: a job queued inside a service's transaction could run before the commit or survive a rollback, so new notifications and announcements carry a `push_pending` flag that a loop drains every 2 s (the air alert and the morning summary are pg-boss cron jobs);
+  - the service worker's handlers run in Chrome's real service worker with real push and click events (e2e), not against a fake `self`.
 
 ---
 

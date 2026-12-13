@@ -11,6 +11,8 @@ import { airQualityJobs } from "./modules/air-quality/air-quality.jobs.ts";
 import { createAirQualityService } from "./modules/air-quality/air-quality.service.ts";
 import { createGeocoder } from "./modules/geocoding/geocoder.ts";
 import { mediaJobs } from "./modules/media/media.jobs.ts";
+import { pushJobs } from "./modules/push/push.jobs.ts";
+import { createPushService } from "./modules/push/push.service.ts";
 
 const config = loadConfig();
 const logger = createLogger(config);
@@ -27,8 +29,10 @@ const storage = createStorage(config, db);
 const geocoder = createGeocoder(config, { db, clock, logger });
 // One per process: the routes and the job share its one-refresh-per-city rule.
 const airQuality = createAirQualityService({ config, db, clock, logger });
+// One per process: the routes, the outbox loop and the scheduled pushes share it (ADR 028).
+const push = createPushService({ config, db, clock, logger });
 
-const app = createApp({ config, logger, db, clock, mailer, rateLimits, storage, geocoder, airQuality });
+const app = createApp({ config, logger, db, clock, mailer, rateLimits, storage, geocoder, airQuality, push });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT, env: config.NODE_ENV, storage: storage.driver, web: Boolean(config.WEB_DIST_DIR) }, "MojGrad.ba API listening");
   if (config.MAIL_DRIVER === "smtp" || config.MAIL_DRIVER === "brevo") {
@@ -55,8 +59,15 @@ const server = app.listen(config.PORT, () => {
 
 let jobs: JobRunner | null = null;
 if (config.JOBS_ENABLED) {
-  jobs = createJobRunner({ connectionString: config.DATABASE_URL, logger, jobs: [...mediaJobs({ db, storage, logger, clock }), ...airQualityJobs(airQuality)] });
+  jobs = createJobRunner({
+    connectionString: config.DATABASE_URL,
+    logger,
+    jobs: [...mediaJobs({ db, storage, logger, clock }), ...airQualityJobs(airQuality), ...pushJobs(push, { airQuality: airQuality.enabled })],
+  });
   jobs.start().catch((err: unknown) => logger.error({ err }, "background jobs failed to start"));
+  // The push outbox runs also without VAPID keys: it then only clears the flags, so they never pile up.
+  push.start();
+  logger.info({ push: push.enabled }, push.enabled ? "web push on" : "web push off (no VAPID keys)");
 }
 
 let shuttingDown = false;
@@ -67,6 +78,7 @@ async function shutdown(signal: string) {
   const force = setTimeout(() => process.exit(1), 10_000);
   force.unref();
   server.close(async () => {
+    await push.stop();
     await jobs?.stop().catch((err: unknown) => logger.error({ err }, "stopping background jobs failed"));
     await database.close();
     logger.info("bye");

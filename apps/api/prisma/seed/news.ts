@@ -122,7 +122,7 @@ export async function seedNews(db: PrismaClient, now: Date): Promise<{ articles:
       const authorId = author?.userId ?? admin?.id;
       if (!authorId) continue;
       await db.officialAnnouncement.create({
-        data: { institutionId, cityId: id, authorId, type: a.type, title: a.title, body: a.body, affectedArea: a.area, validFrom: a.from, validUntil: a.until, publishedAt: a.published, isDemo: true },
+        data: { institutionId, cityId: id, authorId, type: a.type, title: a.title, body: a.body, affectedArea: a.area, validFrom: a.from, validUntil: a.until, publishedAt: a.published, isDemo: true, pushPending: false },
       });
       announcements++;
     }

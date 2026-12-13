@@ -320,6 +320,18 @@ Status: **approved** with the plan (written 2026-11-29). The checkboxes are tick
 | AC-DASH-05 | A municipal leader opens on their municipality and can switch to the whole city; the filters live in the URL | T-DASH-05; E2E T-DASH-E2E-03 |
 | AC-DASH-06 | Only a Super Admin grants LEADERSHIP, only in a city administration, municipality or district government, without a department; the grant is audited | T-DASH-06 |
 
+### 3.25 Web Push (built in Phase 14.6)
+
+| ID | Criterion | Verified by |
+|---|---|---|
+| AC-PUSH-01 | Pushes are off until the person turns them on for a device in Settings → „Obavještenja na telefonu"; the browser asks for permission only after that click. The section appears only where the server has VAPID keys, and explains an iPhone or iPad Safari tab (Home Screen, iOS 16.4+), plain http and a blocked permission instead of offering a switch that cannot work | T-PUSH-17, T-PUSH-WEB-01, T-PUSH-E2E-01 |
+| AC-PUSH-02 | The four kinds of Q21 with their defaults (own and followed reports on, field work on, unhealthy air off, announcements off) apply to all the person's devices; only kinds the person can get are offered | T-PUSH-06, T-PUSH-E2E-01 |
+| AC-PUSH-03 | A push goes out for a status change or official response on an own or followed report, a new or returned task (worker), work to review and the weekday morning summary of overdue reports (staff), unhealthy air in the primary city (once a day) and a new announcement in the primary city; never for one's own action, never for simulated seed data | T-PUSH-07…09, T-PUSH-12…14 |
+| AC-PUSH-04 | The content is encrypted for the browser and signed with VAPID; the push service sees neither the text nor the report number. The API posts only to the four push services' hosts over https | T-PUSH-01…04, T-PUSH-07 |
+| AC-PUSH-05 | A notification shows the title and one line, replaces an older one about the same report or task, and a click opens its page in the app (a path to another site opens the home page) | T-PUSH-E2E-02 |
+| AC-PUSH-06 | A test push reaches this device only; a device the push service forgot (404, 410) is removed, also when found by a regular push | T-PUSH-10, T-PUSH-15 |
+| AC-PUSH-07 | Signing out stops pushes to that device (the server's row and the browser's subscription); revoking other sessions, a password change or reset, and deleting the account stop them where they should | T-PUSH-16, T-PUSH-E2E-01 |
+| AC-PUSH-08 | The privacy policy says what is stored and names the push services | Privacy page (`/privatnost`) |
 ---
 
 ## 4. Page acceptance checklist
@@ -347,7 +359,7 @@ Each page below must pass: real data or real interactions · loading, empty and 
 | 17 | User profile | AC-PROF-01..03, AC-PROF-06 (recognitions, Phase 12.3) |
 | 18 | My reports | All own reports, including hidden ones with the reason. Status filter. |
 | 19 | Saved reports | Unsave inline. Empty state. |
-| 20 | Account settings | Profile, security and sessions, notifications, privacy, deletion |
+| 20 | Account settings | Profile, security and sessions, „Obavještenja na telefonu" (Phase 14.6: AC-PUSH-01..07), privacy, deletion |
 | 21 | Privacy policy | Real content, "potrebna pravna provjera" status visible in the repo docs |
 | 22 | Terms of use | Same |
 | 23 | Municipal dashboard | AC-WS-01; the command centre and the city overview (Phase 14.5): AC-DASH-01..06 |

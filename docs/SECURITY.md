@@ -67,7 +67,7 @@ All data that crosses into the API (request bodies, uploaded files, feed XML, ge
 | Vulnerable components (A06) | Lockfile, `npm ci`, Renovate, `npm audit` gate, pinned majors (ARCHITECTURE §5) | CI |
 | Integrity failures (A08) | CI pinned actions (SHA), no untrusted `pull_request_target`, signed images optional (P2) | Workflow lint |
 | Logging failures (A09) | Structured logs, audit trail, auth event logging, alerts (§11) | Audit tests |
-| SSRF (A10) | News fetcher: https only, DNS resolution checked against private ranges at connect time, redirect re-validation, size and time caps; only Super Admin can add sources | T-SSRF-01…04 |
+| SSRF (A10) | News fetcher: https only, DNS resolution checked against private ranges at connect time, redirect re-validation, size and time caps; only Super Admin can add sources. Web Push: the client sends the endpoint, so the API posts only to an exact list of push-service hosts over https:443, checked on subscription and again before each send, without following redirects (§15) | T-SSRF-01…04, T-PUSH-03, T-PUSH-04 |
 
 ---
 
@@ -273,6 +273,8 @@ Starting values. All are configurable and logged when they trigger.
 | CSV export | 10 / h per user | user |
 | Worker invitations (Phase 14.4) | 30 / day per user | user |
 | Worker invitation links: preview and accept | 30 / h per IP | IP |
+| Push subscriptions (Phase 14.6) | 30 / h per user | user |
+| Test push | 10 / h per user | user |
 
 **Per-network limits.** The limits keyed by IP alone (login attempts and failures per IP, register, forgot password per IP, create report per IP) count everyone behind one address together: a school's Wi-Fi or a carrier's NAT. For an event such as a presentation, `RATE_LIMIT_IP_FACTOR` (1 to 50, default 1) multiplies exactly these limits; limits per account and per e-mail address never change (T-ABUSE-05, `OPERATIONS.md` §5). The IP is `req.ip`, which trusts `TRUST_PROXY` proxy hops: on Render 1, because Render's proxy appends the connecting address to `X-Forwarded-For` rather than replacing the header. A higher value than the real number of proxies would let clients choose their IP, so it is raised only after the check in `OPERATIONS.md` §4.
 
@@ -338,7 +340,8 @@ There is no inline script: Vite's modulepreload polyfill is off, the service wor
 - `VITE_*` variables are **public** (embedded in the bundle). Never put secrets there. Tile keys must be domain-restricted.
 - Secret scanning: GitHub secret scanning and push protection. The repository is on GitHub since 2026-12-06; whether both are switched on is visible only to the owner, in the repository's security settings, and has not been confirmed. `gitleaks` in CI is not set up.
 - `WAQI_TOKEN` (Phase 14.2) is a personal key from aqicn.org: server-side only, never in `VITE_*` variables, responses or logs (the requests that carry it are not logged).
-- Rotation runbook: `OPERATIONS.md` §8 (database owner, runtime role, Brevo, Google, WAQI, demo password, and ending every session).
+- `VAPID_PRIVATE_KEY` (Phase 14.6) signs every push: server-side only, never in `VITE_*` variables, responses or logs. `npm run push:keys` writes a new pair into `.env` and prints only the public key, which is public anyway (`GET /push/config`). The two keys are set together or not at all (checked at boot); production also requires an https: or mailto: `VAPID_SUBJECT` and refuses `PUSH_TEST_ENDPOINT_HOSTS`.
+- Rotation runbook: `OPERATIONS.md` §8 (database owner, runtime role, Brevo, Google, WAQI, VAPID keys, demo password, and ending every session).
 
 ---
 
@@ -384,6 +387,7 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 | Public vs private | E-mail, sessions, IPs, saved reports and notification data are private. Profiles can be made non-public. |
 | Recognitions (Phase 12.3) | Computed only from reports under the person's name (anonymous ones neither earn nor cost one), so a recognition never hints at an anonymous report. The public profile lists only the earned keys (plus the resolved level), never the counts behind them, and only while the profile is public; it is sent with `Cache-Control: private, no-cache`, so no cache keeps showing it after the owner makes it private. „Provjerivač" discloses only that the person checked at least 3 resolutions, not which ones (per-person feedback stays non-public). The settings hint says that others see recognitions. |
 | Field workers (Phase 14.4) | A worker's display name is shown only to staff of the worker's institution; citizens and the public see the institution, and after approval the completion photos without the worker's name. The invited e-mail address is shown only to the institution's staff. The invitation token travels in request bodies, never in API URLs, and field-work responses are `Cache-Control: private, no-store`. Workers' locations are never collected. |
+| Web Push (Phase 14.6) | Off until the person turns it on for a device; the browser asks for permission only then. Stored: the endpoint the browser's push service gave, the browser's encryption keys and a device label, bound to the session that subscribed. The push service never sees the content (RFC 8291 encryption) and gets an opaque topic, not the report number. The endpoint never travels in a URL (the settings ask by its SHA-256) and is never logged (only its host). Signing out, revoking sessions or deleting the account deletes the rows; the privacy policy names the push services. |
 | Retention | `DATABASE_DESIGN.md` §9 schedule (sessions ≤ ~30 days after expiry, read notifications 180 days, news 90 days, …) |
 | User rights | Edit profile; delete account (anonymisation); data export JSON (`GET /users/me/export`, P2); revoke sessions |
 | Cookies | Only the strictly necessary session cookie. No analytics or advertising trackers. Any future analytics must be privacy-friendly and consent-based. |
@@ -418,6 +422,7 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 | News fetcher | Only Super Admin adds sources. `https:` URLs only. DNS is resolved and **every resolved IP is checked against private, loopback, link-local, CGNAT and metadata ranges** (`10/8`, `172.16/12`, `192.168/16`, `127/8`, `169.254/16`, `100.64/10`, `::1`, `fc00::/7`, `fe80::/10`) before connecting, using a custom `lookup` in the HTTP agent. Max 3 redirects, each re-validated. Connect timeout 5 s, total 15 s. Body cap 2 MB. Allowed content types: XML/RSS/Atom. Per-host 1 req/min. Exponential backoff on failure. Output stripped to text. |
 | Geocoder | Server-side only. Query length ≤ 120, bbox-restricted. Responses parsed with zod and reduced to label, coordinates and address parts. Timeout 5 s. Global 1 req/s queue for Nominatim. Cache. Attribution stored and displayed. |
 | Air quality (WAQI, Phase 14.2) | Server-side only. The token comes from the environment and goes only to WAQI (in the query string, WAQI's scheme), never into responses, logs or the bundle: request URLs are not logged, errors are logged by code. Only city boxes from the database are sent, never a user's location. The base URL comes from the environment (https required in production), timeout 5 s, one refresh per city at a time, a 5-minute pause after a failure. Answers are parsed with zod. Names are cut to 200 characters and rendered as text; links (station pages, agencies) are kept only as http(s) URLs of at most 500 characters and open with `rel="noopener noreferrer"`. |
+| Web Push (Phase 14.6, ADR 028) | The endpoint comes from the client, so it is an SSRF vector: the API posts only to `fcm.googleapis.com`, `updates.push.services.mozilla.com`, one label under `.push.apple.com` or under `.notify.windows.com`, over https on the default port, without credentials or a fragment (`modules/push/endpoint-policy.ts`). Checked when subscribing (422 `PUSH_ENDPOINT_NOT_ALLOWED`) and again before every send. `redirect: "error"`, a 10 s timeout, the response body discarded, at most 6 requests at a time. The browser's key must be a P-256 point (ECDH is attempted) and its secret 16 octets. Exact test hosts come from `PUSH_TEST_ENDPOINT_HOSTS`, which production refuses. At most 10 devices per person. Logs carry the push service's host, never the endpoint. |
 | SMTP | TLS required in production and whenever a login is configured (`requireTLS`), so an SMTP password never travels in plain text; only Mailpit on localhost, without a login, runs plain. Templates escape all interpolations. No user-controlled headers. |
 | Tile provider | Browser-direct. CSP-restricted host. No keys in the bundle except domain-restricted tile keys. |
 

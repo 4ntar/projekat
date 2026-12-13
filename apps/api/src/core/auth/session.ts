@@ -84,11 +84,31 @@ export function readSessionToken(cookieHeader: string | undefined, config: AppCo
   return value && value.length >= 20 && value.length <= 128 ? value : undefined;
 }
 
-export const revokeAllSessions = (db: DbClient, userId: string, reason: string, now: Date, exceptSessionId?: string) =>
-  db.session.updateMany({
+/**
+ * Revocations that mean "these devices are no longer mine": the person's own "sign out everywhere else"
+ * and password changes or resets. They also stop Web Push on those devices (ADR 028). Revocations for
+ * a role change, a new membership or the session limit only make the person sign in again.
+ */
+const FORGET_PUSH_ON = new Set(["user_revoked_all", "password_changed", "password_reset"]);
+
+export async function revokeAllSessions(db: DbClient, userId: string, reason: string, now: Date, exceptSessionId?: string) {
+  if (FORGET_PUSH_ON.has(reason)) {
+    await db.pushSubscription.deleteMany({
+      where: { userId, ...(exceptSessionId ? { OR: [{ sessionId: null }, { sessionId: { not: exceptSessionId } }] } : {}) },
+    });
+  }
+  return db.session.updateMany({
     where: { userId, revokedAt: null, ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}) },
     data: { revokedAt: now, revokedReason: reason },
   });
+}
+
+/** Signing out of one session (the person's own sign-out, or "Odjavi uređaj"): that device's pushes stop too. */
+export async function revokeSession(db: DbClient, where: { id: string; userId: string }, reason: "logout" | "user", now: Date): Promise<number> {
+  const { count } = await db.session.updateMany({ where: { ...where, revokedAt: null }, data: { revokedAt: now, revokedReason: reason } });
+  await db.pushSubscription.deleteMany({ where: { sessionId: where.id, userId: where.userId } });
+  return count;
+}
 
 /** Loads the actor for the request from the session cookie and slides the idle timeout. */
 export function sessionMiddleware(deps: { db: DbClient; config: AppConfig; clock: Clock; logger: Logger }): RequestHandler {
