@@ -50,7 +50,7 @@ e2e/          Playwright specs incl. demo-scenario and visual-capture
 docs/         design docs (keep current)
 ```
 
-Commands: `npm run dev`, `build`, `lint`, `typecheck` (workspaces + e2e), `test`, `test:integration`, `test:e2e`, `e2e:stack`, `perf:bundle`, `db:migrate`, `db:seed`, `db:reset`, `demo:reset` (hosted demo, `*_demo` databases only), `openapi`. Infrastructure: `docker compose up -d` (postgres + Mailpit). Production: `Dockerfile` + `render.yaml` (`docs/OPERATIONS.md`), smoke test `scripts/docker-smoke.sh`.
+Commands: `npm run dev`, `build`, `lint`, `typecheck` (workspaces + e2e), `test`, `test:integration`, `test:e2e`, `e2e:stack`, `perf:bundle`, `db:migrate`, `db:seed`, `db:reset`, `demo:reset` (hosted demo, `*_demo` databases only), `accounts:test` (a verified citizen and a municipality administrator in the local `*_dev` database), `openapi`. Infrastructure: `docker compose up -d` (postgres + Mailpit). Production: `Dockerfile` + `render.yaml` (`docs/OPERATIONS.md`), smoke test `scripts/docker-smoke.sh`.
 
 ## Backend conventions
 

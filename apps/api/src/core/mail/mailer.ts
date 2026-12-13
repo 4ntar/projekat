@@ -64,7 +64,9 @@ export function createMailer(config: AppConfig, logger: Logger): Mailer {
       connectionTimeout: 5_000,
       greetingTimeout: 5_000,
       socketTimeout: 10_000,
-      ...(config.isProduction ? { requireTLS: true } : {}),
+      // TLS in production, and wherever a login is sent (Gmail, Brevo): a password never travels in plain text.
+      // Mailpit on localhost needs no login, so it stays plain.
+      ...(config.isProduction || config.SMTP_USER ? { requireTLS: true } : {}),
     });
     send = async (m) => {
       await transport.sendMail(toNodemailerMessage(m, config.MAIL_FROM));

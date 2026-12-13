@@ -93,5 +93,11 @@ On the hosted demo the same accounts get `SEED_DEMO_PASSWORD` instead.
 | City leadership (Phase 14.5) | `jasna.catic@demo.mojgrad.local` (Sarajevo, Gradska uprava: the whole city), `emir.hadziselimovic@demo.mojgrad.local` (Sarajevo, Općinske službe — Centar: opens on Centar) |
 | Citizens | e.g. `amra.kurtovic@demo.mojgrad.local`; full list in `SEED_CITIZENS` |
 
+Two more verified accounts, for trying both sides yourself (owner request 2026-12-13), come from
+`npm run accounts:test` (`scripts/create-test-accounts.ts`), only in a `*_dev` database:
+`gradjanin@test.mojgrad.local` (citizen of Sarajevo) and `opcina@test.mojgrad.local` (administrator of
+Općinske službe — Centar). They use the same local test password. The seed does not create them, so the e2e
+data stays as it is; run the command again after `--fresh`.
+
 For a real installation create the first administrator with the CLI instead (hidden password
 prompt): `npm run admin:create -w @mojgrad/api -- --email you@example.org --name "Ime Prezime"`.

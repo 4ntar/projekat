@@ -41,17 +41,26 @@ PostgreSQL runs on host port **5433**, so it doesn't clash with other local Post
 
 **On a phone (same Wi-Fi):** let Vite listen on the network (`npx vite --host` in `apps/web`, or `server.host` in `apps/web/vite.config.ts`) and open `http://<PC address>:5173`. Sign-in with e-mail and password works there in development (the origin check accepts local-network addresses only when `NODE_ENV=development`, `docs/SECURITY.md` §4). Plain http on a network address is not a secure context, so the browser blocks location and the installable app there, links in e-mails point to `APP_ORIGIN` (localhost), and Google sign-in needs localhost (below). All of that works once the app is hosted on https.
 
-### E-mail to real inboxes (Brevo)
+### E-mail to real inboxes
 
-Out of the box every e-mail (verification, password reset) lands in Mailpit at http://localhost:8025 and nowhere else. To deliver to real addresses, use Brevo's free SMTP (300 e-mails/day):
+Out of the box every e-mail (verification, password reset) lands in Mailpit at http://localhost:8025 and nowhere else, and the API says so in its log at startup. Mailpit keeps messages only while it runs (no database file is configured), so they are gone after its container restarts. To reach real addresses, give the API an SMTP account in `.env` (never commit it) with one of the two options below, then restart `npm run dev`. The API log then says `e-mail delivery ready`, or `e-mail delivery NOT ready` with the SMTP error code. An account registered before that is still unverified: sign in and press „Pošalji link ponovo" in the yellow bar.
+
+**Gmail (quickest on localhost).** E-mails go out from your own Gmail address, which recipients see.
+
+1. Turn on 2-Step Verification for the Google account; app passwords need it.
+2. Create an app password (Google account → Security → App passwords, `myaccount.google.com/apppasswords`). Google revokes it when the account's password changes.
+3. In `.env`, set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER=<your Gmail address>`, `SMTP_PASSWORD=<the 16-character app password, without spaces>` and `MAIL_FROM="MojGrad.ba <your Gmail address>"`.
+
+**Brevo** (the owner's choice on 2026-12-05, ADR 021; free, 300 e-mails a day):
 
 1. Create a free account at brevo.com.
 2. **Senders, domains & dedicated IPs → Senders**: add the address e-mails should come from and confirm the link Brevo sends to it.
 3. **SMTP & API → SMTP**: note the SMTP login and generate an SMTP key.
-4. In `.env`, set `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER=<SMTP login>`, `SMTP_PASSWORD=<SMTP key>` and `MAIL_FROM="MojGrad.ba <your verified address>"` (template in `.env.example`). Never commit `.env`.
-5. Restart `npm run dev`. The API log says `e-mail delivery ready`, or `e-mail delivery NOT ready` with the SMTP error code.
+4. In `.env`, set `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER=<SMTP login>`, `SMTP_PASSWORD=<SMTP key>` and `MAIL_FROM="MojGrad.ba <your verified address>"` (template in `.env.example`).
 
-Without your own domain (SPF/DKIM records), some providers may file the first messages under spam. Check that folder when testing.
+Without your own domain (SPF/DKIM records), some providers may file messages sent through Brevo under spam. Check that folder when testing. With a login set, the API insists on TLS (STARTTLS on 587), so the password never travels in plain text.
+
+**Trying both sides without e-mail.** `npm run accounts:test` adds two verified accounts to the local `*_dev` database: `gradjanin@test.mojgrad.local` (a citizen of Sarajevo) and `opcina@test.mojgrad.local` (administrator of the simulated Općinske službe — Centar, so the workspace). Their password is the local demo password (`apps/api/prisma/seed/README.md`). Run it again after `npm run db:seed -- --fresh`.
 
 The hosted demo cannot use SMTP (Render's free plan blocks SMTP ports). It sends through Brevo's HTTPS API instead: `MAIL_DRIVER=brevo` with an API key (`BREVO_API_KEY`, not the SMTP key). Setup: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) §1.2 and §3.
 

@@ -37,10 +37,18 @@ const server = app.listen(config.PORT, () => {
       config.MAIL_DRIVER === "smtp"
         ? "check SMTP_HOST, SMTP_USER and SMTP_PASSWORD"
         : "check BREVO_API_KEY and Brevo's authorised IPs (docs/OPERATIONS.md)";
+    // An SMTP server on this machine is the development catcher (Mailpit): say so, since "ready" alone reads as
+    // if mail reached real inboxes (owner report 2026-12-13: a verification e-mail never arrived).
+    const catcher = config.MAIL_DRIVER === "smtp" && ["localhost", "127.0.0.1", "::1"].includes(config.SMTP_HOST.toLowerCase());
     void mailer.verify().then((r) =>
-      r.ok
-        ? logger.info({ integration: config.MAIL_DRIVER, ...target, from: config.MAIL_FROM }, "e-mail delivery ready")
-        : logger.warn({ integration: config.MAIL_DRIVER, ...target, reason: r.reason }, `e-mail delivery NOT ready: ${hint}`),
+      !r.ok
+        ? logger.warn({ integration: config.MAIL_DRIVER, ...target, reason: r.reason }, `e-mail delivery NOT ready: ${hint}`)
+        : catcher
+          ? logger.warn(
+              { integration: config.MAIL_DRIVER, ...target, port: config.SMTP_PORT },
+              "e-mail goes to Mailpit on this machine (http://localhost:8025), NOT to real inboxes: README, \"E-mail to real inboxes\"",
+            )
+          : logger.info({ integration: config.MAIL_DRIVER, ...target, from: config.MAIL_FROM }, "e-mail delivery ready"),
     );
   }
 });
