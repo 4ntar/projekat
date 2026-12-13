@@ -55,6 +55,12 @@ export const hasMembership = (a: Actor | null, institutionId: string, role?: Sta
   !!a && a.memberships.some((m) => m.institutionId === institutionId && (!role || m.role === role));
 export const isPrivileged = (a: Pick<Actor, "role" | "memberships">): boolean =>
   a.role !== "CITIZEN" || a.memberships.length > 0;
+/**
+ * An institution's account (ADR 029): any active membership, staff, worker or leadership. Such an account works
+ * in its own interface and never takes part as a citizen (no reports, votes, citizen comments, flags or initiatives).
+ */
+export const isInstitutionAccount = (a: Pick<Actor, "memberships" | "workerMemberships" | "leadershipMemberships"> | null): boolean =>
+  !!a && a.memberships.length + a.workerMemberships.length + a.leadershipMemberships.length > 0;
 /** The actor's active worker membership in the institution, if any. */
 export const workerMembershipIn = (a: Actor | null, institutionId: string): ActorWorkerMembership | undefined =>
   a?.workerMemberships.find((m) => m.institutionId === institutionId);

@@ -4,6 +4,7 @@ import { LIMITS, type Comment, type ContentState, type ReportStatus } from "@moj
 import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
 import { isModerator, isStaffOf } from "../../core/auth/actor.ts";
+import { assertCitizen } from "../../core/auth/citizen.ts";
 import { canActAsCitizen, isAuthor, reportPolicy, type ReportPolicyTarget } from "../../core/auth/policies.ts";
 import type { DbClient } from "../../core/db/database.ts";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../../core/errors/app-error.ts";
@@ -25,9 +26,9 @@ export function createEngagementService(deps: AppDeps) {
     return r;
   }
 
+  /** Suspended, an institution's account (ADR 029) or an unverified e-mail: no citizen action. */
   function citizenGate(actor: Actor): void {
-    if (actor.status !== "ACTIVE") throw forbidden("Račun je privremeno ograničen.", "ACCOUNT_SUSPENDED");
-    if (!canActAsCitizen(actor, ctx())) throw forbidden("Potvrdi e-mail adresu da možeš učestvovati.", "EMAIL_NOT_VERIFIED");
+    assertCitizen(actor, ctx());
   }
 
   const authorRef = (u: { id: string; displayName: string; status: string; avatarKey: string | null }) =>
@@ -190,8 +191,15 @@ export function createEngagementService(deps: AppDeps) {
     ) {
       const r = await readable(actor, reportId);
       const target = policyTarget(r);
-      citizenGate(actor);
-      if (!reportPolicy.comment(actor, target, ctx())) throw forbidden("Komentarisanje nije dostupno za ovu prijavu.");
+      // An official answer is a staff action; any other comment is a citizen's (ADR 029: never from an institution's account).
+      if (input.asOfficial) {
+        if (actor.status !== "ACTIVE") throw forbidden("Račun je privremeno ograničen.", "ACCOUNT_SUSPENDED");
+        if (ctx().mailEnabled && !actor.emailVerified) throw forbidden("Potvrdi e-mail adresu da možeš učestvovati.", "EMAIL_NOT_VERIFIED");
+        if (!reportPolicy.answerOfficially(actor, target, ctx())) throw forbidden("Službene odgovore objavljuje osoblje nadležne institucije.");
+      } else {
+        citizenGate(actor);
+        if (!reportPolicy.comment(actor, target, ctx())) throw forbidden("Komentarisanje nije dostupno za ovu prijavu.");
+      }
       await rateLimits.consume("comment", actor.userId);
       const body = cleanUserText(input.body, { multiline: true });
       if (body.length < LIMITS.comment.min) throw badRequest("VALIDATION_FAILED", "Komentar je prazan.", [{ path: "body", code: "too_small", message: "Napiši komentar." }]);

@@ -185,6 +185,7 @@ describe("POST /reports", () => {
         canFlag: false,
         canGiveFeedback: false,
         canManage: false,
+        canAnswerOfficially: false,
       },
     });
     expect(report.priority).toBeUndefined();
@@ -388,6 +389,7 @@ describe("GET /reports/{id} and /reports/ref/{number}", () => {
       canFlag: true,
       canGiveFeedback: false,
       canManage: false,
+      canAnswerOfficially: false,
     });
     expect(o.body.data.isFollowing).toBe(false);
 

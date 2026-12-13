@@ -48,6 +48,7 @@ export const initiatives = {
   join: "Učestvujem",
   signInToEngage: "Prijavi se da podržiš inicijativu ili da učestvuješ.",
   verifyToEngage: "Potvrdi e-mail adresu da podržiš inicijativu ili da učestvuješ.",
+  institutionAccount: "Inicijative podržavaju građani sa svojih računa, ne računi institucija.",
   ownInitiative: "Ti organizuješ ovu inicijativu.",
   closedNote: "Inicijativa je završena ili otkazana, pa se podrška više ne prikuplja.",
   engageFailed: "Promjena nije sačuvana. Pokušaj ponovo.",

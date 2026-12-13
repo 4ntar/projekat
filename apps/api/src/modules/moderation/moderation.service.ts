@@ -3,7 +3,8 @@
 import { FLAG_REASONS, type AuditEntityType, type CreateFlagBody, type FlagQueueItem, type FlagReason, type ModerationActionBody } from "@mojgrad/shared";
 import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
-import { canActAsCitizen, initiativePolicy, reportPolicy } from "../../core/auth/policies.ts";
+import { assertCitizen } from "../../core/auth/citizen.ts";
+import { initiativePolicy, reportPolicy } from "../../core/auth/policies.ts";
 import { conflict, forbidden, notFound, unprocessable } from "../../core/errors/app-error.ts";
 import { mediaUrl } from "../../core/storage/urls.ts";
 import { cleanUserText } from "../../core/text/user-text.ts";
@@ -36,7 +37,7 @@ export function createModerationService(deps: AppDeps) {
 
   return {
     async createFlag(actor: Actor, body: CreateFlagBody): Promise<{ id: string }> {
-      if (!canActAsCitizen(actor, { mailEnabled: config.mailEnabled })) throw forbidden("Potvrdi e-mail adresu da možeš prijaviti sadržaj.", "EMAIL_NOT_VERIFIED");
+      assertCitizen(actor, { mailEnabled: config.mailEnabled }, "Potvrdi e-mail adresu da možeš prijaviti sadržaj.");
       const own = () => forbidden("Ne možeš prijaviti vlastiti sadržaj.");
       let key: TargetKey = {};
       let cityId: string | null = null;

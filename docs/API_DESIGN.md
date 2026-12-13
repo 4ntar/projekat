@@ -64,7 +64,7 @@ Served as `application/problem+json`. In production, `500` responses contain onl
 | 200 / 201 / 204 | Success (see above) |
 | 400 | `VALIDATION_FAILED` (schema), `MALFORMED_REQUEST` (bad JSON, unknown params) |
 | 401 | `UNAUTHENTICATED`, `SESSION_EXPIRED` |
-| 403 | `FORBIDDEN`, `CSRF_INVALID`, `ORIGIN_NOT_ALLOWED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_SUSPENDED`, `CANNOT_VOTE_OWN_REPORT` |
+| 403 | `FORBIDDEN`, `CSRF_INVALID`, `ORIGIN_NOT_ALLOWED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_SUSPENDED`, `INSTITUTION_ACCOUNT` (ADR 029), `CANNOT_VOTE_OWN_REPORT` |
 | 404 | `NOT_FOUND`. Also returned for resources the caller may not know exist (hidden content, other cities' staff-only data), to avoid confirming existence |
 | 409 | `CONFLICT`, `REPORT_STATUS_CONFLICT` (stale `expectedStatus`), `REPORT_INVALID_TRANSITION`, `REPORT_NOT_EDITABLE`, `VOTING_CLOSED`, `FEEDBACK_WINDOW_CLOSED`, `FEEDBACK_ALREADY_GIVEN`, `ALREADY_FLAGGED`, `LAST_SUPER_ADMIN`, `ASSIGNMENT_CONFLICT` |
 | 413 | `PAYLOAD_TOO_LARGE`, `IMAGE_TOO_LARGE` |
@@ -105,20 +105,20 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | Read own recognitions (`/users/me/recognitions`) | — | ✓ own, also while private | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own |
 | Sign in or sign up with Google (`/auth/google/*`) | ✓ | — | — | — | — | — | — | — |
 | Read a HIDDEN report | — | — | ✓ (with reason) | ✓ | — | ○ same city | ✓ | ✓ |
-| Create report | — | ✓ (rate-limited, stricter if e-mail unverified) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Create report | — | ✓ (rate-limited, stricter if e-mail unverified) | — | — | — | — | ✓ | ✓ |
 | Edit / delete report content | — | — | ○ status SUBMITTED | — | — | — | — | — |
 | Add photos to own report | — | — | ○ non-terminal status | — | — | — | — | — |
-| Vote | — | ○ not own, non-terminal | — | ○ | ○ | ○ | ○ | ○ |
-| Comment / reply | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Vote | — | ○ not own, non-terminal | — | — | — | — | ○ | ○ |
+| Comment / reply (a citizen's) | — | ✓ | ✓ | — | — | — | ✓ | ✓ |
 | Official response (`asOfficial`) | — | — | — | ✓ | — | ○ same city | — | — |
 | Edit / delete own comment | — | ○ own | ○ own | ○ own | ○ own | ○ own | ○ own | ○ own |
 | Follow / save | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Own push settings, devices and test push (`/push/*`, Phase 14.6) | — | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own | ✓ own |
-| Flag content | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Flag content | — | ✓ | ✓ | — | — | — | ✓ | ✓ |
 | Change status, triage, set estimate | — | — | — | ✓ | — | ○ same city | — | — |
 | Assign / unassign | — | — | — | ✓ | — | ○ same city | — | — |
 | Review reopen requests | — | — | — | ✓ | — | ○ same city | — | — |
-| Resolution feedback | — | ○ status RESOLVED, once per cycle | ○ | ○ | ○ | ○ | ○ | ○ |
+| Resolution feedback | — | ○ status RESOLVED, once per cycle | ○ | — | — | — | ○ | ○ |
 | Workspace queue and analytics for city X | — | — | — | ✓ | — | ○ same city | — | ✓ (read) |
 | CSV export (city) | — | — | — | ✓ | — | ○ same city | — | ✓ |
 | Edit institution profile, departments | — | — | — | — | — | ✓ own institution | — | ✓ |
@@ -130,9 +130,9 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | Read audit logs | — | — | — | — | — | — | — | ✓ (read-only; nobody can edit) |
 | Read visible initiatives (list, detail) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Read a HIDDEN initiative | — | — | ✓ organiser (with reason) | ✓ | — | ○ same city | ✓ | ✓ |
-| Start an initiative | — | ✓ (5 a day) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Start an initiative | — | ✓ (5 a day) | — | — | — | — | ✓ | ✓ |
 | Edit an initiative, change its status, post updates | — | — | ○ organiser, OPEN or SCHEDULED, visible | — | — | — | — | — |
-| Support / sign up for an initiative | — | ○ not own, OPEN or SCHEDULED | — | ○ | ○ | ○ | ○ | ○ |
+| Support / sign up for an initiative | — | ○ not own, OPEN or SCHEDULED | — | — | — | — | ○ | ○ |
 | See who signed up (display names, never e-mails) | — | — | ✓ organiser | — | — | — | — | — |
 | Endorse an initiative | — | — | — | ○ own institution, not CANCELLED, not endorsed by another institution | — | ○ same as staff | — | ✓ any active institution of the city |
 | Withdraw an endorsement | — | — | — | ○ endorsing institution only | — | ○ endorsing institution only | — | ✓ |
@@ -144,9 +144,11 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 
 In the initiative rows "Author" means the organiser.
 
-A **field worker** (`WORKER` membership, ADR 026) has a citizen's rights, plus their own tasks: read them and send completion photos (`/users/me/work-tasks*`). Nobody else can, a Super Admin included, and a worker has none of the staff rights above.
+A **field worker** (`WORKER` membership, ADR 026) has their own tasks: read them and send completion photos (`/users/me/work-tasks*`). Nobody else can, a Super Admin included, and a worker has none of the staff rights above.
 
-**City leadership** (`LEADERSHIP` membership, ADR 027) has a citizen's rights, plus one read: the city overview of the cities where it holds the role (§5.20). It has none of the staff rights above: no workspace, no triage, no official response, no assignment. Only a Super Admin grants it, and only in a city administration, a municipality or a district government (`LEADERSHIP_INSTITUTION_TYPES`); `POST /institutions/:slug/members` answers 422 `LEADERSHIP_NOT_ALLOWED` for any other institution and 400 when a department is given.
+**City leadership** (`LEADERSHIP` membership, ADR 027) has one read: the city overview of the cities where it holds the role (§5.20). It has none of the staff rights above: no workspace, no triage, no official response, no assignment. Only a Super Admin grants it, and only in a city administration, a municipality or a district government (`LEADERSHIP_INSTITUTION_TYPES`); `POST /institutions/:slug/members` answers 422 `LEADERSHIP_NOT_ALLOWED` for any other institution and 400 when a department is given.
+
+**An institution's account** (Phase 15.1, ADR 029) is any account with an active membership: staff, `WORKER` or `LEADERSHIP`. It takes no part as a citizen: the rows above marked — for staff, and the same actions for field workers and leadership, answer 403 `INSTITUTION_ACCOUNT` (checked after suspension and before the e-mail verification). Following and saving stay. The official response and endorsements are the institution's own actions and stay as above. The Moderator and Super admin columns mean those platform roles without a membership; with one, the account is an institution's. A revoked membership makes it a citizen's account again.
 
 "Citizen" write actions (create report, vote, comment, flag, resolution feedback, start, support or join an initiative) require a **verified e-mail** whenever a mail driver is configured (`SECURITY.md` §3.4). Unverified accounts can browse, follow and save.
 
@@ -387,10 +389,10 @@ Lifecycle: OPEN (collecting support, no date yet) → SCHEDULED (has a start tim
 |---|---|---|---|---|---|
 | GET | `/initiatives?city=&status=active\|past&category=&cursor=&limit=` | — | `status` defaults to `active` (OPEN, SCHEDULED); `past` is COMPLETED and CANCELLED. Visible initiatives only, newest first, keyset cursor. Guests get `Cache-Control: public, max-age=60`. | `{ data: InitiativeCard[], meta: { nextCursor } }` | 400, 404 (city) |
 | GET | `/initiatives/:initiativeId` | — | | `InitiativeDetail`: organiser, schedule, place, photos, goal, updates, endorsement, counts, `viewer` (supported, participating), `permissions` (manage, endorse, withdrawEndorsement, flag), `participants` (organiser only), `endorsableInstitutions` (`id`, `slug`, `name`; empty unless `permissions.endorse`) | 404 (also for a hidden one the viewer may not read) |
-| POST | `/initiatives` | S✓ | `{ citySlug, category, title, description, goal, latitude?, longitude?, addressText?, eventStartAt?, eventEndAt?, imageIds? }`. A start time (in the future) makes it SCHEDULED, otherwise OPEN. 5 a day per person. | `201` + `Location`, `InitiativeDetail` | 403 EMAIL_NOT_VERIFIED, 422 VALIDATION_FAILED / LOCATION_OUT_OF_COVERAGE / PENDING_IMAGE_INVALID, 429 |
+| POST | `/initiatives` | S✓ | `{ citySlug, category, title, description, goal, latitude?, longitude?, addressText?, eventStartAt?, eventEndAt?, imageIds? }`. A start time (in the future) makes it SCHEDULED, otherwise OPEN. 5 a day per person. | `201` + `Location`, `InitiativeDetail` | 403 EMAIL_NOT_VERIFIED / INSTITUTION_ACCOUNT, 422 VALIDATION_FAILED / LOCATION_OUT_OF_COVERAGE / PENDING_IMAGE_INVALID, 429 |
 | PATCH | `/initiatives/:initiativeId` | Organiser | Any editable field, `status` (SCHEDULED, COMPLETED, CANCELLED), `expectedStatus`. Status and schedule changes notify supporters and participants (once per change). | `InitiativeDetail` | 403, 409 INITIATIVE_CLOSED / INITIATIVE_STATUS_CONFLICT, 422 INITIATIVE_INVALID_TRANSITION / VALIDATION_FAILED |
 | POST | `/initiatives/:initiativeId/updates` | Organiser | `{ body, isImportant }`. An important update notifies supporters and participants once. | `201`, `InitiativeDetail` | 403, 409 INITIATIVE_CLOSED, 429 |
-| PUT / DELETE | `/initiatives/:initiativeId/support` | S✓ | — (idempotent) | `InitiativeEngagement` | 403 CANNOT_SUPPORT_OWN_INITIATIVE / EMAIL_NOT_VERIFIED, 409 INITIATIVE_CLOSED, 429 |
+| PUT / DELETE | `/initiatives/:initiativeId/support` | S✓ | — (idempotent) | `InitiativeEngagement` | 403 CANNOT_SUPPORT_OWN_INITIATIVE / EMAIL_NOT_VERIFIED / INSTITUTION_ACCOUNT, 409 INITIATIVE_CLOSED, 429 |
 | PUT / DELETE | `/initiatives/:initiativeId/participation` | S✓ | — (idempotent; cancelling keeps the row with `cancelledAt`) | `InitiativeEngagement` | as for support |
 | PUT | `/initiatives/:initiativeId/endorsement` | Staff (city), SA | `{ institutionId }`: staff endorse only for an institution they belong to; an initiative another institution endorsed can be changed only by that institution or a Super Admin. Notifies the organiser, supporters and participants. | `InitiativeDetail` | 403, 409 INITIATIVE_CLOSED (cancelled or hidden), 422 (institution inactive or from another city) |
 | DELETE | `/initiatives/:initiativeId/endorsement` | Staff of the endorsing institution, SA | — | `InitiativeDetail` | 403 |

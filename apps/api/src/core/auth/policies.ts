@@ -3,7 +3,7 @@
 // the UI never offers an action the API would refuse.
 import { FEEDBACK_WINDOW_DAYS, isInitiativeActive, isTerminal, type ContentState, type InitiativeStatus, type ReportStatus } from "@mojgrad/shared";
 import { DAY_MS } from "../time/clock.ts";
-import { hasMembership, isModerator, isStaffOf, isSuperAdmin, workerMembershipIn, type Actor } from "./actor.ts";
+import { hasMembership, isInstitutionAccount, isModerator, isStaffOf, isSuperAdmin, workerMembershipIn, type Actor } from "./actor.ts";
 
 export interface ReportPolicyTarget {
   authorId: string;
@@ -23,9 +23,25 @@ export const isAuthor = (a: Actor | null, r: Pick<ReportPolicyTarget, "authorId"
 
 const isActiveActor = (a: Actor | null): a is Actor => !!a && a.status === "ACTIVE";
 
-/** Signed in, not suspended and (when mail is on) verified: may vote, comment, flag, give feedback. */
-export const canActAsCitizen = (a: Actor | null, ctx: Pick<PolicyContext, "mailEnabled">): boolean =>
-  isActiveActor(a) && (!ctx.mailEnabled || a.emailVerified);
+/** Why a person may not take part as a citizen right now, or null when they may. */
+export type CitizenRefusal = "UNAUTHENTICATED" | "ACCOUNT_SUSPENDED" | "INSTITUTION_ACCOUNT" | "EMAIL_NOT_VERIFIED";
+
+export const citizenRefusal = (a: Actor | null, ctx: Pick<PolicyContext, "mailEnabled">): CitizenRefusal | null =>
+  !a
+    ? "UNAUTHENTICATED"
+    : !isActiveActor(a)
+      ? "ACCOUNT_SUSPENDED"
+      : isInstitutionAccount(a)
+        ? "INSTITUTION_ACCOUNT"
+        : ctx.mailEnabled && !a.emailVerified
+          ? "EMAIL_NOT_VERIFIED"
+          : null;
+
+/**
+ * Signed in, not suspended, not an institution's account (ADR 029) and (when mail is on) verified: may report,
+ * vote, comment, flag, give feedback and take part in initiatives.
+ */
+export const canActAsCitizen = (a: Actor | null, ctx: Pick<PolicyContext, "mailEnabled">): boolean => citizenRefusal(a, ctx) === null;
 
 const visible = (r: ReportPolicyTarget) => r.contentState === "VISIBLE";
 
@@ -49,6 +65,9 @@ export const reportPolicy = {
     r.status === "RESOLVED" &&
     !!r.resolvedAt &&
     ctx.now.getTime() - r.resolvedAt.getTime() <= FEEDBACK_WINDOW_DAYS * DAY_MS,
+  /** „Službeni odgovor": active, verified (when mail is on) staff of an institution in the report's city, on a visible report. */
+  answerOfficially: (a: Actor | null, r: ReportPolicyTarget, ctx: Pick<PolicyContext, "mailEnabled">): boolean =>
+    isActiveActor(a) && (!ctx.mailEnabled || a.emailVerified) && isStaffOf(a, r.cityId) && visible(r),
   /** Lifecycle actions: active staff of an institution in the report's city (not Super Admin by role). */
   manage: (a: Actor | null, r: ReportPolicyTarget): boolean => isActiveActor(a) && isStaffOf(a, r.cityId),
 } as const;

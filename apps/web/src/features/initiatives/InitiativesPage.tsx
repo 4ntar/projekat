@@ -21,7 +21,7 @@ export function Component() {
   const { t } = useTranslation();
   const { citySlug = "" } = useParams();
   const city = useCityDetail(citySlug);
-  const { user } = useSession();
+  const { user, isInstitutionAccount } = useSession();
   const [params, setParams] = useSearchParams();
   const scope: InitiativeListScope = params.get("prikaz") === "zavrsene" ? "past" : "active";
   const rawCategory = params.get("vrsta");
@@ -48,13 +48,15 @@ export function Component() {
           <h1 className="text-h1 text-ink-900">{title}</h1>
           <p className="mt-2 text-body-lg text-ink-700">{t("initiatives.lead")}</p>
         </div>
-        {/* Wraps instead of overflowing: the guest label is long for 320 px. */}
-        <Button asChild className="h-auto min-h-12 shrink py-3 text-left whitespace-normal">
-          <Link to={startTo}>
-            <Plus aria-hidden="true" />
-            {user ? t("initiatives.start") : t("initiatives.signInToStart")}
-          </Link>
-        </Button>
+        {/* Wraps instead of overflowing: the guest label is long for 320 px. Citizens start initiatives (ADR 029). */}
+        {!isInstitutionAccount && (
+          <Button asChild className="h-auto min-h-12 shrink py-3 text-left whitespace-normal">
+            <Link to={startTo}>
+              <Plus aria-hidden="true" />
+              {user ? t("initiatives.start") : t("initiatives.signInToStart")}
+            </Link>
+          </Button>
+        )}
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">

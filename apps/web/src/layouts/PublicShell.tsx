@@ -11,6 +11,7 @@ import { BottomNav } from "./BottomNav";
 import { Sidebar } from "./Sidebar";
 import { SiteFooter } from "./SiteFooter";
 import { SkipLink } from "./SkipLink";
+import { PublicViewBar } from "./PublicViewBar";
 import { DesktopTopBar, MobileHeader } from "./TopBars";
 
 /** Citizen-facing shell: floating sidebar on desktop, glass header + pill nav on phones (spec §22). */
@@ -23,6 +24,7 @@ export function PublicShell({ hideFooter = false, fullBleed = false }: { hideFoo
       <Aurora intensity="soft" fixed />
       <SkipLink />
       {demoMode && <DemoBanner />}
+      <PublicViewBar />
       <OfflineBanner />
       <div className={cn("flex", fullBleed && "min-h-0 flex-1")}>
         <Sidebar cityName={cityName} unread={unread} />

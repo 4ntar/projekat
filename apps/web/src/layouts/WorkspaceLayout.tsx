@@ -1,10 +1,12 @@
-import { ArrowUpRight, HardHat, Landmark, LayoutDashboard, ListChecks, Megaphone, RefreshCcw } from "lucide-react";
+import { Bell, Globe, HardHat, Landmark, LayoutDashboard, ListChecks, LogOut, Megaphone, RefreshCcw, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useMatch, useSearchParams } from "react-router";
 import { Logo } from "@/components/brand/Logo";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
 import { Aurora } from "@/components/effects/Aurora";
+import { useLogout } from "@/features/auth/auth-api";
 import { useOverviewCity } from "@/features/leadership/leadership-api";
+import { useUnreadCount } from "@/features/notifications/unread";
 import { useSession } from "@/features/session/session";
 import { useWorkspaceCity, useWorkspaceContext } from "@/features/workspace/workspace-api";
 import { cn } from "@/lib/utils";
@@ -12,9 +14,14 @@ import { OfflineBanner } from "@/components/patterns/OfflineBanner";
 import { SkipLink } from "./SkipLink";
 import "@/i18n/areas/workspace";
 
+const headerButton =
+  "relative inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-body-sm font-bold text-ink-800 outline-none transition-colors hover:bg-white/80 focus-visible:ring-[3px] focus-visible:ring-brand-300 disabled:opacity-60";
+
 /**
  * Staff shell: institution context bar, compact navigation, wide content for tables. City and municipal leadership
  * (ADR 027) and Super Admins share it for the city overview, the one tab they see unless they are also staff.
+ * Since Phase 15.1 it is the whole interface of an institution's account (ADR 029): its notifications, its settings
+ * and sign-out live here too, and the public app is one link away.
  */
 export function WorkspaceLayout() {
   const { t } = useTranslation();
@@ -23,11 +30,15 @@ export function WorkspaceLayout() {
   const onOverview = !!useMatch("/radni-prostor/grad");
   const staffCity = useWorkspaceCity();
   const overviewCity = useOverviewCity();
-  const { city, cities } = onOverview ? overviewCity : staffCity;
+  const unread = useUnreadCount();
+  const logout = useLogout("/prijavi-se");
+  // Leadership without a staff membership sees the overview's city and institution on every page of the shell.
+  const leaderView = onOverview || !isStaff;
+  const { city, cities } = leaderView ? overviewCity : staffCity;
   const [params, setParams] = useSearchParams();
   const membership = ctx.data?.memberships.find((m) => m.city.slug === city);
   const leadership = session.leadershipMemberships.find((m) => m.citySlug === city);
-  const institutionName = onOverview ? (leadership?.institutionName ?? (isSuperAdmin ? t("workspace.nav.platformAdmin") : "…")) : (membership?.institution.name ?? "…");
+  const institutionName = leaderView ? (leadership?.institutionName ?? (isSuperAdmin ? t("workspace.nav.platformAdmin") : "…")) : (membership?.institution.name ?? "…");
   const q = city ? `?grad=${city}` : "";
   const items = [
     ...(isStaff
@@ -61,7 +72,7 @@ export function WorkspaceLayout() {
             </p>
           </div>
           {/* The city overview has its own city filter, with its municipality and period filters. */}
-          {cities.length > 1 && !onOverview && (
+          {cities.length > 1 && !leaderView && (
             <label className="ml-2 hidden items-center gap-2 text-body-sm font-semibold sm:flex">
               <span className="sr-only">{t("workspace.nav.city")}</span>
               <select
@@ -81,13 +92,33 @@ export function WorkspaceLayout() {
               </select>
             </label>
           )}
-          <Link
-            to={city ? `/${city}` : "/"}
-            className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-body-sm font-bold text-ink-800 outline-none hover:bg-white/80 focus-visible:ring-[3px] focus-visible:ring-brand-300"
-          >
-            {t("workspace.nav.publicApp")}
-            <ArrowUpRight className="size-4" aria-hidden="true" />
-          </Link>
+          {/* Phones show icons (named for screen readers, titled on hover); wider screens add the public app's name. */}
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            <Link to={city ? `/${city}` : "/"} title={t("workspace.nav.publicApp")} className={headerButton}>
+              <Globe className="size-[18px]" aria-hidden="true" />
+              <span className="sr-only md:not-sr-only">{t("workspace.nav.publicApp")}</span>
+            </Link>
+            <NavLink to="/aktivnosti" title={t("nav.activity")} className={({ isActive }) => cn(headerButton, isActive && "bg-ink-900 text-white hover:bg-ink-900")}>
+              <Bell className="size-[18px]" aria-hidden="true" />
+              <span className="sr-only">{t("nav.activity")}</span>
+              {unread > 0 && (
+                <>
+                  <span className="absolute top-1 right-1 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] leading-[18px] font-bold text-white tabular ring-2 ring-canvas">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                  <span className="sr-only"> {t("nav.unread", { count: unread })}</span>
+                </>
+              )}
+            </NavLink>
+            <NavLink to="/postavke" title={t("nav.settings")} className={({ isActive }) => cn(headerButton, isActive && "bg-ink-900 text-white hover:bg-ink-900")}>
+              <Settings className="size-[18px]" aria-hidden="true" />
+              <span className="sr-only">{t("nav.settings")}</span>
+            </NavLink>
+            <button type="button" title={t("nav.signOut")} className={headerButton} disabled={logout.isPending} onClick={() => logout.mutate()}>
+              <LogOut className="size-[18px]" aria-hidden="true" />
+              <span className="sr-only">{t("nav.signOut")}</span>
+            </button>
+          </div>
         </div>
         {/* Phones: the five labels do not fit one row, and a scroller clipped the current tab. Inactive tabs show
             their icon only (label kept for screen readers, tooltip on hover); the current one keeps its label. */}

@@ -48,6 +48,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
 export function MobileHeader({ cityName, unread = 0 }: { cityName: string | null; unread?: number }) {
   const { t } = useTranslation();
   const city = useCurrentCitySlug();
+  const { isInstitutionAccount } = useSession();
   return (
     <header className="glass sticky top-0 z-30 flex h-[var(--app-header-h)] items-center gap-2 border-x-0 border-t-0 border-b-ink-900/[0.06] px-3 lg:hidden">
       <Link to={city ? `/${city}` : "/"} className="rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300">
@@ -67,7 +68,7 @@ export function MobileHeader({ cityName, unread = 0 }: { cityName: string | null
         <Link to={city ? `/${city}/prijave?trazi=1` : "/gradovi"} className={iconButton} aria-label={t("actions.search")}>
           <Search className="size-[22px]" strokeWidth={2} aria-hidden="true" />
         </Link>
-        <BellLink unread={unread} />
+        {!isInstitutionAccount && <BellLink unread={unread} />}
       </div>
     </header>
   );
@@ -78,7 +79,7 @@ export function DesktopTopBar({ unread = 0 }: { unread?: number }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const city = useCurrentCitySlug();
-  const { user } = useSession();
+  const { user, isInstitutionAccount } = useSession();
   return (
     <header className="glass sticky top-0 z-30 hidden h-[var(--app-header-h)] items-center gap-4 border-x-0 border-t-0 border-b-ink-900/[0.06] px-6 lg:flex xl:px-8">
       <form
@@ -100,13 +101,16 @@ export function DesktopTopBar({ unread = 0 }: { unread?: number }) {
         />
       </form>
       <div className="ml-auto flex items-center gap-2">
-        <Button asChild>
-          <Link to="/prijavi">
-            <Plus aria-hidden="true" strokeWidth={2.75} />
-            {t("actions.reportProblem")}
-          </Link>
-        </Button>
-        {user ? (
+        {/* Citizens report; an institution's account reads the public app and returns through its bar (ADR 029). */}
+        {!isInstitutionAccount && (
+          <Button asChild>
+            <Link to="/prijavi">
+              <Plus aria-hidden="true" strokeWidth={2.75} />
+              {t("actions.reportProblem")}
+            </Link>
+          </Button>
+        )}
+        {isInstitutionAccount ? null : user ? (
           <>
             <BellLink unread={unread} />
             <Link to="/profil" className="rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-brand-300" aria-label={t("nav.profile")}>

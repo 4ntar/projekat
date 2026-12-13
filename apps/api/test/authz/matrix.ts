@@ -59,6 +59,9 @@ const noQuery: Probe = { pass: VALIDATION_FAILED };
 const jsonInsteadOfMultipart: Probe = { body: UNKNOWN_FIELD_BODY, pass: { status: 415, code: "UNSUPPORTED_MEDIA_TYPE" } };
 /** Citizen writes need a verified e-mail also where the route only asks for a signed-in user. */
 const UNVERIFIED_REFUSED = { unverified: { status: 403, code: "EMAIL_NOT_VERIFIED" } } as const;
+/** Citizen actions are never an institution's account's (ADR 029): staff, workers and leadership get 403 INSTITUTION_ACCOUNT. */
+const INSTITUTION_ACCOUNT: Outcome = { status: 403, code: "INSTITUTION_ACCOUNT" };
+const CITIZENS_ONLY = { ...UNVERIFIED_REFUSED, officer: INSTITUTION_ACCOUNT, worker: INSTITUTION_ACCOUNT, leader: INSTITUTION_ACCOUNT } as const;
 
 const row = (access: Access, probe: Probe): MatrixRow => ({ access, probe });
 
@@ -112,7 +115,7 @@ export const MATRIX: Record<string, MatrixRow> = {
 
   // engagement
   "PUT /reports/{reportId}/vote": row("user", unknownField),
-  "DELETE /reports/{reportId}/vote": row("user", { ...missing, passFor: UNVERIFIED_REFUSED }),
+  "DELETE /reports/{reportId}/vote": row("user", { ...missing, passFor: CITIZENS_ONLY }),
   "PUT /reports/{reportId}/follow": row("user", missing),
   "DELETE /reports/{reportId}/follow": row("user", missing),
   "PUT /reports/{reportId}/save": row("user", missing),

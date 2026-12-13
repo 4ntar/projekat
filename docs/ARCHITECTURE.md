@@ -152,6 +152,8 @@ L = likelihood, I = impact (L/M/H).
 | Moderator | Super Admin sets `User.role = MODERATOR` | Global, content only | Cannot change lifecycle status |
 | Super Admin | Bootstrap CLI or another Super Admin | Platform | Cannot edit or delete audit logs, cannot change their own role, and the last Super Admin cannot be demoted |
 
+Since Phase 15.1 (ADR 029) an account with any membership is an **institution's account**: it starts in its own interface and takes no part as a citizen (no reports, votes, citizen comments, feedback, flags or initiatives).
+
 The full permission matrix is in `API_DESIGN.md` §4. Enforcement design is in `SECURITY.md` §5.
 
 ---
@@ -887,6 +889,7 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | 026 | Field workers (2026-12-11): a `WORKER` membership role without staff authority, granted by the institution's admin through an e-mail invitation (or by a Super Admin); officers give workers tasks on reports and approve their completion photos, which resolves the report. Amends rule 4. | The owner's answer to Q18. Details below. |
 | 027 | City and municipal leadership (2026-12-12): a read-only `LEADERSHIP` membership role without staff authority, granted only by a Super Admin and only in a city administration, municipality or district government; it opens the city overview `/radni-prostor/grad`, which a Super Admin may open for any city | The owner's answer to Q17 (both dashboards). Details below. |
 | 028 | Web Push (2026-12-13): our own RFC 8291 encryption and RFC 8292 VAPID on `node:crypto` instead of the `web-push` package; an outbox flag on notification and announcement rows, drained by an in-process loop, instead of a pg-boss job per event; posts only to the push services' own hosts | The owner's answer to Q21, and the dependency check the plan asked for. Details below. |
+| 029 | Each role in its own interface (2026-12-13): an account with any membership (staff, `WORKER`, `LEADERSHIP`) is an institution's account; it starts in its own interface (workspace, city overview or tasks), reads the public app in a viewer mode and takes no part as a citizen (403 `INSTITUTION_ACCOUNT`); official answers become a rule of their own | Accepted |
 
 ### ADR 019: Visual direction v2 "Fairy" (2026-11-30)
 
@@ -1033,6 +1036,27 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 - The seed marks its simulated notifications and notices as already pushed, so demo data never reaches a real phone.
 - Not built (the plan's "not in scope"): e-mail notifications, native apps, action buttons in notifications, quiet hours. Also not `pushsubscriptionchange`: when a browser replaces its subscription, the old endpoint answers 410 and is deleted, and the settings show pushes as off until the person turns them on again.
 
+### ADR 029: Each role in its own interface (2026-12-13)
+
+**Context.** The owner (2026-12-13) asked for a separate interface for citizens, for field workers and for the municipality: the municipality's test account landed on the citizen home after sign-in, with „Radni prostor" only behind a sidebar link. Q23: an institution's account has only its own interface and sees the public part through „Javna stranica", without reporting or voting in the institution's name.
+
+**Decision.**
+
+- **An institution's account** is any account with an active membership: staff (`OFFICER`, `INSTITUTION_ADMIN`), `WORKER` or `LEADERSHIP` (`isInstitutionAccount` in `core/auth/actor.ts`). The platform role does not count: a moderator or Super Admin without a membership keeps a citizen's account.
+- **Its own home.** After sign-in staff go to `/radni-prostor`, leadership to `/radni-prostor/grad`, field workers to `/zadaci` (`roleHomePath`, `homeAfterSignIn` in the web app). A `?next=` is kept only inside the account's own areas (`/radni-prostor`, `/zadaci`, `/pozivnica`, `/postavke`, `/aktivnosti`); a citizen's `?next=` is kept as before.
+- **No citizen actions** (backend rule): creating a report, voting, a citizen's comment, resolution feedback, flagging, and starting, supporting or joining an initiative answer 403 `INSTITUTION_ACCOUNT` (`citizenRefusal` in `core/auth/policies.ts`, thrown by `assertCitizen` in `core/auth/citizen.ts`; checked before the e-mail verification, after suspension). Following and saving stay: they are the account's own reading list. A revoked membership makes the account a citizen's again; what it wrote before stays.
+- **Official answers are a rule of their own:** `reportPolicy.answerOfficially` (active, verified when mail is on, staff of the report's city, report visible), shown to the web as `permissions.canAnswerOfficially`. The report sheet's „Odgovor" tab uses it, so an officer still answers there while `canComment` is false. Official endorsements of initiatives stay the institution's action (unchanged).
+- **Shells.** The workspace shell (staff and leadership) gets notifications (a bell with the unread count, `/aktivnosti`), settings (`/postavke`), „Javna stranica" and sign-out in its header. Field workers get their own small app (`layouts/WorkerLayout.tsx`): their tasks, settings and sign-out. `/aktivnosti` and `/postavke` keep their addresses and render in the person's own shell (`layouts/RoleShell.tsx`, which loads the two shells lazily). The citizen-only pages (`/profil`, `/moje-prijave`, `/prijavi`, the initiative form) send an institution's account to its home (`CitizenOnly`).
+- **Public view.** The public pages stay readable for an institution's account, with a bar „Gledaš javnu stranicu, onako kako je vide građani. ← Nazad u radni prostor" and without the citizen's controls: no „Prijavi problem", no „+", no categories to report, no citizen account menu, bell or verify-e-mail banner. The last item of the phone navigation leads to the account's own home.
+- **Sign-out** is a full page load: to `/prijavi-se` from the workspace and the worker app, to `/` elsewhere. Every page there is guarded, so a client-side navigation raced the guard's redirect; a full load also leaves nothing of the session in memory on a shared computer.
+
+**Consequences.**
+
+- A person who is staff and also wants to report as a citizen uses a second, personal account. One account switching between a personal and an institution identity is not built.
+- Data written before the rule (votes or comments by accounts that are now staff) stays as it is.
+- Tests: T-ROLE-01 to T-ROLE-06 (`apps/api/test/roles.int.test.ts`), T-ROLE-07 and T-ROLE-08 (`apps/web/src/features/cities/home-path.test.ts`); the authorization matrix expects `INSTITUTION_ACCOUNT` for the officer, worker and leader archetypes where the probe reaches the rule.
+- No new route, table or dependency.
+
 ## 16. Open questions for the owner
 
 | # | Question | Default if no answer |
@@ -1059,6 +1083,10 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 | Q20 | News taken from the cities' official sites? | Answered 2026-12-11: stays off, as in Q4. The notice board shows the institutions' own announcements (14.3). |
 | Q21 | Which events send a push notification? | Answered 2026-12-11: own and followed reports, worker tasks, unhealthy air in the user's city, and new announcements in the user's city (14.6). |
 | Q22 | Will the app be deployed? | Answered 2026-12-11: no. It is a course project that runs on localhost. Phase 13's hosting setup stays in the repo, unused. |
+| Q23 | Do institution accounts and workers see only their own interface? | Answered 2026-12-13: yes. After sign-in they go straight to their own dashboard. They open the public app only through „Javna stranica", and never report, vote or comment as citizens (Phase 15.1, ADR 029). |
+| Q24 | Which reports does a municipality see in its dashboard? | Answered 2026-12-13: every report in its area (its local communities), whoever handles it, plus every report assigned to it (15.2). |
+| Q25 | How does a municipality give a worker access? | Answered 2026-12-13: both ways. It makes the account, with a temporary password shown once and changed at the first sign-in, or it sends an e-mail invitation (15.3, ADR 030). |
+| Q26 | What happens when a worker sends the photos? | Answered 2026-12-13: the municipality approves them, and only then do citizens see „Riješeno" (as built in 14.4). |
 
 ---
 

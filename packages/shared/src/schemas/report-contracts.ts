@@ -133,6 +133,8 @@ export const reportPermissionsSchema = z.strictObject({
   canFlag: z.boolean(),
   canGiveFeedback: z.boolean(),
   canManage: z.boolean(),
+  /** „Službeni odgovor" in the workspace (staff of the city); citizen comments are `canComment`. */
+  canAnswerOfficially: z.boolean(),
 });
 export type ReportPermissions = z.infer<typeof reportPermissionsSchema>;
 

@@ -67,8 +67,8 @@ flowchart TB
 |---|---|---|
 | Citizen and guest | Top bar (mark, city pill, search, bell) + **bottom nav**: Početna · Mapa · **Prijavi** · Aktivnosti · Profil | Sidebar (city switcher, Početna, Mapa, Prijave, Riješeno, Analitika, Oglasna ploča, Institucije; Aktivnosti, Profil, Postavke) + top utility bar (search, "Prijavi problem", bell, avatar) |
 | Guest taps Prijavi / Aktivnosti / Profil | A friendly sign-in sheet explains the benefit, then returns to the intended action after sign-in | Same, as a dialog |
-| Staff | An account menu entry „Radni prostor" opens the WorkspaceShell | Same. The workspace has its own Forest sidebar and a link back to the public app. |
-| Field worker (Phase 14.4) | „Moji zadaci" in the profile menu (`/profil`); task notifications open the task | Sidebar entry „Moji zadaci" |
+| Staff and leadership (since Phase 15.1, ADR 029) | Sign-in opens the workspace (`/radni-prostor`) or the city overview (`/radni-prostor/grad`). Its header: „Javna stranica", the bell (`/aktivnosti`), Postavke and Odjavi se, as icons. The public pages open in a viewer mode with a bar back and no citizen controls; the bottom nav's last item is „Radni prostor" or „Pregled grada" | Same, with the labels next to the icons |
+| Field worker (since Phase 15.1) | Sign-in opens their own app on „Moji zadaci" (`/zadaci`): the tasks, Postavke and Odjavi se, nothing else | Same, one column |
 | Moderator / Super Admin | Account menu entries „Moderacija" / „Administracija" | Same |
 
 ---
@@ -327,6 +327,16 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 - **iPhone and iPad:** in a Safari tab the section explains: Podijeli → Dodaj na početni ekran, then open MojGrad.ba from there (iOS 16.4 or newer).
 - **Stop:** the switch off, or signing out (that device), „Odjavi" on another device, „Odjavi sve ostale uređaje", a password change, or deleting the account.
 - Not built: e-mail notifications, quiet hours, action buttons in the notification, native apps.
+
+### J20. Each role in its own interface (built in Phase 15.1)
+
+- **Citizen:** signs in → their city's home, as before: report, vote, comment, profile.
+- **Municipality:** Općinske službe — Centar's account signs in → `/radni-prostor` (the command centre). „Javna stranica" opens the public app as citizens see it, with „Gledaš javnu stranicu… ← Nazad u radni prostor" on top; the report page shows support and comments, but voting says „Glasaju građani, ne računi institucija" and there is no comment box. An official answer is given in the workspace's report sheet („Odgovor").
+- **Leadership:** signs in → „Pregled grada"; the same viewer mode on the public pages.
+- **Field worker:** signs in → „Moji zadaci" in a small app of its own (tasks, Postavke, Odjavi se). The public pages, if opened, lead back with „Nazad na zadatke".
+- **A citizen's address in an institution's account:** `/prijavi`, `/profil`, `/moje-prijave` or the initiative form send it to its own home; the API refuses the citizen's actions with `INSTITUTION_ACCOUNT`.
+- **Signing out** from the workspace or the worker app ends on the sign-in page.
+- A person who works for an institution and wants to report as a citizen uses a separate, personal account.
 
 ---
 

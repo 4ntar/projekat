@@ -331,6 +331,7 @@ export function createReportViews(deps: { db: DbClient; config: AppConfig; clock
         canFlag: reportPolicy.flag(viewer, target, policyCtx),
         canGiveFeedback: reportPolicy.giveFeedback(viewer, target, policyCtx) && ownFeedback === 0,
         canManage,
+        canAnswerOfficially: reportPolicy.answerOfficially(viewer, target, policyCtx),
       },
     };
   }

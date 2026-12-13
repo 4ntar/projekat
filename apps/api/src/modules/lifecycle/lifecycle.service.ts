@@ -13,7 +13,8 @@ import {
 } from "@mojgrad/shared";
 import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
-import { canActAsCitizen, reportPolicy } from "../../core/auth/policies.ts";
+import { assertCitizen } from "../../core/auth/citizen.ts";
+import { reportPolicy } from "../../core/auth/policies.ts";
 import type { DbClient } from "../../core/db/database.ts";
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../core/errors/app-error.ts";
 import { cleanUserText } from "../../core/text/user-text.ts";
@@ -258,7 +259,7 @@ export function createLifecycleService(deps: AppDeps) {
       const r = await db.report.findUnique({ where: { id: reportId }, select: { id: true, authorId: true, cityId: true, status: true, contentState: true, resolvedAt: true, resolutionCycle: true } });
       if (!r || !reportPolicy.read(actor, r)) throw notFound("Prijava nije pronađena.");
       const ctx = { mailEnabled: config.mailEnabled, now: clock.now() };
-      if (!canActAsCitizen(actor, ctx)) throw forbidden("Potvrdi e-mail adresu da možeš učestvovati.", "EMAIL_NOT_VERIFIED");
+      assertCitizen(actor, ctx);
       if (!reportPolicy.giveFeedback(actor, r, ctx)) throw conflict("FEEDBACK_WINDOW_CLOSED", "Povratna informacija je moguća samo za riješene prijave, do 30 dana od rješenja.");
       const exists = await db.resolutionFeedback.findUnique({ where: { reportId_userId_resolutionCycle: { reportId, userId: actor.userId, resolutionCycle: r.resolutionCycle } }, select: { id: true } });
       if (exists) throw conflict("FEEDBACK_ALREADY_GIVEN", "Već si dao/la povratnu informaciju za ovo rješenje.");

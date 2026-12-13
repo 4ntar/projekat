@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { useSession, type SessionUser } from "@/features/session/session";
+import { roleHomePath, useSession, type Session } from "@/features/session/session";
 import { citiesQuery } from "./cities-query";
 
 const STORAGE_KEY = "mg.city";
@@ -34,8 +34,24 @@ export function useCurrentCitySlug(): string | null {
   return urlCity ?? user?.primaryCitySlug ?? readStoredCity();
 }
 
-/** Where "home" is: the user's primary city, else the last city chosen on this device, else the picker. */
-export function homePathFor(user: Pick<SessionUser, "primaryCitySlug"> | null): string {
-  const city = user?.primaryCitySlug ?? readStoredCity();
+/**
+ * Where "home" is: an institution's account starts in its own interface (ADR 029); everyone else in their primary
+ * city, else the last city chosen on this device, else the picker.
+ */
+export function homePathFor(session: Pick<Session, "user" | "memberships" | "workerMemberships" | "leadershipMemberships"> | null): string {
+  const own = roleHomePath(session);
+  if (own) return own;
+  const city = session?.user?.primaryCitySlug ?? readStoredCity();
   return city ? `/${city}` : "/gradovi";
+}
+
+/** Pages an institution's account keeps after sign-in; any other `?next=` gives way to its own home (Q23). */
+const OWN_AREAS = ["/radni-prostor", "/zadaci", "/pozivnica", "/postavke", "/aktivnosti"];
+
+/** After sign-in: a same-site `?next=` (already checked by safeNext), unless it leads an institution's account out of its own interface. */
+export function homeAfterSignIn(session: Pick<Session, "user" | "memberships" | "workerMemberships" | "leadershipMemberships">, next: string | null): string {
+  if (!next) return homePathFor(session);
+  if (!roleHomePath(session)) return next;
+  const path = next.split(/[?#]/)[0]!;
+  return OWN_AREAS.some((p) => path === p || path.startsWith(`${p}/`)) ? next : homePathFor(session);
 }

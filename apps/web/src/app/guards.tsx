@@ -1,14 +1,25 @@
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 import { safeNext } from "@/features/auth/auth-api";
-import { homePathFor } from "@/features/cities/city-preference";
+import { homeAfterSignIn } from "@/features/cities/city-preference";
 import { useSession } from "@/features/session/session";
 
 /** Sign-in pages are for guests; signed-in people go to `?next=` (same-site only) or home. */
 export function GuestOnly() {
-  const { user, isPending } = useSession();
+  const { user, session, isPending } = useSession();
   const [params] = useSearchParams();
   if (isPending) return null;
-  if (user) return <Navigate to={safeNext(params.get("next")) ?? homePathFor(user)} replace />;
+  if (user) return <Navigate to={homeAfterSignIn(session, safeNext(params.get("next")))} replace />;
+  return <Outlet />;
+}
+
+/**
+ * A citizen's own pages (profile, own reports, reporting a problem, starting an initiative). An institution's account
+ * works in its own interface (ADR 029), so it goes home instead; the API refuses its citizen actions anyway.
+ */
+export function CitizenOnly() {
+  const { roleHome, isPending } = useSession();
+  if (isPending) return null;
+  if (roleHome) return <Navigate to={roleHome} replace />;
   return <Outlet />;
 }
 

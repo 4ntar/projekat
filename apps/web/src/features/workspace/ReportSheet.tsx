@@ -371,7 +371,7 @@ export function ReportSheet({ number, onClose, initialTab = "status" }: { number
                 {tab === "assign" && <AssignForm r={r} />}
                 {tab === "triage" && <TriageForm r={r} />}
                 {tab === "field" && <FieldWorkTab r={r} />}
-                {tab === "respond" && <Comments report={{ id: r.id, number: r.number, commentCount: r.commentCount }} canComment={r.permissions.canComment} officialInstitutionId={ctx.data?.memberships.find((m) => m.city.slug === r.city.slug)?.institution.id} />}
+                {tab === "respond" && <Comments report={{ id: r.id, number: r.number, commentCount: r.commentCount }} canComment={r.permissions.canAnswerOfficially} officialInstitutionId={ctx.data?.memberships.find((m) => m.city.slug === r.city.slug)?.institution.id} />}
               </div>
             </div>
           )}

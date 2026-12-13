@@ -17,6 +17,7 @@ import {
 } from "@mojgrad/shared";
 import type { ResolvedAppDeps } from "../../app-deps.ts";
 import type { Actor } from "../../core/auth/actor.ts";
+import { assertCitizen } from "../../core/auth/citizen.ts";
 import { isAuthor, reportPolicy, type ReportPolicyTarget } from "../../core/auth/policies.ts";
 import type { DbClient } from "../../core/db/database.ts";
 import { AppError, badRequest, conflict, forbidden, notFound, unprocessable } from "../../core/errors/app-error.ts";
@@ -86,7 +87,7 @@ const fieldError = (path: string, code: string, message: string) => [{ path, cod
 export const searchText = (title: string, description: string) => normalizeForSearch(`${title} ${description}`);
 
 export function createReportsService(deps: ResolvedAppDeps) {
-  const { db, clock, rateLimits, storage, logger } = deps;
+  const { db, clock, rateLimits, storage, logger, config } = deps;
   const views = createReportViews(deps);
 
   // ───────────────────────── shared checks ─────────────────────────
@@ -267,6 +268,8 @@ export function createReportsService(deps: ResolvedAppDeps) {
     // ───────────────────────── create ─────────────────────────
 
     async create(actor: Actor, raw: CreateReportInput, meta: RequestMeta): Promise<{ created: boolean; report: ReportDetail }> {
+      // Citizens report; an institution's account works in its own interface (ADR 029).
+      assertCitizen(actor, { mailEnabled: config.mailEnabled }, "Potvrdi e-mail adresu da možeš prijaviti problem.");
       const existing = await db.report.findUnique({
         where: { authorId_clientSubmissionId: { authorId: actor.userId, clientSubmissionId: raw.clientSubmissionId } },
         select: { id: true },

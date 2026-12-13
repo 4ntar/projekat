@@ -111,7 +111,7 @@ export function Component() {
               className="w-full"
               loading={logout.isPending}
               // Signed out, straight to sign-in with the right account, and back here.
-              onClick={() => logout.mutate(undefined, { onSettled: () => void navigate(`/prijavi-se?next=${back}`, { replace: true }) })}
+              onClick={() => logout.mutate(`/prijavi-se?next=${back}`)}
             >
               {t("work.invitation.otherAccount")}
             </Button>

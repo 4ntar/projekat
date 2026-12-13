@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDensity } from "@/features/analytics/analytics-api";
 import { useCategories, useCityDetail } from "@/features/cities/cities";
 import { useReport } from "@/features/reports/reports-api";
+import { useSession } from "@/features/session/session";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { HeatCells, HeatPanel } from "./heat";
@@ -79,6 +80,7 @@ function Preview({ point, onClose }: { point: MapPoint; onClose: () => void }) {
 
 export function Component() {
   const { t } = useTranslation();
+  const { isInstitutionAccount } = useSession();
   const { citySlug = "" } = useParams();
   const city = useCityDetail(citySlug);
   const categories = useCategories();
@@ -283,7 +285,8 @@ export function Component() {
           ) : (
             <>
               {selected && <Preview point={selected} onClose={() => setSelected(null)} />}
-              {!selected && (
+              {/* Citizens report; an institution's account reads the public map (ADR 029). */}
+              {!selected && !isInstitutionAccount && (
                 <Button asChild size="lg" className="pointer-events-auto self-center shadow-glow">
                   <Link to="/prijavi" data-key-action>
                     <Plus aria-hidden="true" strokeWidth={2.75} />

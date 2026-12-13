@@ -80,7 +80,7 @@ function Fact({ icon: Icon, label, children, className }: { icon: typeof Calenda
 
 function EngagementPanel({ i }: { i: InitiativeDetail }) {
   const { t } = useTranslation();
-  const { user } = useSession();
+  const { user, isInstitutionAccount } = useSession();
   const { mailEnabled } = usePlatformMeta();
   const support = useInitiativeEngagement(i.id, "support");
   const join = useInitiativeEngagement(i.id, "participation");
@@ -93,10 +93,13 @@ function EngagementPanel({ i }: { i: InitiativeDetail }) {
       ? t("initiatives.signInToEngage")
       : isOrganizer
         ? t("initiatives.ownInitiative")
-        : needsVerify
-          ? t("initiatives.verifyToEngage")
-          : null;
-  const canEngage = active && !!user && !isOrganizer && !needsVerify && i.contentState === "VISIBLE";
+        : isInstitutionAccount
+          ? t("initiatives.institutionAccount")
+          : needsVerify
+            ? t("initiatives.verifyToEngage")
+            : null;
+  // An institution's account takes no part as a citizen (ADR 029); the API refuses it too.
+  const canEngage = active && !!user && !isOrganizer && !isInstitutionAccount && !needsVerify && i.contentState === "VISIBLE";
   const onError = (err: unknown) => toast.error(errorText(err, t("initiatives.engageFailed")));
   // basis-36 + wrap: side by side from about 360 px, stacked below (at 320 px they overflowed side by side).
   const toggle = "h-12 grow basis-36 justify-center aria-pressed:bg-brand-100 aria-pressed:text-brand-800 aria-pressed:shadow-[0_0_0_2px_var(--color-brand-500)]";

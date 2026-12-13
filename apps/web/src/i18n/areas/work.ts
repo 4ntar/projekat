@@ -5,6 +5,10 @@
 import { addStrings } from "@/i18n/strings";
 
 export const work = {
+  /** The worker's own app (Phase 15.1). */
+  shell: {
+    title: "Terenski rad",
+  },
   states: {
     OPEN: "Dodijeljen",
     RETURNED: "Vraćen na doradu",

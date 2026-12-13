@@ -20,6 +20,7 @@ import {
 } from "@mojgrad/shared";
 import type { ResolvedAppDeps } from "../../app-deps.ts";
 import { hasMembership, isModerator, isSuperAdmin, type Actor } from "../../core/auth/actor.ts";
+import { assertCitizen } from "../../core/auth/citizen.ts";
 import { initiativePolicy, isOrganizer, type EndorsementTarget, type InitiativePolicyTarget } from "../../core/auth/policies.ts";
 import type { DbClient } from "../../core/db/database.ts";
 import { AppError, badRequest, conflict, forbidden, notFound, unprocessable } from "../../core/errors/app-error.ts";
@@ -356,6 +357,7 @@ export function createInitiativesService(deps: ResolvedAppDeps) {
     if (isOrganizer(actor, target)) {
       throw forbidden("Organizator ne može podržati niti se prijaviti na vlastitu inicijativu.", "CANNOT_SUPPORT_OWN_INITIATIVE");
     }
+    assertCitizen(actor, policyCtx);
     if (!initiativePolicy.engage(actor, target, policyCtx)) throw closed(target.status);
   }
 
@@ -404,7 +406,7 @@ export function createInitiativesService(deps: ResolvedAppDeps) {
     // ───────────────────────── organiser ─────────────────────────
 
     async create(actor: Actor, raw: CreateInitiativeBody, meta: Meta): Promise<InitiativeDetail> {
-      if (!initiativePolicy.create(actor, policyCtx)) throw forbidden("Potvrdi e-mail adresu da možeš pokrenuti inicijativu.", "EMAIL_NOT_VERIFIED");
+      assertCitizen(actor, policyCtx, "Potvrdi e-mail adresu da možeš pokrenuti inicijativu.");
       const input = cleanTexts(raw);
       const city = await findActiveCity(db, input.citySlug);
       if (!city) throw unprocessable("VALIDATION_FAILED", "Grad nije pronađen.", fieldError("citySlug", "unknown_city", "Grad nije pronađen."));

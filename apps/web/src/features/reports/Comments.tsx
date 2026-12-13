@@ -211,7 +211,7 @@ export function Comments({
 }) {
   const { t } = useTranslation();
   const location = useLocation();
-  const { user } = useSession();
+  const { user, isInstitutionAccount } = useSession();
   const comments = useComments(report.id);
   const items = comments.data?.pages.flatMap((p) => p.data) ?? [];
   return (
@@ -228,7 +228,8 @@ export function Comments({
           <Button asChild variant="secondary">
             <Link to={`/prijavi-se?next=${encodeURIComponent(location.pathname)}`}>{t("comments.signIn")}</Link>
           </Button>
-        ) : !user.emailVerified ? (
+        ) : !user.emailVerified && (officialInstitutionId || !isInstitutionAccount) ? (
+          // On the public page an institution's account never comments (ADR 029), verified or not.
           <FormAlert tone="info">{t("comments.verify")}</FormAlert>
         ) : null}
       </div>

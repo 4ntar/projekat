@@ -231,9 +231,9 @@ function Splash() {
 }
 
 export function Component() {
-  const { user, isPending } = useSession();
+  const { user, session, isPending } = useSession();
   if (isPending) return <Splash />;
-  if (user) return <Navigate to={homePathFor(user)} replace />;
+  if (user) return <Navigate to={homePathFor(session)} replace />;
   return (
     <MotionScope>
       <Onboarding />

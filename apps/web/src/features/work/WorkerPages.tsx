@@ -76,7 +76,7 @@ export function ListComponent() {
   const [now] = useState(() => new Date());
   const d = tasks.data;
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:px-6 lg:pt-2">
+    <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:px-6 sm:pt-8">
       <title>{`${t("work.mine.title")} · MojGrad.ba`}</title>
       <h1 className="text-h1 text-ink-900">{t("work.mine.title")}</h1>
       <p className="mt-2 text-body-lg text-ink-700">{t("work.mine.lead")}</p>
@@ -184,7 +184,7 @@ export function TaskComponent() {
   if (task.isError) {
     const missing = isApiError(task.error) && (task.error.status === 404 || task.error.status === 403);
     return (
-      <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:px-6 lg:pt-2">
+      <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:px-6 sm:pt-8">
         <title>{`${t(missing ? "work.task.notFound" : "work.mine.title")} · MojGrad.ba`}</title>
         {back}
         {missing ? (
@@ -198,7 +198,7 @@ export function TaskComponent() {
   const d = task.data;
   if (!d) {
     return (
-      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pt-6 pb-12 sm:px-6 lg:pt-2" aria-busy="true">
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pt-6 pb-12 sm:px-6 sm:pt-8" aria-busy="true">
         {back}
         <Skeleton className="h-10 w-3/4 rounded-xl" />
         <Skeleton className="h-40 rounded-[28px]" />
@@ -208,7 +208,7 @@ export function TaskComponent() {
   }
   const r = d.report;
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:px-6 lg:pt-2">
+    <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:px-6 sm:pt-8">
       <title>{`#${r.number} · ${r.title} · MojGrad.ba`}</title>
       {back}
       <header className="mt-3">

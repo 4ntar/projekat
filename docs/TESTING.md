@@ -217,6 +217,21 @@ No test reaches a real push service. Integration tests post to a mock push servi
 | T-PUSH-WEB-01 | `apps/web/src/features/push/push-device.test.ts` | The settings explain Home Screen installation in a Safari tab on iPhone and https on a plain-http address; the endpoint hash matches the API's |
 
 The authorization matrix (§4.3) has a row for each of the six `/push` routes.
+### 4.3l Each role in its own interface (Phase 15.1, ADR 029)
+
+| ID | Where | What it protects |
+|---|---|---|
+| T-ROLE-01 | `test/roles.int.test.ts` | An officer, a field worker and a leader each get 403 `INSTITUTION_ACCOUNT` for a new report, both votes, a citizen comment, resolution feedback and a flag, and nothing is written |
+| T-ROLE-02 | same | The same three cannot start, support or join an initiative |
+| T-ROLE-03 | same | Following and saving stay allowed for an institution's account |
+| T-ROLE-04 | same | Official answers: the city's staff post one; a field worker or a leader gets 403 `FORBIDDEN` |
+| T-ROLE-05 | same | The report's `permissions` say the same: staff `canAnswerOfficially` but not `canVote`, `canComment`, `canFlag` or `canGiveFeedback`; a citizen the other way round |
+| T-ROLE-06 | same | A revoked membership gives the person back a citizen's account |
+| T-ROLE-07 | `apps/web/src/features/cities/home-path.test.ts` | Home is the workspace for staff (also when they lead), the city overview for leadership, the tasks for workers, the city for citizens |
+| T-ROLE-08 | same | After sign-in an institution's account keeps `?next=` only inside its own areas; a citizen's `?next=` is kept |
+
+The authorization matrix (§4.3) expects `INSTITUTION_ACCOUNT` for the officer, worker and leader archetypes on `DELETE /reports/{reportId}/vote`, the one citizen row whose probe reaches the rule before a 400 or 404.
+
 ### 4.4 Database constraint tests
 
 Direct SQL through the app role, asserting the DB rejects what the app should never send:

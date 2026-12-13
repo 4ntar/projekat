@@ -62,6 +62,20 @@ export async function fetchSession(): Promise<Session> {
   }
 }
 
+type Memberships = Pick<Session, "memberships" | "workerMemberships" | "leadershipMemberships">;
+
+/**
+ * Where an institution's account starts (ADR 029): staff in the workspace, leadership on the city overview, field
+ * workers on their tasks. Null for everyone else, whose home is their city.
+ */
+export function roleHomePath(session: Memberships | null): string | null {
+  if (!session) return null;
+  if (session.memberships.length) return "/radni-prostor";
+  if (session.leadershipMemberships.length) return "/radni-prostor/grad";
+  if (session.workerMemberships.length) return "/zadaci";
+  return null;
+}
+
 export function useSession() {
   const query = useQuery({ queryKey: sessionQueryKey, queryFn: fetchSession, staleTime: 5 * 60_000 });
   const session = query.data ?? GUEST;
@@ -72,6 +86,10 @@ export function useSession() {
     isStaff: session.memberships.length > 0,
     isWorker: session.workerMemberships.length > 0,
     isLeader: session.leadershipMemberships.length > 0,
+    /** Any active membership: such an account works in its own interface and never takes part as a citizen (ADR 029). */
+    isInstitutionAccount: roleHomePath(session) !== null,
+    /** The start of the person's own interface, or null for a citizen (whose home is their city). */
+    roleHome: roleHomePath(session),
     isModerator: session.user?.role === "MODERATOR" || session.user?.role === "SUPER_ADMIN",
     isSuperAdmin: session.user?.role === "SUPER_ADMIN",
   };

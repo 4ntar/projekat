@@ -552,6 +552,56 @@ Sharing comes later (the owner, 2026-12-11). The owner's six answers are ARCHITE
   - an outbox instead of a pg-boss job per send: a job queued inside a service's transaction could run before the commit or survive a rollback, so new notifications and announcements carry a `push_pending` flag that a loop drains every 2 s (the air alert and the morning summary are pg-boss cron jobs);
   - the service worker's handlers run in Chrome's real service worker with real push and click events (e2e), not against a fake `self`.
 
+
+### Phase 15: Separate interfaces for citizens, institutions and workers (owner request 2026-12-13)
+
+The owner asked for three interfaces, each with its own dashboard:
+
+- citizens keep the public app;
+- a municipality gets a detailed dashboard: every problem in its area, what is resolved and what is being resolved, its notifications; it also gives workers their access;
+- workers get a basic app: take a photo, send the confirmation that the work is done.
+
+The owner signed in as the test municipality and landed on the citizen home. The workspace existed (Phases 6 and 14.5), but sign-in sent everyone to their city, and on phones the only way in was Profil → Radni prostor.
+
+The owner's answers (ARCHITECTURE §16, Q23 to Q26):
+
+- **Q23:** institution accounts see only their own interface. They open the public app only through „Javna stranica", and never report, vote or comment as citizens.
+- **Q24:** a municipality sees every report in its area (its local communities), whoever handles it, plus every report assigned to it.
+- **Q25:** both ways to add a worker. The municipality makes the account (a temporary password shown once and changed at the first sign-in, no e-mail needed), or it sends an e-mail invitation (14.4).
+- **Q26:** the municipality approves the worker's photos before citizens see „Riješeno", as built in 14.4.
+
+**Approved the same day** ("idemo to sada uraditi"), each part committed locally.
+
+#### 15.1 Each role in its own interface (ADR 029) — built 2026-12-13
+
+- **Home by role.** Staff (officer, institution admin) go to `/radni-prostor`, leadership to `/radni-prostor/grad`, workers to `/zadaci`, everyone else to their city. Sign-in, the sign-in pages for people already signed in, and `/` all use it; a same-site `?next=` still wins.
+- **No citizen actions.** An institution account is one with any active membership (officer, admin, worker, leadership). The API refuses its citizen actions with 403 `INSTITUTION_ACCOUNT`: new reports, votes, comments other than official answers, flags, answers to „Je li riješeno?", and starting, supporting, joining or flagging initiatives. Official answers, endorsements and every staff action stay. One check in `core/auth/policies.ts`, so `ReportDetail.permissions` follows it.
+- **Shells.** The workspace gains „Aktivnosti" (with the unread count), „Postavke" and a sign-out. Workers get a shell of their own around `/zadaci`: tasks and settings only. `/postavke` and `/aktivnosti` keep their addresses and open in the person's own shell.
+- **The public app through „Javna stranica".** No „Prijavi problem" and no citizen account menu; a bar leads back.
+- *Not in scope:* a separate sign-in page for institutions (`/prijavi-se` serves everyone); any change to who may act on reports (staff authority stays city-wide).
+
+#### 15.2 The municipality's area and insight
+
+- **Area** of an institution: its jurisdiction units and every unit below them (`institution_jurisdictions`; the seed gives each Sarajevo municipality its local communities). Reports already carry `admin_unit_id`.
+- **Queue.** An „Područje" filter: `area=mine` means in the area or assigned to the institution. It is the default for an institution with an area; „Cijeli grad" is one tap away.
+- **Command centre.** A „Moje područje" block: every report of the area by status, resolved ones included, each a link to the filtered queue.
+- **„Uvid" tab.** The city overview (14.5, ADR 027) opens for staff of the city too, on their municipality by default: measures, trend, areas, categories and institutions, aggregate numbers only.
+- *Not in scope:* area outlines on the map (the units have no boundary data; reports already carry their area).
+
+#### 15.3 Worker accounts made by the municipality (ADR 030)
+
+- **„Terenski rad" → „Dodaj radnika":** „Napravi račun" (name and e-mail) or „Pošalji pozivnicu" (14.4).
+- **A new account** gets a temporary password, shown to the admin once and valid for 7 days. At the first sign-in the worker sets their own password and accepts the terms (`/prva-prijava`). Until then the API answers only that step, the session and sign-out (403 `PASSWORD_CHANGE_REQUIRED`).
+- **A new temporary password** only for an account the institution made, and only until the worker has set their own. It signs the account out.
+- **An address that already has an account** is refused (409): send an invitation instead.
+- **The worker shell:** tasks, a task with its photos and „Pošalji", settings (password, phone notifications), sign-out.
+- `npm run accounts:test` adds a test worker in Općinske službe — Centar.
+- *Not in scope:* QR codes; the admin resetting a password the worker has already set (the normal „Zaboravljena lozinka" covers it).
+
+#### 15.4 Checks
+
+- Tests with IDs `T-ROLE-…` and `T-WACC-…`; authorization-matrix rows for the new routes, and the citizen routes checked against the institution archetypes; e2e of the three homes and of a made account's first sign-in; visual QA of the changed pages at 390, 768, 1440 and 1920.
+
 ---
 
 ## 4. Requirement → phase traceability

@@ -135,7 +135,7 @@ export function Component() {
   const report = useReport(Number.isInteger(n) && n > 0 ? n : undefined);
   const del = useDeleteReport(report.data?.id ?? "");
   const { demoMode } = usePlatformMeta();
-  const { user } = useSession();
+  const { user, isInstitutionAccount } = useSession();
   const ref = { id: report.data?.id ?? "", number: n };
   const vote = useVote(ref);
   const follow = useToggleFollow(ref);
@@ -174,11 +174,13 @@ export function Component() {
     ? undefined
     : !user
       ? t("engagement.signInToVote")
-      : !user.emailVerified
-        ? t("engagement.verifyToVote")
-        : isAuthor
-          ? t("engagement.ownReport")
-          : t("engagement.closedVote");
+      : isInstitutionAccount
+        ? t("engagement.institutionVote")
+        : !user.emailVerified
+          ? t("engagement.verifyToVote")
+          : isAuthor
+            ? t("engagement.ownReport")
+            : t("engagement.closedVote");
   const address = [r.location.addressText, r.location.adminUnit?.name].filter(Boolean).join(" · ");
 
   return (

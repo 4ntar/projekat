@@ -37,7 +37,7 @@ function greetingKey(hour: number) {
 export function Component() {
   const { t } = useTranslation();
   const { citySlug } = useParams();
-  const { user } = useSession();
+  const { user, isInstitutionAccount } = useSession();
   const city = useCityDetail(citySlug);
   const categories = useCategories();
   const { airQuality } = usePlatformMeta();
@@ -77,7 +77,7 @@ export function Component() {
         </div>
       </header>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
+      <div className={cn("mt-6 grid grid-cols-1 gap-4", !isInstitutionAccount && "lg:grid-cols-[1.2fr_1fr]")}>
         <section aria-labelledby="kpi-active" className="surface-card relative overflow-hidden p-6 sm:p-7">
           <p id="kpi-active" className="text-overline text-ink-600 uppercase">
             {t("home.activeLabel")}
@@ -94,6 +94,8 @@ export function Component() {
           <p className="mt-2 max-w-xs text-body-sm text-ink-700">{c && c.activeReports === 0 ? t("home.emptyActive") : t("home.activeHint")}</p>
         </section>
 
+        {/* Citizens report; an institution's account reads the public app (ADR 029). */}
+        {!isInstitutionAccount && (
         <Link
           data-key-action
           to="/prijavi"
@@ -113,6 +115,7 @@ export function Component() {
             {t("actions.reportProblem")}
           </span>
         </Link>
+        )}
       </div>
 
       {/* Started from the URL slug, not after the city loads: the latest-reports skeleton then holds its
@@ -134,6 +137,7 @@ export function Component() {
         </Suspense>
       )}
 
+      {!isInstitutionAccount && (
       <section aria-labelledby="cats-title" className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <h2 id="cats-title" className="text-h2 text-ink-900">
@@ -171,6 +175,7 @@ export function Component() {
               ))}
         </ul>
       </section>
+      )}
 
       {c && c.institutions.length > 0 && (
         <section aria-labelledby="inst-title" className="mt-10">

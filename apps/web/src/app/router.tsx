@@ -5,7 +5,8 @@ import { queryClient } from "./query-client";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { PublicShell } from "@/layouts/PublicShell";
 import { AccessDeniedPage, NotFoundPage, RouteErrorBoundary } from "@/features/system/SystemPages";
-import { GuestOnly, RequireAuth, RequireLeadership, RequireModerator, RequireStaff, RequireSuperAdmin, RequireWorker, RequireWorkspace } from "./guards";
+import { RoleShell } from "@/layouts/RoleShell";
+import { CitizenOnly, GuestOnly, RequireAuth, RequireLeadership, RequireModerator, RequireStaff, RequireSuperAdmin, RequireWorker, RequireWorkspace } from "./guards";
 import { RootLayout } from "./RootLayout";
 
 // Route modules export `Component` and are code-split per page (spec §29 route-based splitting).
@@ -62,26 +63,22 @@ export const routes: RouteObject[] = [
           { path: "privatnost", lazy: async () => ({ Component: (await import("@/features/legal/LegalPages")).PrivacyComponent }) },
           { path: "izvori-podataka", lazy: () => import("@/features/news/DataSourcesPage") },
           {
+            // A citizen's own pages. An institution's account goes to its own interface instead (ADR 029).
             element: <RequireAuth />,
             children: [
-              { path: "profil", lazy: () => import("@/features/account/ProfilePage") },
-              { path: "moje-prijave", lazy: () => import("@/features/account/MyReportsPage") },
-              { path: "aktivnosti", lazy: () => import("@/features/notifications/NotificationsPage") },
-              { path: "postavke", lazy: () => import("@/features/account/SettingsPage") },
-              { path: ":citySlug/inicijative/nova", loader: startCity, lazy: () => import("@/features/initiatives/InitiativeFormPage") },
-              { path: "inicijative/:id/uredi", loader: startInitiative, lazy: async () => ({ Component: (await import("@/features/initiatives/InitiativeFormPage")).EditComponent }) },
+              {
+                element: <CitizenOnly />,
+                children: [
+                  { path: "profil", lazy: () => import("@/features/account/ProfilePage") },
+                  { path: "moje-prijave", lazy: () => import("@/features/account/MyReportsPage") },
+                  { path: ":citySlug/inicijative/nova", loader: startCity, lazy: () => import("@/features/initiatives/InitiativeFormPage") },
+                  { path: "inicijative/:id/uredi", loader: startInitiative, lazy: async () => ({ Component: (await import("@/features/initiatives/InitiativeFormPage")).EditComponent }) },
+                ],
+              },
             ],
           },
           { path: "inicijative/:id", loader: startInitiative, lazy: () => import("@/features/initiatives/InitiativeDetailPage") },
           { path: "prijave/:number", loader: startReport, lazy: () => import("@/features/reports/ReportDetailPage") },
-          {
-            // Field workers' own tasks (Phase 14.4): phones first, inside the normal app shell.
-            element: <RequireWorker />,
-            children: [
-              { path: "zadaci", lazy: async () => ({ Component: (await import("@/features/work/WorkerPages")).ListComponent }) },
-              { path: "zadaci/:taskId", lazy: async () => ({ Component: (await import("@/features/work/WorkerPages")).TaskComponent }) },
-            ],
-          },
           { element: <RequireModerator />, children: [{ path: "moderacija", lazy: () => import("@/features/moderation/ModerationPage") }] },
           { element: <RequireSuperAdmin />, children: [{ path: "admin", lazy: () => import("@/features/admin/AdminPage") }] },
           { path: ":citySlug", loader: startCity, lazy: () => import("@/features/home/CityHomePage") },
@@ -96,6 +93,34 @@ export const routes: RouteObject[] = [
           { path: ":citySlug/zrak", loader: startCity, lazy: () => import("@/features/air-quality/AirQualityPage") },
           ...devRoutes,
           { path: "*", element: <NotFoundPage /> },
+        ],
+      },
+      {
+        // Pages every account has, in the person's own shell (ADR 029): the workspace for staff and leadership, the
+        // worker app for field workers, the public app for citizens. The addresses stay the same for everyone.
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <RoleShell />,
+            children: [
+              { path: "aktivnosti", lazy: () => import("@/features/notifications/NotificationsPage") },
+              { path: "postavke", lazy: () => import("@/features/account/SettingsPage") },
+            ],
+          },
+        ],
+      },
+      {
+        // Field workers' own app (Phase 14.4; a shell of its own since 15.1): their tasks, phones first.
+        element: <RequireWorker />,
+        children: [
+          {
+            path: "zadaci",
+            lazy: async () => ({ Component: (await import("@/layouts/WorkerLayout")).WorkerLayout }),
+            children: [
+              { index: true, lazy: async () => ({ Component: (await import("@/features/work/WorkerPages")).ListComponent }) },
+              { path: ":taskId", lazy: async () => ({ Component: (await import("@/features/work/WorkerPages")).TaskComponent }) },
+            ],
+          },
         ],
       },
       {
@@ -125,7 +150,7 @@ export const routes: RouteObject[] = [
       // Focused, full-screen flow (no app chrome), like a lesson in Duolingo.
       {
         element: <RequireAuth />,
-        children: [{ path: "prijavi", lazy: () => import("@/features/report-wizard/WizardPage") }],
+        children: [{ element: <CitizenOnly />, children: [{ path: "prijavi", lazy: () => import("@/features/report-wizard/WizardPage") }] }],
       },
       {
         element: <AuthLayout />,

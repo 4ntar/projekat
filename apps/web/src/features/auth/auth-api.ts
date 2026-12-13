@@ -1,9 +1,9 @@
 import type { ForgotPasswordBody, LoginBody, RegisterBody, ResetPasswordBody } from "@mojgrad/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
-import { homePathFor } from "@/features/cities/city-preference";
+import { homeAfterSignIn } from "@/features/cities/city-preference";
 import { forgetThisBrowserPush } from "@/features/push/forget";
-import { GUEST_SESSION, sessionQueryKey, type Session } from "@/features/session/session";
+import { sessionQueryKey, type Session } from "@/features/session/session";
 import { api, setCsrfToken } from "@/lib/api/client";
 
 type SessionEnvelope = { data: Session };
@@ -14,7 +14,7 @@ export function safeNext(raw: string | null): string | null {
   return raw;
 }
 
-/** Stores the new session and moves on: `?next=` if present, else the user's home. */
+/** Stores the new session and moves on: `?next=` if present (an institution's account only within its own interface), else home. */
 export function useAuthSuccess() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -23,7 +23,7 @@ export function useAuthSuccess() {
     setCsrfToken(session.csrfToken ?? null);
     queryClient.setQueryData(sessionQueryKey, session);
     void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== sessionQueryKey[0] });
-    void navigate(safeNext(params.get("next")) ?? homePathFor(session.user), { replace: true });
+    void navigate(homeAfterSignIn(session, safeNext(params.get("next"))), { replace: true });
   };
 }
 
@@ -68,19 +68,20 @@ export function useVerifyEmail() {
   });
 }
 
-export function useLogout() {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+/**
+ * Signs out, then leaves with a full page load to `to` (or to the destination passed to `mutate`). A full load, so no
+ * guard on the page being left races the navigation (every page of the workspace and the worker app is guarded),
+ * and nothing of the signed-in session stays in memory on a shared computer.
+ */
+export function useLogout(to = "/") {
   return useMutation({
     // The API drops this session's push subscriptions; meanwhile the browser forgets its own (Phase 14.6).
-    mutationFn: async () => {
+    mutationFn: async (_destination?: string) => {
       await Promise.all([forgetThisBrowserPush(), api<void>("/auth/logout", { method: "POST" })]);
     },
-    onSettled: () => {
+    onSettled: (_data, _error, destination) => {
       setCsrfToken(null);
-      queryClient.setQueryData(sessionQueryKey, GUEST_SESSION);
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionQueryKey[0] });
-      void navigate("/", { replace: true });
+      window.location.replace(destination ?? to);
     },
   });
 }
