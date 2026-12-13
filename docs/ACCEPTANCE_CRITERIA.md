@@ -332,6 +332,21 @@ Status: **approved** with the plan (written 2026-11-29). The checkboxes are tick
 | AC-PUSH-06 | A test push reaches this device only; a device the push service forgot (404, 410) is removed, also when found by a regular push | T-PUSH-10, T-PUSH-15 |
 | AC-PUSH-07 | Signing out stops pushes to that device (the server's row and the browser's subscription); revoking other sessions, a password change or reset, and deleting the account stop them where they should | T-PUSH-16, T-PUSH-E2E-01 |
 | AC-PUSH-08 | The privacy policy says what is stored and names the push services | Privacy page (`/privatnost`) |
+
+### 3.26 Each role in its own interface (built in Phase 15)
+
+| ID | Criterion | Verified by |
+|---|---|---|
+| AC-ROLE-01 | An account with any membership is an institution's account (ADR 029): it starts in its own interface (staff on the workspace, a field worker on „Moji zadaci", leadership on the city overview) and takes no part as a citizen (no report, vote, comment, feedback, flag or initiative: 403 `INSTITUTION_ACCOUNT`); following and saving stay | T-ROLE-01…05, 07, 08; T-AUTHZ-MATRIX-01; E2E T-ROLE-E2E-01 |
+| AC-ROLE-02 | An institution's account sees the public pages as citizens do, with a bar that leads back to its own interface and without the citizen's controls; the citizen's own pages (report, profile, my reports) send it home | E2E T-ROLE-E2E-02, 03 |
+| AC-ROLE-03 | A revoked membership gives the person a citizen's account again | T-ROLE-06 |
+| AC-AREA-01 | A municipality's staff see „Moje područje" (Phase 15.2, ARCHITECTURE §10.6): the area's units by name, total, open, overdue and resolved, open by status, each a link to the queue with that filter; every number equals a direct DB count | T-AREA-01, 03; E2E T-ROLE-E2E-01 |
+| AC-AREA-02 | The queue and the map show the area (its units, local communities included, and the reports assigned to the institution elsewhere) or the whole city, never another municipality's reports in the area view | T-AREA-02, 04 |
+| AC-AREA-03 | „Uvid" opens a municipality's staff on their municipality and lets them switch to the whole city; staff of a city-wide institution open on the whole city | T-AREA-05 |
+| AC-WACC-01 | Only the institution's admin makes a worker's account (ADR 030); the temporary password is shown once, kept only as an Argon2id hash and valid for 7 days; an address that already has an account is refused and can be invited instead; every step is audited | T-WACC-01, 02; E2E T-WACC-E2E-01 |
+| AC-WACC-02 | Until the worker chooses their own password and accepts the terms at `/prva-prijava`, nothing else works (403 `PASSWORD_CHANGE_REQUIRED`) and the page leads there; afterwards the temporary password no longer signs in | T-WACC-03, 04, 09; T-AUTHZ-MATRIX-01; E2E T-WACC-E2E-01 |
+| AC-WACC-03 | An expired temporary password is named at sign-in (only after the right password); the admin gives a new one only before the worker's own password; removing a worker who never signed in deletes the account | T-WACC-05…07 |
+
 ---
 
 ## 4. Page acceptance checklist
@@ -362,14 +377,14 @@ Each page below must pass: real data or real interactions · loading, empty and 
 | 20 | Account settings | Profile, security and sessions, „Obavještenja na telefonu" (Phase 14.6: AC-PUSH-01..07), privacy, deletion |
 | 21 | Privacy policy | Real content, "potrebna pravna provjera" status visible in the repo docs |
 | 22 | Terms of use | Same |
-| 23 | Municipal dashboard | AC-WS-01; the command centre and the city overview (Phase 14.5): AC-DASH-01..06 |
+| 23 | Municipal dashboard | AC-WS-01; the command centre and the city overview (Phase 14.5): AC-DASH-01..06; „Moje područje" and „Uvid" (Phase 15.2): AC-AREA-01..03 |
 | 24 | Municipal report management | AC-WS-02..04, AC-LIFE-* |
 | 25 | Municipal analytics | AC-ANL-07 |
 | 26 | Super admin dashboard | AC-ADMIN-01 |
 | 27 | Moderation | AC-MOD-01..03 |
 | 28 | Not found | Helpful links. No dead end. |
 | 29 | Access denied | Explains the reason without internals. Offers sign-in or home. |
-| + | Institution profile, data sources, verify e-mail, offline fallback, initiatives (P2), air quality (Phase 14.2: AC-AIR-01..04), field work (Phase 14.4: AC-WORK-01..07: „Moji zadaci", the task, the invitation, „Terenski rad" and the report sheet's „Teren" tab) | As in the corresponding sections |
+| + | Institution profile, data sources, verify e-mail, offline fallback, initiatives (P2), air quality (Phase 14.2: AC-AIR-01..04), field work (Phase 14.4: AC-WORK-01..07: „Moji zadaci", the task, the invitation, „Terenski rad" and the report sheet's „Teren" tab), an institution's account on the public pages (Phase 15.1: AC-ROLE-01..03), the first password (`/prva-prijava`) and „Dodaj radnika" (Phase 15.3: AC-WACC-01..03) | As in the corresponding sections |
 
 ---
 

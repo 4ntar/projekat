@@ -600,9 +600,10 @@ The owner's answers (ARCHITECTURE §16, Q23 to Q26):
 - *Not in scope:* QR codes; the admin resetting a password the worker has already set (the normal „Zaboravljena lozinka" covers it).
 - *Built as:* ARCHITECTURE ADR 030, SECURITY §3.8, USER_FLOWS J21. The admin's dialog shows the password once (state only, „Kopiraj"); the rows say „Čeka prvu prijavu" or that the password expired. Also: no reset e-mail while an account awaits its first sign-in, the sign-in says when a temporary password expired, and removing a worker who never signed in deletes the account. The authorization matrix probes every route with the new `firstSignIn` archetype. Tests T-WACC-01..09 and T-WACC-E2E-01.
 
-#### 15.4 Checks
+#### 15.4 Checks — partly built 2026-12-13
 
 - Tests with IDs `T-ROLE-…` and `T-WACC-…`; authorization-matrix rows for the new routes, and the citizen routes checked against the institution archetypes; e2e of the three homes and of a made account's first sign-in; visual QA of the changed pages at 390, 768, 1440 and 1920.
+- *Built as:* `e2e/roles.spec.ts` (T-ROLE-E2E-01..03, desktop and phone) beside T-WACC-E2E-01 in `field-work.spec.ts`; ACCEPTANCE_CRITERIA §3.26. The visual capture has new shots: the viewer bar of staff and of a field worker on the public pages, the worker's settings and notifications, the dialog with the temporary password and the first sign-in (with its errors); the old `profile-staff` shot is gone. VA-51: the queue's selects no longer cut a long choice at 390 px. *Still to do:* the whole e2e suite and the visual capture with its review, once with Docker up (the run of 2026-12-13 lost its database midway; PROGRESS).
 
 ---
 

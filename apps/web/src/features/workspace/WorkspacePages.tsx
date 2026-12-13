@@ -126,17 +126,25 @@ export function QueueComponent() {
           />
         </div>
         {selects.map(([key, label, options]) => (
-          // Two per row on phones (a ragged column of four otherwise), natural width from `sm`. The area, which names
-          // its units, takes a row of its own there.
+          // Two per row on phones from 390 px (a ragged column of four otherwise), natural width from `sm`. Below 390
+          // px one per row: two would cut the longest choices (VA-51). The area, which names its units, takes a row of
+          // its own.
           <label
             key={key}
-            className={key === "podrucje" ? "flex min-w-0 flex-[1_1_100%] items-center sm:flex-none" : "flex min-w-0 flex-[1_1_calc(50%-0.25rem)] items-center sm:flex-none"}
+            className={
+              key === "podrucje"
+                ? "flex min-w-0 flex-[1_1_100%] items-center sm:flex-none"
+                : "flex min-w-0 flex-[1_1_100%] items-center min-[390px]:flex-[1_1_calc(50%-0.25rem)] sm:flex-none"
+            }
           >
             <span className="sr-only">{label}</span>
             <select
               value={params.get(key) ?? options[0][0]}
               onChange={(e) => set(key, e.target.value === options[0][0] ? null : e.target.value)}
-              className={cn(fieldControlClasses, "h-12 w-full rounded-full px-4 pr-10 text-body-sm font-semibold sm:w-auto")}
+              // The browser keeps its own room for the arrow (about 21 px in Chrome) on top of this padding, so phones need
+              // only 8 px: the longest choice („Ponovo otvoreno", 120 px) then has 8 px to spare at 390 (VA-51). From `sm`
+              // each select takes its natural width.
+              className={cn(fieldControlClasses, "h-12 w-full rounded-full px-4 pr-2 text-body-sm font-semibold sm:w-auto sm:pr-10")}
             >
               {options.map(([value, text]) => (
                 <option key={value} value={value}>

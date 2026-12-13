@@ -138,6 +138,27 @@ const SHOTS: Record<Role, Shot[]> = {
         await capture("invitation-guest");
       },
     },
+    {
+      // A worker's account the municipality made (Phase 15.3, ADR 030): its first sign-in, then the two mistakes
+      // shown together. Signs out at the end, so the guest's next shots stay a guest's.
+      id: "first-sign-in",
+      flow: async (page, capture) => {
+        const made = await madeAccount(page);
+        await page.goto("/prijavi-se");
+        await page.getByLabel("E-mail adresa").fill(made.email);
+        await page.getByLabel("Lozinka", { exact: true }).fill(made.temporaryPassword);
+        await page.getByRole("button", { name: "Prijavi se", exact: true }).click();
+        await expect(page.getByRole("heading", { name: "Izaberi svoju lozinku" })).toBeVisible();
+        await capture("first-sign-in");
+        await page.getByLabel("Nova lozinka").fill("Vizuelna-Provjera-15");
+        await page.getByLabel("Ponovi lozinku").fill("Vizuelna-Provjera-16");
+        await page.getByRole("button", { name: "Sačuvaj i nastavi" }).click();
+        await expect(page.getByText("Lozinke se ne podudaraju.")).toBeVisible();
+        await capture("first-sign-in-errors");
+        await page.getByRole("button", { name: "Odjavi se" }).click();
+        await page.waitForURL(/\/prijavi-se/);
+      },
+    },
     { id: "not-found", path: () => "/ne-postoji-ovakva-stranica" },
     { id: "forbidden", path: () => "/zabranjen-pristup" },
     {
@@ -287,8 +308,9 @@ const SHOTS: Record<Role, Shot[]> = {
     },
     { id: "ws-queue-overdue", path: () => "/radni-prostor/prijave?kasni=1&sort=due" },
     { id: "ws-queue", path: () => "/radni-prostor/prijave" },
-    // An account without recognitions: the empty state of the profile's „Priznanja" section.
-    { id: "profile-staff", path: () => "/profil" },
+    // An institution's account on the public pages (Phase 15.1, ADR 029): the viewer bar, no citizen's controls.
+    // (`/profil` belongs to citizens since 15.1 and sends staff to the workspace, so it has no shot of its own here.)
+    { id: "public-view-staff", path: () => "/sarajevo" },
     { id: "initiative-detail-staff", path: (d) => `/inicijative/${d.initiative}` },
     {
       id: "ws-report-sheet",
@@ -345,6 +367,19 @@ const SHOTS: Record<Role, Shot[]> = {
         await capture("ws-field-new-task");
       },
     },
+    {
+      // „Dodaj radnika" → „Napravi račun" (Phase 15.3, ADR 030): the dialog with the temporary password, shown once.
+      id: "ws-field-credentials",
+      flow: async (page, capture, width) => {
+        await page.goto("/radni-prostor/radnici");
+        await page.getByLabel("Ime i prezime radnika").fill("Vizuelni Radnik Terena");
+        await page.getByLabel("E-mail adresa radnika").fill(uniqueEmail(`vizuelno.dijalog.${width}`));
+        await page.getByRole("button", { name: "Napravi račun" }).click();
+        await expect(page.getByRole("dialog", { name: "Račun je napravljen" })).toBeVisible();
+        await capture("ws-field-credentials");
+        await page.getByRole("button", { name: "Gotovo" }).click();
+      },
+    },
   ],
   moderator: [
     { id: "moderation", path: () => "/moderacija" },
@@ -361,6 +396,10 @@ const SHOTS: Record<Role, Shot[]> = {
   // A field worker with seeded open tasks (Phase 14.4): the list and one task with the completion form.
   worker: [
     { id: "worker-tasks", path: () => "/zadaci", focusCheck: true },
+    // The worker's own small app (Phase 15.1, ADR 029): settings and notifications in its shell, the public view's bar.
+    { id: "settings-worker", path: () => "/postavke" },
+    { id: "notifications-worker", path: () => "/aktivnosti" },
+    { id: "public-view-worker", path: () => "/sarajevo" },
     {
       id: "worker-task",
       flow: async (page, capture) => {
@@ -612,6 +651,24 @@ async function invitationLink(page: Page): Promise<string> {
     const email = uniqueEmail("vizuelno.radnik");
     await (await apiAs(admin)).post("/institutions/gradska-uprava-sarajevo/worker-invitations", { email });
     return appLink((await waitForMail(admin.request, email, /Poziv za terenskog radnika/)).text, "/pozivnica");
+  } finally {
+    await context.close();
+  }
+}
+
+/** A worker's account the institution admin (ACCOUNTS.staff) makes (Phase 15.3): its e-mail and temporary password. */
+async function madeAccount(page: Page): Promise<{ email: string; temporaryPassword: string }> {
+  const browser = page.context().browser();
+  if (!browser) throw new Error("no browser for the institution admin's context");
+  const context = await guardedContext(browser, 1440);
+  try {
+    const admin = await context.newPage();
+    await signInApi(admin, ACCOUNTS.staff);
+    const { data } = await (await apiAs(admin)).post<{ data: { email: string; temporaryPassword: string } }>(
+      "/institutions/gradska-uprava-sarajevo/worker-accounts",
+      { displayName: "Vizuelni Radnik", email: uniqueEmail("vizuelno.racun") },
+    );
+    return data;
   } finally {
     await context.close();
   }
