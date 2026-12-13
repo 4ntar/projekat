@@ -2,7 +2,7 @@
 // direct SQL counts on a fixture (T-DASH-01), the overdue queue filter and the command-centre map follow the
 // same definitions and stay inside the actor's institutions and cities (T-DASH-02); the leadership overview's
 // numbers equal direct counts, city-wide and for one municipality (T-DASH-03), only the city's leadership and
-// Super Admins read it (T-DASH-04), a municipal leader opens on their municipality (T-DASH-05), and only a
+// Super Admins read it, and since Phase 15.2 the city's staff (T-DASH-04), a municipal leader opens on their municipality (T-DASH-05), and only a
 // Super Admin grants LEADERSHIP, only where it belongs, with no staff authority (T-DASH-06). The route × actor
 // matrix (leader archetype) covers every other route.
 import { ACTIVE_STATUSES, KPI_MIN_N, leadershipOverviewSchema, sessionResponseSchema, workspaceOverviewSchema, workspaceReportRowSchema, type LeadershipOverview, type ReportStatus } from "@mojgrad/shared";
@@ -496,12 +496,15 @@ describe("city leadership", () => {
     });
   });
 
-  describe("T-DASH-04 only the city's leadership and Super Admins read it", () => {
-    it("refuses other cities, staff and workers; a Super Admin opens any city", async () => {
+  describe("T-DASH-04 only the city's leadership, its staff (Phase 15.2) and Super Admins read it", () => {
+    it("refuses other cities and workers; the city's staff read it („Uvid“); a Super Admin opens any city", async () => {
       expectProblem(await (await as("leaderTz")).get(`/leadership/cities/${w.sarajevo.slug}/overview`), 403, "FORBIDDEN");
       expectProblem(await (await as("leaderCity")).get(`/leadership/cities/${w.tuzla.slug}/overview`), 403, "FORBIDDEN");
-      expectProblem(await (await as("officer")).get(`/leadership/cities/${w.sarajevo.slug}/overview`), 403, "FORBIDDEN");
+      expectProblem(await (await as("officerTz")).get(`/leadership/cities/${w.sarajevo.slug}/overview`), 403, "FORBIDDEN");
+      expectProblem(await (await as("officer")).get(`/leadership/cities/${w.tuzla.slug}/overview`), 403, "FORBIDDEN");
       expectProblem(await (await as("workerA1")).get(`/leadership/cities/${w.sarajevo.slug}/overview`), 403, "FORBIDDEN");
+      // A city-wide institution's officer opens on the whole city.
+      expect((await leadership("officer", w.sarajevo.slug)).unit).toBeNull();
       expect((await leadership("superAdmin", w.tuzla.slug)).city.slug).toBe(w.tuzla.slug);
       expect((await leadership("leaderTz", w.tuzla.slug)).kpis.open).toBe(1);
       // A unit must be a municipality of this city.

@@ -5,6 +5,9 @@ import { addStrings } from "@/i18n/strings";
 
 export const leadership = {
   title: "Pregled grada",
+  // Staff open the same overview as their „Uvid" tab (Phase 15.2).
+  insightTitle: "Uvid",
+  insightLead: "Stanje prijava u gradu i po općinama, izračunato iz prijava građana. Uvid je samo za čitanje; prijave obrađuješ u redu prijava.",
   lead: "Stanje prijava i kako institucije odgovaraju, izračunato iz prijava građana. Pregled je samo za čitanje; o prijavama odlučuju institucije u svom radnom prostoru.",
   filters: { city: "Grad", unit: "Općina", wholeCity: "Cijeli grad" },
   now: "Sada",

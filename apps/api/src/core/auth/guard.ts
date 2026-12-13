@@ -33,9 +33,10 @@ export function createAuthGuard(options: { mailEnabled: boolean }) {
         case "worker":
           if (actor.workerMemberships.length === 0) throw forbidden();
           return next();
-        // City and municipal leadership (ADR 027); a Super Admin may open any city's overview. The service checks the city.
-        case "leadership":
-          if (actor.leadershipMemberships.length === 0 && actor.role !== "SUPER_ADMIN") throw forbidden();
+        // The city overview: city and municipal leadership (ADR 027), staff (the „Uvid" tab, Phase 15.2) and a Super
+        // Admin (any city). The service checks the city.
+        case "overview":
+          if (actor.leadershipMemberships.length === 0 && actor.memberships.length === 0 && actor.role !== "SUPER_ADMIN") throw forbidden();
           return next();
         case "moderator":
           if (actor.role !== "MODERATOR" && actor.role !== "SUPER_ADMIN") throw forbidden();

@@ -1,4 +1,4 @@
-// The city overview for city and municipal leadership (Phase 14.5, ADR 027). Read-only.
+// The city overview for city and municipal leadership (Phase 14.5, ADR 027), and the staff's „Uvid" (Phase 15.2). Read-only.
 import type { LeadershipOverview, LeadershipRange } from "@mojgrad/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
@@ -7,14 +7,14 @@ import { useSession } from "@/features/session/session";
 import { api } from "@/lib/api/client";
 
 /**
- * The cities whose overview the actor may open: those of their leadership memberships, or every city for a Super Admin.
- * The chosen one is `?grad=` when allowed, else the first.
+ * The cities whose overview the actor may open: those of their leadership and staff memberships, or every city for a
+ * Super Admin. The chosen one is `?grad=` when allowed, else the first.
  */
 export function useOverviewCity(): { city: string | null; cities: { slug: string; name: string }[] } {
   const { session, isSuperAdmin } = useSession();
   const all = useCities().data ?? [];
   const [params] = useSearchParams();
-  const mine = new Set(session.leadershipMemberships.map((m) => m.citySlug));
+  const mine = new Set([...session.leadershipMemberships, ...session.memberships].map((m) => m.citySlug));
   const cities = all.filter((c) => isSuperAdmin || mine.has(c.slug)).map((c) => ({ slug: c.slug, name: c.name }));
   const wanted = params.get("grad");
   const city = cities.find((c) => c.slug === wanted)?.slug ?? cities[0]?.slug ?? null;

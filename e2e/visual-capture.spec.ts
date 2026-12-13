@@ -386,6 +386,12 @@ const SHOTS: Record<Role, Shot[]> = {
     },
   ],
   municipalLeader: [{ id: "city-overview-municipality", path: () => "/radni-prostor/grad" }],
+  // A municipality's staff (Phase 15.2): „Moje područje", the queue on their area, and „Uvid" on their municipality.
+  municipalStaff: [
+    { id: "ws-overview-area", path: () => "/radni-prostor", focusCheck: true },
+    { id: "ws-queue-area", path: () => "/radni-prostor/prijave" },
+    { id: "ws-insight", path: () => "/radni-prostor/grad" },
+  ],
 };
 
 async function guardedContext(

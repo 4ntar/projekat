@@ -6,7 +6,7 @@ import { AuthLayout } from "@/layouts/AuthLayout";
 import { PublicShell } from "@/layouts/PublicShell";
 import { AccessDeniedPage, NotFoundPage, RouteErrorBoundary } from "@/features/system/SystemPages";
 import { RoleShell } from "@/layouts/RoleShell";
-import { CitizenOnly, GuestOnly, RequireAuth, RequireLeadership, RequireModerator, RequireStaff, RequireSuperAdmin, RequireWorker, RequireWorkspace } from "./guards";
+import { CitizenOnly, GuestOnly, RequireAuth, RequireModerator, RequireOverview, RequireStaff, RequireSuperAdmin, RequireWorker, RequireWorkspace } from "./guards";
 import { RootLayout } from "./RootLayout";
 
 // Route modules export `Component` and are code-split per page (spec §29 route-based splitting).
@@ -141,8 +141,8 @@ export const routes: RouteObject[] = [
                   { path: "radnici", lazy: () => import("@/features/work/WorkersPage") },
                 ],
               },
-              // The city overview for city and municipal leadership (Phase 14.5, ADR 027).
-              { element: <RequireLeadership />, children: [{ path: "grad", lazy: () => import("@/features/leadership/CityOverviewPage") }] },
+              // The city overview for city and municipal leadership (Phase 14.5, ADR 027), and the staff's „Uvid" (Phase 15.2).
+              { element: <RequireOverview />, children: [{ path: "grad", lazy: () => import("@/features/leadership/CityOverviewPage") }] },
             ],
           },
         ],

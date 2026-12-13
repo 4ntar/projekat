@@ -1,7 +1,7 @@
 // Staff workspace. Every city-scoped query checks that the actor is staff of that city; the
 // queue sorts by the shared priority score (ARCHITECTURE §10.2) computed server-side. The overview is the
 // command centre (Phase 14.5): the city's numbers for today plus the staff member's own institutions' reports,
-// field work and citizens' feedback.
+// field work and citizens' feedback. Since Phase 15.2 a municipality's staff also see their area („Moje područje").
 import {
   ACTIVE_STATUSES,
   LIMITS,
@@ -9,7 +9,9 @@ import {
   STAFF_MEMBERSHIP_ROLES,
   pageMetaSchema,
   priorityScore,
+  REPORT_STATUSES,
   reopenRequestSchema,
+  WORKSPACE_AREAS,
   workspaceContextSchema,
   workspaceOverviewSchema,
   workspaceReportRowSchema,
@@ -25,8 +27,11 @@ import { envelope, problems } from "../../core/http/responses.ts";
 import { DAY_MS } from "../../core/time/clock.ts";
 import { localDate, zonedMidnight } from "../analytics/period.ts";
 import { createWorkService } from "../work/work.service.ts";
+import { inAreaOrAssigned, staffArea } from "./area.ts";
 
 const cityQuery = z.strictObject({ city: z.string().min(1).max(60) });
+/** The map can show the staff member's area too (Phase 15.2). */
+const mapQuery = z.strictObject({ city: z.string().min(1).max(60), area: z.enum(WORKSPACE_AREAS).optional() });
 /** The command centre's feedback window. */
 const FEEDBACK_DAYS = 90;
 const workspaceMapSchema = z
@@ -76,6 +81,10 @@ export function workspaceRoutes(deps: AppDeps) {
             institution: { select: { id: true, slug: true, name: true, verification: true, city: { select: { slug: true, name: true } } } },
           },
         });
+        const staffCities = await db.city.findMany({ where: { id: { in: actor!.staffCityIds } }, orderBy: { name: "asc" }, select: { id: true, slug: true } });
+        const areas = (await Promise.all(staffCities.map(async (c) => ({ citySlug: c.slug, area: await staffArea(db, actor!, c.id) })))).flatMap(({ citySlug, area }) =>
+          area ? [{ citySlug, units: area.units }] : [],
+        );
         const assignable = await db.institution.findMany({
           where: { cityId: { in: actor!.staffCityIds }, isActive: true },
           orderBy: [{ isCoordinator: "desc" }, { name: "asc" }],
@@ -92,6 +101,7 @@ export function workspaceRoutes(deps: AppDeps) {
                 institution: { id: m.institution.id, slug: m.institution.slug, name: m.institution.name, verification: m.institution.verification },
                 city: m.institution.city,
               })),
+              areas,
               assignable: assignable.map((i) => ({ id: i.id, slug: i.slug, name: i.name, citySlug: i.city.slug, departments: i.departments })),
             },
           },
@@ -115,6 +125,15 @@ export function workspaceRoutes(deps: AppDeps) {
         const mine = mineIn(actor!, city.id);
         const mineWhere = { ...base, ...assignedTo(mine.ids) };
         const feedbackWhere = { createdAt: { gte: new Date(now.getTime() - FEEDBACK_DAYS * DAY_MS) }, report: mineWhere };
+        const area = await staffArea(db, actor!, city.id);
+        const areaWhere = area ? { ...base, ...inAreaOrAssigned(area) } : null;
+        const [areaByStatus, areaOverdue] = areaWhere
+          ? await Promise.all([
+              db.report.groupBy({ by: ["status"], where: areaWhere, _count: { _all: true } }),
+              db.report.count({ where: { ...areaWhere, status: active, estimatedResolutionAt: { lt: now } } }),
+            ])
+          : [[], 0];
+        const areaCount = new Map(areaByStatus.map((g) => [g.status, g._count._all]));
         const [mineByStatus, mineOverdue, feedbackCounts, latestFeedback, fieldWork] = await Promise.all([
           db.report.groupBy({ by: ["status"], where: { ...mineWhere, status: active }, _count: { _all: true } }),
           db.report.count({ where: { ...mineWhere, status: active, estimatedResolutionAt: { lt: now } } }),
@@ -154,6 +173,16 @@ export function workspaceRoutes(deps: AppDeps) {
                 overdue: mineOverdue,
                 byStatus: ACTIVE_STATUSES.flatMap((status) => (statusCount.get(status) ? [{ status, count: statusCount.get(status)! }] : [])),
               },
+              area: area
+                ? {
+                    units: area.units,
+                    total: [...areaCount.values()].reduce((n, c) => n + c, 0),
+                    open: ACTIVE_STATUSES.reduce((n, s) => n + (areaCount.get(s) ?? 0), 0),
+                    overdue: areaOverdue,
+                    resolved: areaCount.get("RESOLVED") ?? 0,
+                    byStatus: REPORT_STATUSES.flatMap((status) => (areaCount.get(status) ? [{ status, count: areaCount.get(status)! }] : [])),
+                  }
+                : null,
               fieldWork,
               feedback: {
                 days: FEEDBACK_DAYS,
@@ -176,16 +205,17 @@ export function workspaceRoutes(deps: AppDeps) {
     defineRoute({
       method: "get",
       path: "/workspace/map",
-      summary: "Open reports assigned to the staff member's institutions in a city, as map points",
-      description: `The command centre's map (Phase 14.5). At most ${LIMITS.mapPointCap} points, newest first; \`truncated\` says some were left out.`,
+      summary: "Open reports assigned to the staff member's institutions in a city, or in their area, as map points",
+      description: `The command centre's map (Phase 14.5). \`area=mine\` (Phase 15.2): open reports in the staff member's area or assigned to their institutions; without an area, as without the parameter. At most ${LIMITS.mapPointCap} points, newest first; \`truncated\` says some were left out.`,
       tags: ["Workspace"],
       auth: "staff",
-      request: { query: cityQuery },
+      request: { query: mapQuery },
       responses: { 200: { description: "Points", schema: envelope(workspaceMapSchema) }, ...problems(400, 401, 403, 404) },
       handler: async ({ query, actor, res }) => {
         res.setHeader("Cache-Control", "private, no-store");
         const city = await staffCity(actor!, query.city);
-        const where = { cityId: city.id, ...visible, status: { in: [...ACTIVE_STATUSES] }, ...assignedTo(mineIn(actor!, city.id).ids) };
+        const area = query.area === "mine" ? await staffArea(db, actor!, city.id) : null;
+        const where = { cityId: city.id, ...visible, status: { in: [...ACTIVE_STATUSES] }, ...(area ? inAreaOrAssigned(area) : assignedTo(mineIn(actor!, city.id).ids)) };
         const [rows, total] = await Promise.all([
           db.report.findMany({
             where,
@@ -227,6 +257,8 @@ export function workspaceRoutes(deps: AppDeps) {
         const city = await staffCity(actor!, query.city);
         const now = clock.now();
         const myInstitutions = actor!.memberships.filter((m) => m.cityId === city.id).map((m) => m.institutionId);
+        // „Moje područje" (Phase 15.2): in the area or assigned to the actor's institutions; without an area, the whole city.
+        const area = query.area === "mine" ? await staffArea(db, actor!, city.id) : null;
         const categoryIds = query.category?.length
           ? (await db.category.findMany({ where: { OR: [{ slug: { in: query.category } }, { id: { in: query.category.filter((c) => /^[0-9a-f-]{36}$/i.test(c)) } }] }, select: { id: true } })).map((c) => c.id)
           : null;
@@ -251,6 +283,8 @@ export function workspaceRoutes(deps: AppDeps) {
           ...(query.q ? { OR: [{ title: { contains: query.q, mode: "insensitive" as const } }, { addressText: { contains: query.q, mode: "insensitive" as const } }, ...(/^\d+$/.test(query.q) ? [{ number: Number(query.q) }] : [])] } : {}),
           ...(query.institution ? { assignments: { some: { endedAt: null, institution: { slug: query.institution } } } } : assignedFilter),
           ...(query.department ? { assignments: { some: { endedAt: null, departmentId: query.department } } } : {}),
+          // AND, so it never replaces the search's own OR.
+          ...(area ? { AND: [inAreaOrAssigned(area)] } : {}),
         };
         // 1) Score every matching report from a narrow projection (the priority formula lives only in
         //    @mojgrad/shared), 2) sort, 3) load full rows for the requested page only. Ranking and total

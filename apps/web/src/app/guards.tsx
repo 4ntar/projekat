@@ -51,11 +51,11 @@ export function RequireStaff() {
   return <Outlet />;
 }
 
-/** The city overview (ADR 027): city and municipal leadership, and Super Admins. */
-export function RequireLeadership() {
-  const { isLeader, isSuperAdmin, isPending } = useSession();
+/** The city overview (ADR 027): city and municipal leadership, staff (their „Uvid" tab, Phase 15.2) and Super Admins. */
+export function RequireOverview() {
+  const { isLeader, isStaff, isSuperAdmin, isPending } = useSession();
   if (isPending) return null;
-  if (!isLeader && !isSuperAdmin) return <Navigate to="/zabranjen-pristup" replace />;
+  if (!isLeader && !isStaff && !isSuperAdmin) return <Navigate to="/zabranjen-pristup" replace />;
   return <Outlet />;
 }
 

@@ -1,5 +1,5 @@
-// The command centre's map (Phase 14.5): open reports of the staff member's institutions, one marker per report
-// in its status colour. Loaded lazily with Leaflet; on phones only once the map is opened (DESIGN_SYSTEM §12.14).
+// The command centre's map (Phase 14.5): open reports of the staff member's institutions, or of their area (Phase
+// 15.2), one marker per report in its status colour. Loaded lazily with Leaflet; on phones only once the map is opened (DESIGN_SYSTEM §12.14).
 // The status chips above the map name each status in words, and the map is never the only way to a report:
 // the lists below it and the queue hold the same reports.
 import "leaflet/dist/leaflet.css";
@@ -17,10 +17,10 @@ import { formatNumber } from "@/lib/format";
 import { useWorkspaceMap } from "./workspace-api";
 import "@/i18n/areas/workspace";
 
-export function CommandMap({ city, onOpen }: { city: string; onOpen: (number: number) => void }) {
+export function CommandMap({ city, area = false, onOpen }: { city: string; area?: boolean; onOpen: (number: number) => void }) {
   const { t } = useTranslation();
   const detail = useCityDetail(city);
-  const points = useWorkspaceMap(city);
+  const points = useWorkspaceMap(city, area);
   if (points.isError) return <ErrorState compact className="mt-4" error={points.error} onRetry={() => void points.refetch()} />;
   if (!points.data || !detail.data) return <Skeleton className="mt-4 h-72 rounded-[22px] lg:h-96" />;
   const c = detail.data;
@@ -64,7 +64,7 @@ export function CommandMap({ city, onOpen }: { city: string; onOpen: (number: nu
       </div>
       <p className="mt-2 text-caption text-ink-600">
         {list.length === 0
-          ? t("workspace.cc.mapEmpty")
+          ? t(area ? "workspace.cc.mapEmptyArea" : "workspace.cc.mapEmpty")
           : points.data.truncated
             ? t("workspace.cc.mapTruncated", { shown: formatNumber(list.length), total: formatNumber(points.data.total) })
             : t("workspace.cc.mapHint")}

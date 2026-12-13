@@ -39,6 +39,15 @@ export function useWorkspaceCity(): { city: string | null; cities: { slug: strin
   return { city, cities };
 }
 
+/**
+ * The staff member's area in the city (Phase 15.2): its top units, or null when the whole city is theirs (a city-wide
+ * institution). The queue opens on the area, and the command centre shows it as „Moje područje".
+ */
+export function useWorkspaceArea(city: string | null): { id: string; name: string }[] | null {
+  const ctx = useWorkspaceContext();
+  return ctx.data?.areas.find((a) => a.citySlug === city)?.units ?? null;
+}
+
 export function useWorkspaceOverview(city: string | null) {
   return useQuery({
     queryKey: ["workspace", "overview", city],
@@ -52,6 +61,8 @@ export interface QueueFilters {
   status?: string[];
   severity?: string[];
   assigned?: string;
+  /** `mine`: the staff member's area or assigned to their institutions (Phase 15.2). */
+  area?: "mine";
   q?: string;
   sort?: string;
   /** Only reports past their estimated resolution date (ARCHITECTURE §10.3 "Overdue"). */
@@ -73,6 +84,7 @@ export function useWorkspaceReports(city: string | null, f: QueueFilters) {
           status: f.status,
           severity: f.severity,
           assigned: f.assigned,
+          area: f.area,
           q: f.q && f.q.length >= 2 ? f.q : undefined,
           sort: f.sort,
           overdue: f.overdue ? "true" : undefined,
@@ -83,14 +95,17 @@ export function useWorkspaceReports(city: string | null, f: QueueFilters) {
   });
 }
 
-/** The command centre's map: open reports of the staff member's institutions in the city. */
-export function useWorkspaceMap(city: string | null) {
+/** The command centre's map: open reports of the staff member's institutions in the city, or with `area` those of their area (Phase 15.2). */
+export function useWorkspaceMap(city: string | null, area = false) {
   return useQuery({
-    queryKey: ["workspace", "map", city],
+    queryKey: ["workspace", "map", city, area],
     enabled: !!city,
     refetchInterval: 60_000,
     queryFn: ({ signal }) =>
-      api<{ data: { points: MapPoint[]; truncated: boolean; total: number } }>("/workspace/map", { signal, query: { city: city ?? undefined } }).then((r) => r.data),
+      api<{ data: { points: MapPoint[]; truncated: boolean; total: number } }>("/workspace/map", {
+        signal,
+        query: { city: city ?? undefined, area: area ? "mine" : undefined },
+      }).then((r) => r.data),
   });
 }
 

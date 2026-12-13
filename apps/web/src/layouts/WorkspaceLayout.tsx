@@ -1,6 +1,7 @@
-import { Bell, Globe, HardHat, Landmark, LayoutDashboard, ListChecks, LogOut, Megaphone, RefreshCcw, Settings } from "lucide-react";
+import { BarChart3, Bell, Globe, HardHat, Landmark, LayoutDashboard, ListChecks, LogOut, Megaphone, RefreshCcw, Settings } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet, useMatch, useSearchParams } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useMatch, useSearchParams } from "react-router";
 import { Logo } from "@/components/brand/Logo";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
 import { Aurora } from "@/components/effects/Aurora";
@@ -21,7 +22,7 @@ const headerButton =
  * Staff shell: institution context bar, compact navigation, wide content for tables. City and municipal leadership
  * (ADR 027) and Super Admins share it for the city overview, the one tab they see unless they are also staff.
  * Since Phase 15.1 it is the whole interface of an institution's account (ADR 029): its notifications, its settings
- * and sign-out live here too, and the public app is one link away.
+ * and sign-out live here too, and the public app is one link away. Staff open the same overview as „Uvid" (Phase 15.2).
  */
 export function WorkspaceLayout() {
   const { t } = useTranslation();
@@ -36,9 +37,21 @@ export function WorkspaceLayout() {
   const leaderView = onOverview || !isStaff;
   const { city, cities } = leaderView ? overviewCity : staffCity;
   const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+  // Narrow phones: the row of six can be wider than the screen and scrolls; keep the current tab, the one with its
+  // label, in view.
+  useEffect(() => {
+    const keepInView = () => navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    keepInView();
+    // The label widens once the web font has loaded.
+    void document.fonts.ready.then(keepInView);
+  }, [pathname]);
   const membership = ctx.data?.memberships.find((m) => m.city.slug === city);
   const leadership = session.leadershipMemberships.find((m) => m.citySlug === city);
-  const institutionName = leaderView ? (leadership?.institutionName ?? (isSuperAdmin ? t("workspace.nav.platformAdmin") : "…")) : (membership?.institution.name ?? "…");
+  const institutionName = leaderView
+    ? (leadership?.institutionName ?? membership?.institution.name ?? (isSuperAdmin ? t("workspace.nav.platformAdmin") : "…"))
+    : (membership?.institution.name ?? "…");
   const q = city ? `?grad=${city}` : "";
   const items = [
     ...(isStaff
@@ -50,7 +63,11 @@ export function WorkspaceLayout() {
           { to: `/radni-prostor/radnici${q}`, icon: HardHat, label: t("workspace.nav.field") },
         ]
       : []),
-    ...(isLeader || isSuperAdmin ? [{ to: `/radni-prostor/grad${q}`, icon: Landmark, label: t("workspace.nav.cityOverview") }] : []),
+    ...(isLeader || isSuperAdmin
+      ? [{ to: `/radni-prostor/grad${q}`, icon: Landmark, label: t("workspace.nav.cityOverview") }]
+      : isStaff
+        ? [{ to: `/radni-prostor/grad${q}`, icon: BarChart3, label: t("workspace.nav.insight") }]
+        : []),
   ];
   return (
     <div className="relative isolate min-h-dvh">
@@ -120,10 +137,11 @@ export function WorkspaceLayout() {
             </button>
           </div>
         </div>
-        {/* Phones: the five labels do not fit one row, and a scroller clipped the current tab. Inactive tabs show
-            their icon only (label kept for screen readers, tooltip on hover); the current one keeps its label. */}
+        {/* Phones: the six labels do not fit one row, and a scroller clipped the current tab. Inactive tabs show
+            their icon only (label kept for screen readers, tooltip on hover); the current one keeps its label and is
+            scrolled into view (the effect above). */}
         {items.length > 1 && (
-          <nav aria-label={t("workspace.title")} className="mx-auto flex max-w-[90rem] gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
+          <nav ref={navRef} aria-label={t("workspace.title")} className="mx-auto flex max-w-[90rem] scroll-px-4 gap-1 overflow-x-auto px-4 pb-2 sm:scroll-px-6 sm:px-6">
             {items.map(({ to, end, icon: Icon, label }) => (
               <NavLink
                 key={label}

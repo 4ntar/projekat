@@ -30,6 +30,11 @@ export const workspaceContextSchema = z
         city: z.strictObject({ slug: z.string(), name: z.string() }),
       }),
     ),
+    /**
+     * The staff member's area per city (Phase 15.2): the top units of their institutions' jurisdictions there. A city
+     * is listed only when every one of their institutions in it has a jurisdiction; otherwise the whole city is theirs.
+     */
+    areas: z.array(z.strictObject({ citySlug: z.string(), units: z.array(z.strictObject({ id: z.uuid(), name: z.string() })).min(1) })),
     /** Institutions of the actor's cities a report can be assigned to (with departments). */
     assignable: z.array(
       z.strictObject({
@@ -61,6 +66,22 @@ export const workspaceOverviewSchema = z
       /** Open reports by status, in lifecycle order; statuses with none are left out. */
       byStatus: z.array(z.strictObject({ status: z.enum(ACTIVE_STATUSES), count: z.int().min(1) })),
     }),
+    /**
+     * „Moje područje" (Phase 15.2): every visible report in the staff member's area (their institutions'
+     * jurisdiction units and every unit below them) or assigned to their institutions, whatever its status.
+     * Null when the actor has no area in this city (a city-wide institution).
+     */
+    area: z
+      .strictObject({
+        units: z.array(z.strictObject({ id: z.uuid(), name: z.string() })).min(1),
+        total: z.int().min(0),
+        open: z.int().min(0),
+        overdue: z.int().min(0),
+        resolved: z.int().min(0),
+        /** Every status, in lifecycle order; statuses with none are left out. */
+        byStatus: z.array(z.strictObject({ status: z.enum(REPORT_STATUSES), count: z.int().min(1) })),
+      })
+      .nullable(),
     /** Field work of those institutions; null when they have no workers and no active tasks. */
     fieldWork: workSummarySchema.nullable(),
     /** Citizens' answers to „Je li riješeno?" on reports assigned to those institutions, in the last `days` days. */
@@ -85,6 +106,8 @@ export const workspaceOverviewSchema = z
 export type WorkspaceOverview = z.infer<typeof workspaceOverviewSchema>;
 
 export const WORKSPACE_ASSIGNED = ["me", "my_institution", "unassigned", "any"] as const;
+/** `mine`: the staff member's area or assigned to their institutions (Phase 15.2); without an area, the whole city. */
+export const WORKSPACE_AREAS = ["mine"] as const;
 export const WORKSPACE_SORTS = ["priority", "oldest", "newest", "due"] as const;
 
 export const workspaceReportsQuerySchema = z.strictObject({
@@ -93,6 +116,7 @@ export const workspaceReportsQuerySchema = z.strictObject({
   category: csvList(z.string().min(1).max(60)).optional(),
   severity: csvList(z.enum(REPORT_SEVERITIES)).optional(),
   assigned: z.enum(WORKSPACE_ASSIGNED).default("any"),
+  area: z.enum(WORKSPACE_AREAS).optional(),
   institution: z.string().max(120).optional(),
   department: z.uuid().optional(),
   minAgeDays: z.coerce.number().int().min(0).max(3650).optional(),

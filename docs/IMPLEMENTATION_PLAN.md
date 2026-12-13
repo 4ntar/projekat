@@ -580,12 +580,13 @@ The owner's answers (ARCHITECTURE §16, Q23 to Q26):
 - **The public app through „Javna stranica".** No „Prijavi problem" and no citizen account menu; a bar leads back.
 - *Not in scope:* a separate sign-in page for institutions (`/prijavi-se` serves everyone); any change to who may act on reports (staff authority stays city-wide).
 
-#### 15.2 The municipality's area and insight
+#### 15.2 The municipality's area and insight — built 2026-12-13
 
 - **Area** of an institution: its jurisdiction units and every unit below them (`institution_jurisdictions`; the seed gives each Sarajevo municipality its local communities). Reports already carry `admin_unit_id`.
 - **Queue.** An „Područje" filter: `area=mine` means in the area or assigned to the institution. It is the default for an institution with an area; „Cijeli grad" is one tap away.
 - **Command centre.** A „Moje područje" block: every report of the area by status, resolved ones included, each a link to the filtered queue.
 - **„Uvid" tab.** The city overview (14.5, ADR 027) opens for staff of the city too, on their municipality by default: measures, trend, areas, categories and institutions, aggregate numbers only.
+- *Built as:* ARCHITECTURE §10.6. „Moje područje" takes the place of the institutions' block for staff with an area, and the three lists of the command centre hold the area too.
 - *Not in scope:* area outlines on the map (the units have no boundary data; reports already carry their area).
 
 #### 15.3 Worker accounts made by the municipality (ADR 030)

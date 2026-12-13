@@ -2024,6 +2024,9 @@
               },
               "canManage": {
                 "type": "boolean"
+              },
+              "canAnswerOfficially": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -2034,7 +2037,8 @@
               "canComment",
               "canFlag",
               "canGiveFeedback",
-              "canManage"
+              "canManage",
+              "canAnswerOfficially"
             ],
             "additionalProperties": false
           }
@@ -3419,6 +3423,43 @@
               "additionalProperties": false
             }
           },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "citySlug": {
+                  "type": "string"
+                },
+                "units": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "citySlug",
+                "units"
+              ],
+              "additionalProperties": false
+            }
+          },
           "assignable": {
             "type": "array",
             "items": {
@@ -3471,6 +3512,7 @@
         },
         "required": [
           "memberships",
+          "areas",
           "assignable"
         ],
         "additionalProperties": false
@@ -3573,6 +3615,91 @@
             ],
             "additionalProperties": false
           },
+          "area": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "units": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "open": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "overdue": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "resolved": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "byStatus": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "SUBMITTED",
+                        "UNDER_REVIEW",
+                        "VERIFIED",
+                        "PLANNED",
+                        "IN_PROGRESS",
+                        "RESOLVED",
+                        "REJECTED",
+                        "DUPLICATE",
+                        "REOPENED"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "units",
+              "total",
+              "open",
+              "overdue",
+              "resolved",
+              "byStatus"
+            ],
+            "additionalProperties": false
+          },
           "fieldWork": {
             "$ref": "#/components/schemas/WorkSummary"
           },
@@ -3652,6 +3779,7 @@
           "pendingReopenRequests",
           "possibleDuplicates",
           "mine",
+          "area",
           "fieldWork",
           "feedback"
         ],
@@ -13766,8 +13894,8 @@
     },
     "/workspace/map": {
       "get": {
-        "summary": "Open reports assigned to the staff member's institutions in a city, as map points",
-        "description": "The command centre's map (Phase 14.5). At most 2000 points, newest first; `truncated` says some were left out.",
+        "summary": "Open reports assigned to the staff member's institutions in a city, or in their area, as map points",
+        "description": "The command centre's map (Phase 14.5). `area=mine` (Phase 15.2): open reports in the staff member's area or assigned to their institutions; without an area, as without the parameter. At most 2000 points, newest first; `truncated` says some were left out.",
         "tags": [
           "Workspace"
         ],
@@ -13785,6 +13913,17 @@
             },
             "required": true,
             "name": "city",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine"
+              ]
+            },
+            "required": false,
+            "name": "area",
             "in": "query"
           }
         ],
@@ -13910,6 +14049,17 @@
             },
             "required": false,
             "name": "assigned",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine"
+              ]
+            },
+            "required": false,
+            "name": "area",
             "in": "query"
           },
           {
@@ -15505,7 +15655,7 @@
     "/leadership/cities/{citySlug}/overview": {
       "get": {
         "summary": "The city overview for its leadership (read-only)",
-        "description": "Open to an active LEADERSHIP membership in the city and to a Super Admin for any city. A municipal leader opens on their own municipality unless `unit` or `scope=city` says otherwise. Medians and shares are null below KPI_MIN_N.",
+        "description": "Open to an active LEADERSHIP membership in the city, to the city's staff (the workspace's „Uvid“ tab, Phase 15.2) and to a Super Admin for any city. A municipal leader, or staff of municipal services only, opens on their own municipality unless `unit` or `scope=city` says otherwise. Medians and shares are null below KPI_MIN_N.",
         "tags": [
           "Leadership"
         ],

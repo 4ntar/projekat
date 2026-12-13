@@ -14,6 +14,8 @@ export const ACCOUNTS = {
   /** City leadership of Gradska uprava Sarajevo, and a municipal leader of Centar (Phase 14.5). */
   leader: "jasna.catic@demo.mojgrad.local",
   municipalLeader: "emir.hadziselimovic@demo.mojgrad.local",
+  /** Staff of Općinske službe — Centar, whose area is the municipality Centar (Phase 15.2). */
+  municipalStaff: "alen.fazlic@demo.mojgrad.local",
 } as const;
 
 export const test = base.extend<{ externalRequests: string[]; cspViolations: string[] }>({

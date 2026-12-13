@@ -695,6 +695,7 @@ The period P = [from, to) is in the city's time zone. Cohort = reports *created*
 | Citizen satisfaction (leadership; Phase 14.5) | CONFIRMED_RESOLVED ÷ all answers to „Je li riješeno?" given in P (`resolution_feedback.createdAt` ∈ P), whatever their review state. Hidden below 5 answers; the counts are always shown. |
 | Per institution (leadership; Phase 14.5) | For every active institution of the city, by name: the reports assigned to it now (an assignment ends only on reassignment or unassignment, so a resolved report stays with the institution that resolved it): open, overdue, resolved in P, median resolution time (N ≥ 5). Volume and time only, never per person, never ranked. |
 | Leadership scope (Phase 14.5) | The whole city, or one municipality: the MUNICIPALITY unit and every unit below it (`admin_unit_id` in its subtree). Areas list the top-level units (or the municipality's own units) with everything below them, plus one row for reports in no listed unit. |
+| Staff area (Phase 15.2) | See §10.6: the jurisdiction units of the actor's institutions in the city and every unit below them; „Moje područje" = visible reports in the area or assigned now to those institutions. Its `open` is Active, `overdue` is Overdue, `resolved` is status = RESOLVED now, `total` is every status. |
 | Command-centre feedback (staff; Phase 14.5) | Answers to „Je li riješeno?" given in the last 90 days on reports assigned now to the actor's institutions in the city, whatever their review state: confirmed, not resolved, and the share confirming from 5 answers; the five newest with a comment, never with the author. |
 
 City Health Index (P2): a transparent weighted composite (resolution rate, median first response, median resolution time, reopen rate, backlog trend), named "Indeks uspješnosti rješavanja prijava". It shows its methodology, its data sufficiency, and why it changed. It never claims to measure quality of life.
@@ -731,6 +732,18 @@ The public profile shows the list only while it is public; the person always see
 - **City home.** „Obavještenja na snazi" shows up to three of „Sada na snazi" and links to the board; it stays hidden when nothing is in force.
 - **News.** The labelled demo news moved to the board's „Vijesti" tab (`?prikaz=vijesti`). External feeds stay off (Q4, Q20; CLAUDE.md rule 6).
 - **Not built (approved plan):** external feeds or scraping, comments on announcements, announcements on the main map.
+
+### 10.6 A staff member's area (Phase 15.2)
+
+A municipality's staff work on their municipality, so the workspace opens on it. The rule lives in `apps/api/src/modules/workspace/area.ts` (unit trees: `modules/admin-units/areas.ts`, shared with the city overview).
+
+- **Area.** The active jurisdiction units (`institution_jurisdictions`) of the actor's institutions in the city, and every unit below them. When one of those institutions has no jurisdiction (a city-wide body), the whole city is the actor's and there is no area.
+- **Named by** its top units: those not below another unit of the area („Centar", not also its local communities), in the city's unit order.
+- **„Moje područje".** A visible report is in it when its `admin_unit_id` is in the area, or when it is assigned now to one of the actor's institutions in the city, wherever it is. A report without a unit is in it only when assigned.
+- **Queue.** `area=mine` applies that rule together with every other filter, the search included. The web queue opens on it for staff with an area (`?podrucje=moje`, the default); „Cijeli grad" is `?podrucje=grad`. The command centre's city-wide tiles and lists link to „Cijeli grad", so their counts match the queue.
+- **Command centre.** „Moje područje" replaces the institutions' block for staff with an area: total, open, overdue and resolved (§10.3 „Staff area"), the count per status with closed ones, and a map of the open ones. Every figure and status links to the queue on the area.
+- **„Uvid".** The city overview (§10.3 „Leadership scope") opens for the city's staff too, read-only. Without `unit` or `scope`, staff whose institutions in the city are all municipal services open on their municipality; everyone else on the whole city. Leadership in the city decides first.
+- **Not built:** area outlines on the map (the units have no boundary data).
 
 ---
 

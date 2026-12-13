@@ -237,8 +237,8 @@ export const MATRIX: Record<string, MatrixRow> = {
   "GET /users/me/work-tasks": row("worker", ok()),
   "GET /users/me/work-tasks/{taskId}": row("worker", missing),
   "POST /users/me/work-tasks/{taskId}/submit": row("worker", unknownField),
-  // city leadership (Phase 14.5, ADR 027): an unknown city is not found for every actor the level lets through
-  "GET /leadership/cities/{citySlug}/overview": row("leadership", missing),
+  // the city overview (Phase 14.5, ADR 027; staff since Phase 15.2): an unknown city is not found for every actor the level lets through
+  "GET /leadership/cities/{citySlug}/overview": row("overview", missing),
 };
 
 const ADMITTED: Record<Exclude<Access, "public">, readonly Archetype[]> = {
@@ -248,8 +248,9 @@ const ADMITTED: Record<Exclude<Access, "public">, readonly Archetype[]> = {
   // Field workers (ADR 026) and city leadership (ADR 027) carry no staff authority: every staff route refuses them.
   staff: ["officer"],
   worker: ["worker"],
-  // Read-only: the leadership overview is the one route at this level; a Super Admin may open any city's.
-  leadership: ["leader", "superAdmin"],
+  // Read-only: the city overview is the one route at this level, for leadership and staff (the „Uvid" tab, Phase 15.2);
+  // a Super Admin may open any city's.
+  overview: ["officer", "leader", "superAdmin"],
   moderator: ["moderator", "superAdmin"],
   superAdmin: ["superAdmin"],
 };

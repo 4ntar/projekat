@@ -1,4 +1,5 @@
-// The city overview for city and municipal leadership (Phase 14.5, docs/API_DESIGN.md §5.20, ADR 027). Read-only.
+// The city overview for city and municipal leadership (Phase 14.5, docs/API_DESIGN.md §5.20, ADR 027), and since
+// Phase 15.2 the staff's „Uvid" tab. Read-only.
 // Every number is a DB query with the definitions of ARCHITECTURE §10.3 (and the leadership rows added there):
 // visible, non-deleted reports of the city, optionally limited to one municipality and the areas inside it.
 import { ACTIVE_STATUSES, KPI_MIN_N, type LeadershipOverview, type LeadershipRange } from "@mojgrad/shared";
@@ -6,6 +7,7 @@ import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
 import { leadershipPolicy } from "../../core/auth/policies.ts";
 import { forbidden, notFound } from "../../core/errors/app-error.ts";
+import { unitSubtree } from "../admin-units/areas.ts";
 import { bucketStarts, defaultInterval, resolvePeriod } from "../analytics/period.ts";
 
 const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
@@ -27,27 +29,25 @@ interface Unit {
 export function createLeadershipService(deps: Pick<AppDeps, "db" | "clock">) {
   const { db, clock } = deps;
 
-  /** The unit and every unit below it. */
-  function subtree(units: Unit[], rootId: string): string[] {
-    const children = new Map<string, string[]>();
-    for (const u of units) if (u.parentId) children.set(u.parentId, [...(children.get(u.parentId) ?? []), u.id]);
-    const out: string[] = [];
-    const stack = [rootId];
-    while (stack.length) {
-      const id = stack.pop()!;
-      out.push(id);
-      stack.push(...(children.get(id) ?? []));
-    }
-    return out;
-  }
-
-  /** A municipal leader opens on their own municipality; city-wide leadership and Super Admins on the whole city. */
+  /**
+   * A municipal leader opens on their own municipality; city-wide leadership and Super Admins on the whole city.
+   * Without leadership in the city, staff of municipal services open on their municipality (the „Uvid" tab, Phase 15.2).
+   */
   async function defaultUnitId(actor: Actor, cityId: string): Promise<string | null> {
     if (actor.role === "SUPER_ADMIN") return null;
-    const here = actor.leadershipMemberships.filter((m) => m.cityId === cityId);
-    if (!here.length || here.some((m) => m.institutionType !== "MUNICIPALITY")) return null;
+    const leading = actor.leadershipMemberships.filter((m) => m.cityId === cityId);
+    let institutionIds: string[];
+    if (leading.length) {
+      if (leading.some((m) => m.institutionType !== "MUNICIPALITY")) return null;
+      institutionIds = leading.map((m) => m.institutionId);
+    } else {
+      institutionIds = [...new Set(actor.memberships.filter((m) => m.cityId === cityId).map((m) => m.institutionId))];
+      if (!institutionIds.length) return null;
+      const cityWide = await db.institution.count({ where: { id: { in: institutionIds }, type: { not: "MUNICIPALITY" } } });
+      if (cityWide > 0) return null;
+    }
     const j = await db.institutionJurisdiction.findFirst({
-      where: { institutionId: { in: here.map((m) => m.institutionId) }, adminUnit: { type: "MUNICIPALITY", isActive: true, cityId } },
+      where: { institutionId: { in: institutionIds }, adminUnit: { type: "MUNICIPALITY", isActive: true, cityId } },
       orderBy: { adminUnit: { sortOrder: "asc" } },
       select: { adminUnitId: true },
     });
@@ -58,7 +58,7 @@ export function createLeadershipService(deps: Pick<AppDeps, "db" | "clock">) {
     async overview(actor: Actor, citySlug: string, query: { range: LeadershipRange; unit?: string | undefined; scope?: "city" | undefined }): Promise<LeadershipOverview> {
       const city = await db.city.findFirst({ where: { slug: citySlug, isActive: true }, select: { id: true, slug: true, name: true, timezone: true } });
       if (!city) throw notFound("Grad nije pronađen.");
-      if (!leadershipPolicy.viewCity(actor, city.id)) throw forbidden("Pregled grada vidi rukovodstvo ovog grada.");
+      if (!leadershipPolicy.viewCity(actor, city.id)) throw forbidden("Pregled grada vide rukovodstvo i službe ovog grada.");
       const now = clock.now();
       const p = resolvePeriod({ range: query.range }, now, city.timezone);
       const units: Unit[] = await db.administrativeUnit.findMany({
@@ -71,7 +71,7 @@ export function createLeadershipService(deps: Pick<AppDeps, "db" | "clock">) {
       const unit = unitId ? municipalities.find((u) => u.id === unitId) : null;
       if (unitId && !unit) throw notFound("Općina nije pronađena.");
       // null = the whole city; otherwise the municipality and every area inside it.
-      const scope: string[] | null = unit ? subtree(units, unit.id) : null;
+      const scope: string[] | null = unit ? unitSubtree(units, [unit.id]) : null;
       const inScope = scope ? { adminUnitId: { in: scope } } : {};
       const reportWhere = { cityId: city.id, contentState: "VISIBLE" as const, deletedAt: null, ...inScope };
       const interval = defaultInterval(p);
@@ -166,7 +166,7 @@ export function createLeadershipService(deps: Pick<AppDeps, "db" | "clock">) {
       const rowsFor = unit ? units.filter((u) => u.parentId === unit.id) : units.filter((u) => u.parentId === null);
       const counted = new Set<string>();
       const areas: LeadershipOverview["areas"] = rowsFor.map((u) => {
-        const ids = subtree(units, u.id);
+        const ids = unitSubtree(units, [u.id]);
         let createdN = 0;
         let openN = 0;
         for (const id of ids) {

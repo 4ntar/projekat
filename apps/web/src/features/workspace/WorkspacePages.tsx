@@ -1,3 +1,4 @@
+import { REPORT_STATUSES } from "@mojgrad/shared";
 import { AlarmClock, CalendarClock, CheckCheck, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,13 +16,18 @@ import { formatDateShort, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PriorityBadge, QueueRow } from "./queue-ui";
 import { ReportSheet } from "./ReportSheet";
-import { useReopenRequests, useReviewFeedback, useWorkspaceCity, useWorkspaceReports } from "./workspace-api";
+import { useReopenRequests, useReviewFeedback, useWorkspaceArea, useWorkspaceCity, useWorkspaceReports } from "./workspace-api";
 import "@/i18n/areas/workspace";
+
+/** `status=sve`: every status, closed ones included (the command centre's „Moje područje" links here). */
+const ALL_STATUSES = "sve";
 
 /** `/radni-prostor/prijave`: the triage queue with filters in the URL. */
 export function QueueComponent() {
   const { t } = useTranslation();
   const { city } = useWorkspaceCity();
+  // A municipality's staff open on their area (Phase 15.2); „Cijeli grad" (?podrucje=grad) is one choice away.
+  const area = useWorkspaceArea(city);
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
   // The open sheet lives in the URL (?prijava=123), so staff can link to it (e.g. from the public report
@@ -50,8 +56,11 @@ export function QueueComponent() {
   const page = Number(params.get("strana") ?? "1") || 1;
   // „Kasni" (ARCHITECTURE §10.3): the command centre's overdue tile and list link here with ?kasni=1.
   const overdueOnly = params.get("kasni") === "1";
+  const inArea = !!area && params.get("podrucje") !== "grad";
+  const status = params.get("status");
   const rows = useWorkspaceReports(city, {
-    status: params.get("status")?.split(",").filter(Boolean),
+    status: status === ALL_STATUSES ? [...REPORT_STATUSES] : status?.split(",").filter(Boolean),
+    area: inArea ? "mine" : undefined,
     severity: params.get("hitnost")?.split(",").filter(Boolean),
     assigned: params.get("dodjela") ?? "any",
     q: params.get("q") ?? undefined,
@@ -60,6 +69,46 @@ export function QueueComponent() {
     page,
   });
   const data = rows.data;
+  // The first option is the default: it leaves the parameter out of the URL.
+  type Option = [value: string, text: string];
+  type Select = [key: string, label: string, options: [Option, ...Option[]]];
+  const selects: Select[] = [
+    ...(area
+      ? [
+          [
+            "podrucje",
+            t("workspace.filters.area"),
+            [
+              ["moje", t("workspace.area.mine", { units: area.map((u) => u.name).join(", ") })],
+              ["grad", t("workspace.area.city")],
+            ],
+          ] satisfies Select,
+        ]
+      : []),
+    // PLANNED and IN_PROGRESS also one by one: the command centre's status chips link to each. Without a status the
+    // queue holds the open reports.
+    [
+      "status",
+      t("workspace.filters.status"),
+      [
+        ["", t("workspace.filters.open")],
+        ["SUBMITTED", t("status.SUBMITTED")],
+        ["UNDER_REVIEW", t("status.UNDER_REVIEW")],
+        ["VERIFIED", t("status.VERIFIED")],
+        ["PLANNED,IN_PROGRESS", t("feed.statusGroups.progress")],
+        ["PLANNED", t("status.PLANNED")],
+        ["IN_PROGRESS", t("status.IN_PROGRESS")],
+        ["REOPENED", t("status.REOPENED")],
+        ["RESOLVED", t("status.RESOLVED")],
+        ["REJECTED", t("status.REJECTED")],
+        ["DUPLICATE", t("status.DUPLICATE")],
+        [ALL_STATUSES, t("feed.allStatuses")],
+      ],
+    ],
+    ["dodjela", t("workspace.filters.assigned"), [["any", t("workspace.assigned.any")], ["my_institution", t("workspace.assigned.my_institution")], ["me", t("workspace.assigned.me")], ["unassigned", t("workspace.assigned.unassigned")]]],
+    ["hitnost", t("workspace.filters.severity"), [["", t("workspace.filters.anySeverity")], ["CRITICAL", t("severity.CRITICAL")], ["HIGH", t("severity.HIGH")], ["MEDIUM", t("severity.MEDIUM")], ["LOW", t("severity.LOW")], ["UNASSESSED", t("severity.UNASSESSED")]]],
+    ["sort", t("workspace.filters.sort"), [["priority", t("workspace.sort.priority")], ["oldest", t("workspace.sort.oldest")], ["newest", t("workspace.sort.newest")], ["due", t("workspace.sort.due")]]],
+  ];
   return (
     <div>
       <title>{`${t("workspace.queue")} · MojGrad.ba`}</title>
@@ -76,17 +125,13 @@ export function QueueComponent() {
             className="glass h-12 w-full rounded-full pr-4 pl-11 text-body-sm font-medium shadow-xs outline-none placeholder:text-ink-500 focus-visible:ring-4 focus-visible:ring-brand-500/20"
           />
         </div>
-        {(
-          [
-            // PLANNED and IN_PROGRESS also one by one: the command centre's status chips link to each.
-            ["status", t("workspace.filters.status"), [["", t("feed.allStatuses")], ["SUBMITTED", t("status.SUBMITTED")], ["UNDER_REVIEW", t("status.UNDER_REVIEW")], ["VERIFIED", t("status.VERIFIED")], ["PLANNED,IN_PROGRESS", t("feed.statusGroups.progress")], ["PLANNED", t("status.PLANNED")], ["IN_PROGRESS", t("status.IN_PROGRESS")], ["REOPENED", t("status.REOPENED")], ["RESOLVED", t("status.RESOLVED")]]],
-            ["dodjela", t("workspace.filters.assigned"), [["any", t("workspace.assigned.any")], ["my_institution", t("workspace.assigned.my_institution")], ["me", t("workspace.assigned.me")], ["unassigned", t("workspace.assigned.unassigned")]]],
-            ["hitnost", t("workspace.filters.severity"), [["", t("workspace.filters.anySeverity")], ["CRITICAL", t("severity.CRITICAL")], ["HIGH", t("severity.HIGH")], ["MEDIUM", t("severity.MEDIUM")], ["LOW", t("severity.LOW")], ["UNASSESSED", t("severity.UNASSESSED")]]],
-            ["sort", t("workspace.filters.sort"), [["priority", t("workspace.sort.priority")], ["oldest", t("workspace.sort.oldest")], ["newest", t("workspace.sort.newest")], ["due", t("workspace.sort.due")]]],
-          ] as const
-        ).map(([key, label, options]) => (
-          // Two per row on phones (a ragged column of four otherwise), natural width from `sm`.
-          <label key={key} className="flex min-w-0 flex-[1_1_calc(50%-0.25rem)] items-center sm:flex-none">
+        {selects.map(([key, label, options]) => (
+          // Two per row on phones (a ragged column of four otherwise), natural width from `sm`. The area, which names
+          // its units, takes a row of its own there.
+          <label
+            key={key}
+            className={key === "podrucje" ? "flex min-w-0 flex-[1_1_100%] items-center sm:flex-none" : "flex min-w-0 flex-[1_1_calc(50%-0.25rem)] items-center sm:flex-none"}
+          >
             <span className="sr-only">{label}</span>
             <select
               value={params.get(key) ?? options[0][0]}

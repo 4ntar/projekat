@@ -1,8 +1,11 @@
 // `/radni-prostor`: the command centre (Phase 14.5, DESIGN_SYSTEM §12.14). Today's numbers for the whole city first,
 // as before; then what the staff member's own institutions hold: their open reports by status with a map, the
 // overdue and unassigned lists, the field crews' tasks, citizens' answers to „Je li riješeno?", air quality and the
-// board. One column on phones with the KPI tiles first; there Leaflet loads only once the map is opened.
-import { KPI_MIN_N, type WorkspaceOverview, type WorkspaceReportRow } from "@mojgrad/shared";
+// board. One column on phones with the KPI tiles first; there Leaflet loads only once the map is opened. Staff of a
+// municipality see „Moje područje" in place of their institutions' block (Phase 15.2): every report of their area or
+// assigned to them, closed ones included, and the three lists hold their area too; the city-wide tiles link to the
+// queue's „Cijeli grad".
+import { ACTIVE_STATUSES, KPI_MIN_N, type ReportStatus, type WorkspaceOverview, type WorkspaceReportRow } from "@mojgrad/shared";
 import { AlarmClock, ArrowRight, CheckCheck, CircleCheckBig, CircleX, Copy, Hourglass, Inbox, Map as MapIcon, RefreshCcw, UserX } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +22,7 @@ import { formatNumber, formatPercent, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { QueueRow, Tile } from "./queue-ui";
 import { ReportSheet } from "./ReportSheet";
-import { useWorkspaceCity, useWorkspaceOverview, useWorkspaceReports } from "./workspace-api";
+import { useWorkspaceArea, useWorkspaceCity, useWorkspaceOverview, useWorkspaceReports } from "./workspace-api";
 import "@/i18n/areas/workspace";
 
 const CommandMap = lazy(() => import("./CommandMap").then((m) => ({ default: m.CommandMap })));
@@ -28,6 +31,8 @@ const BoardSummaryCard = lazy(() => import("@/features/board/BoardSummaryCard").
 
 const DAY_MS = 86_400_000;
 const LIST_SIZE = 5;
+/** Statuses that have a marker on the map: their chips carry the marker's colour as a legend. */
+const ON_MAP = new Set<ReportStatus>(ACTIVE_STATUSES);
 
 /** A queue link that keeps the chosen city. */
 function useQueueHref(city: string | null) {
@@ -119,6 +124,95 @@ function MineCard({ o, city, onOpen }: { o: WorkspaceOverview; city: string; onO
             {(desktop || mapOpen) && (
               <Suspense fallback={<Skeleton className="mt-4 h-72 rounded-[22px] lg:h-96" />}>
                 <CommandMap city={city} onOpen={onOpen} />
+              </Suspense>
+            )}
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** A figure that opens the queue it counts. */
+function StatLink({ label, value, to, alert = false }: { label: string; value: number; to: string; alert?: boolean }) {
+  return (
+    <li>
+      <Link
+        to={to}
+        className={cn(
+          "block h-full rounded-2xl px-4 py-3 ring-1 ring-transparent transition-shadow outline-none hover:ring-ink-900/15 focus-visible:ring-[3px] focus-visible:ring-brand-300",
+          alert ? "bg-danger-tint" : "bg-ink-50",
+        )}
+      >
+        <span className={cn("block text-body-sm font-bold", alert ? "text-danger-fg" : "text-ink-700")}>{label}</span>
+        <span className="mt-1 block text-kpi text-ink-900 tabular">{formatNumber(value)}</span>
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * „Moje područje" (Phase 15.2): every report of the staff member's area (their institutions' jurisdiction units and the
+ * units below them) or assigned to their institutions, whatever its status, each figure and status a link to the queue;
+ * the map shows the area's open reports.
+ */
+function AreaCard({ o, area, city, onOpen }: { o: WorkspaceOverview; area: NonNullable<WorkspaceOverview["area"]>; city: string; onOpen: (number: number) => void }) {
+  const { t } = useTranslation();
+  const queueHref = useQueueHref(city);
+  const desktop = useIsDesktop();
+  const [mapOpen, setMapOpen] = useState(false);
+  const inArea = (params: Record<string, string> = {}) => queueHref({ podrucje: "moje", ...params });
+  return (
+    <Card id="cc-area" title={t("workspace.cc.area")} action={<SeeAll to={inArea()} />}>
+      <p className="mt-1 text-body-sm text-ink-700">{t("workspace.cc.areaLead", { units: area.units.map((u) => u.name).join(", ") })}</p>
+      <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatLink label={t("workspace.cc.total")} value={area.total} to={inArea({ status: "sve" })} />
+        <StatLink label={t("workspace.cc.open")} value={area.open} to={inArea()} />
+        <StatLink label={t("workspace.cc.overdue")} value={area.overdue} to={inArea({ kasni: "1", sort: "due" })} alert={area.overdue > 0} />
+        <StatLink label={t("workspace.cc.resolved")} value={area.resolved} to={inArea({ status: "RESOLVED" })} />
+      </ul>
+      {area.byStatus.length > 0 && (
+        <>
+          <h3 className="mt-5 text-body-sm font-bold text-ink-700">{t("workspace.cc.areaByStatus")}</h3>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {area.byStatus.map((g) => (
+              <li key={g.status}>
+                <Link
+                  to={inArea({ status: g.status })}
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-surface pr-3.5 pl-2 ring-1 ring-ink-900/10 transition-colors outline-none hover:bg-ink-50 focus-visible:ring-[3px] focus-visible:ring-brand-300"
+                >
+                  {/* Open statuses carry their marker colour (the map's legend); the pill says the status in words. */}
+                  {ON_MAP.has(g.status) && <span aria-hidden="true" className="size-3 shrink-0 rounded-full ring-2 ring-white" style={{ background: STATUS_COLORS[g.status] }} />}
+                  <StatusPill status={g.status} size="sm" />
+                  <span className="text-body-sm font-extrabold text-ink-900 tabular">{formatNumber(g.count)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-4">
+        <Link
+          to={inArea({ dodjela: "my_institution" })}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-body-sm font-bold text-brand-700 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-brand-300"
+        >
+          {t("workspace.cc.areaAssigned", { count: o.mine.institutions.length, open: formatNumber(o.mine.open) })}
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </p>
+      {area.open > 0 && (
+        <>
+          {/* Phones: a toggle that stays put (focus never falls to the page), and Leaflet loads on the first open. */}
+          {!desktop && (
+            <Button variant="secondary" className="mt-2 w-full" aria-expanded={mapOpen} aria-controls="cc-area-map" onClick={() => setMapOpen((v) => !v)}>
+              <MapIcon aria-hidden="true" />
+              {t(mapOpen ? "workspace.cc.hideMap" : "workspace.cc.showMap")}
+            </Button>
+          )}
+          <div id="cc-area-map">
+            {(desktop || mapOpen) && (
+              <Suspense fallback={<Skeleton className="mt-4 h-72 rounded-[22px] lg:h-96" />}>
+                <CommandMap city={city} area onOpen={onOpen} />
               </Suspense>
             )}
           </div>
@@ -297,10 +391,18 @@ export function Component() {
   const { city } = useWorkspaceCity();
   const { airQuality } = usePlatformMeta();
   const queueHref = useQueueHref(city);
+  // With an area (Phase 15.2) the lists hold it, and the queue opens on it: the city-wide tiles ask for the whole city.
+  // The area comes with the context, as the city does, so the lists never load first for the whole city.
+  const area = !!useWorkspaceArea(city);
+  const cityWide: Record<string, string> = area ? { podrucje: "grad" } : {};
+  const inArea: Record<string, string> = area ? { podrucje: "moje" } : {};
   const o = useWorkspaceOverview(city);
-  const overdue = useWorkspaceReports(city, { assigned: "my_institution", overdue: true, sort: "due", pageSize: LIST_SIZE });
-  const unassigned = useWorkspaceReports(city, { assigned: "unassigned", sort: "oldest", pageSize: LIST_SIZE });
-  const top = useWorkspaceReports(city, { sort: "priority", pageSize: LIST_SIZE });
+  const overdue = useWorkspaceReports(
+    city,
+    area ? { area: "mine", overdue: true, sort: "due", pageSize: LIST_SIZE } : { assigned: "my_institution", overdue: true, sort: "due", pageSize: LIST_SIZE },
+  );
+  const unassigned = useWorkspaceReports(city, { assigned: "unassigned", sort: "oldest", pageSize: LIST_SIZE, ...(area ? { area: "mine" as const } : {}) });
+  const top = useWorkspaceReports(city, { sort: "priority", pageSize: LIST_SIZE, ...(area ? { area: "mine" as const } : {}) });
   const [open, setOpen] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
   if (o.isError) return <ErrorState className="mt-16" error={o.error} onRetry={() => void o.refetch()} />;
@@ -318,37 +420,50 @@ export function Component() {
         <p className="mt-2 text-body-lg text-ink-700">{t("workspace.overviewLead")}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <Tile icon={<Inbox className="size-5" aria-hidden="true" />} label={t("workspace.kpi.today")} value={d?.incomingToday} to={queueHref({ sort: "newest" })} tone="bg-iris-100 text-iris-700" />
-        <Tile icon={<UserX className="size-5" aria-hidden="true" />} label={t("workspace.kpi.unassigned")} value={d?.unassigned} to={queueHref({ dodjela: "unassigned" })} tone="bg-brand-100 text-brand-700" />
-        <Tile icon={<AlarmClock className="size-5" aria-hidden="true" />} label={t("workspace.kpi.overdue")} value={d?.overdue} to={queueHref({ kasni: "1", sort: "due" })} tone="bg-danger-tint text-danger-fg" />
-        <Tile icon={<Hourglass className="size-5" aria-hidden="true" />} label={t("workspace.kpi.awaiting")} value={d?.awaitingFirstResponse} to={queueHref({ status: "SUBMITTED" })} tone="bg-warning-tint text-warning-fg" />
+        <Tile icon={<Inbox className="size-5" aria-hidden="true" />} label={t("workspace.kpi.today")} value={d?.incomingToday} to={queueHref({ sort: "newest", ...cityWide })} tone="bg-iris-100 text-iris-700" />
+        <Tile icon={<UserX className="size-5" aria-hidden="true" />} label={t("workspace.kpi.unassigned")} value={d?.unassigned} to={queueHref({ dodjela: "unassigned", ...cityWide })} tone="bg-brand-100 text-brand-700" />
+        <Tile icon={<AlarmClock className="size-5" aria-hidden="true" />} label={t("workspace.kpi.overdue")} value={d?.overdue} to={queueHref({ kasni: "1", sort: "due", ...cityWide })} tone="bg-danger-tint text-danger-fg" />
+        <Tile icon={<Hourglass className="size-5" aria-hidden="true" />} label={t("workspace.kpi.awaiting")} value={d?.awaitingFirstResponse} to={queueHref({ status: "SUBMITTED", ...cityWide })} tone="bg-warning-tint text-warning-fg" />
         <Tile icon={<RefreshCcw className="size-5" aria-hidden="true" />} label={t("workspace.kpi.reopen")} value={d?.pendingReopenRequests} to={`/radni-prostor/ponovno-otvaranje${city ? `?grad=${city}` : ""}`} tone="bg-orange-50 text-orange-700" />
-        <Tile icon={<Copy className="size-5" aria-hidden="true" />} label={t("workspace.kpi.duplicates")} value={d?.possibleDuplicates} to={queueHref()} tone="bg-ink-100 text-ink-700" />
+        <Tile icon={<Copy className="size-5" aria-hidden="true" />} label={t("workspace.kpi.duplicates")} value={d?.possibleDuplicates} to={queueHref(cityWide)} tone="bg-ink-100 text-ink-700" />
       </div>
       {/* grid-cols-1 (minmax(0, 1fr)) so a long unbroken line can never widen the page (VA-43). */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-6">
-          {!d || !city ? <Skeleton className="h-64 rounded-[28px]" /> : <MineCard o={d} city={city} onOpen={setOpen} />}
+          {!d || !city ? (
+            <Skeleton className="h-64 rounded-[28px]" />
+          ) : d.area ? (
+            <AreaCard o={d} area={d.area} city={city} onOpen={setOpen} />
+          ) : (
+            <MineCard o={d} city={city} onOpen={setOpen} />
+          )}
           <div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
             <ReportList
               id="cc-overdue"
-              title={t("workspace.cc.overdueList")}
+              title={t(area ? "workspace.cc.overdueListArea" : "workspace.cc.overdueList")}
               rows={overdue}
-              empty={t("workspace.cc.overdueEmpty")}
-              seeAll={queueHref({ dodjela: "my_institution", kasni: "1", sort: "due" })}
+              empty={t(area ? "workspace.cc.overdueEmptyArea" : "workspace.cc.overdueEmpty")}
+              seeAll={queueHref(area ? { podrucje: "moje", kasni: "1", sort: "due" } : { dodjela: "my_institution", kasni: "1", sort: "due" })}
               onOpen={setOpen}
               detail={lateDays}
             />
             <ReportList
               id="cc-unassigned"
-              title={t("workspace.cc.unassignedList")}
+              title={t(area ? "workspace.cc.unassignedListArea" : "workspace.cc.unassignedList")}
               rows={unassigned}
-              empty={t("workspace.cc.unassignedEmpty")}
-              seeAll={queueHref({ dodjela: "unassigned", sort: "oldest" })}
+              empty={t(area ? "workspace.cc.unassignedEmptyArea" : "workspace.cc.unassignedEmpty")}
+              seeAll={queueHref({ dodjela: "unassigned", sort: "oldest", ...inArea })}
               onOpen={setOpen}
             />
           </div>
-          <ReportList id="cc-top" title={t("workspace.topPriority")} rows={top} empty={t("workspace.emptyQueue")} seeAll={queueHref()} onOpen={setOpen} />
+          <ReportList
+            id="cc-top"
+            title={t(area ? "workspace.cc.topPriorityArea" : "workspace.topPriority")}
+            rows={top}
+            empty={t("workspace.emptyQueue")}
+            seeAll={queueHref(inArea)}
+            onOpen={setOpen}
+          />
         </div>
         <div className="min-w-0 space-y-6">
           {!d ? (

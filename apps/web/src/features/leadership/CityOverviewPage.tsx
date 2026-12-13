@@ -1,5 +1,5 @@
 // `/radni-prostor/grad`: the city overview for city and municipal leadership (Phase 14.5, ADR 027,
-// DESIGN_SYSTEM §12.15). Read-only: the numbers of ARCHITECTURE §10.3 for the whole city or one municipality,
+// DESIGN_SYSTEM §12.15), and since Phase 15.2 the staff's „Uvid" tab (staff of municipal services open on their municipality). Read-only: the numbers of ARCHITECTURE §10.3 for the whole city or one municipality,
 // every institution of the city by name (never ranked), the areas, the categories, the trend, the endorsed
 // citizen initiatives, air quality and the notice board. Filters live in the URL (`grad`, `opcina`, `period`).
 import { KPI_MIN_N, LEADERSHIP_RANGES, type LeadershipOverview, type LeadershipRange } from "@mojgrad/shared";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AnalyticsCard as Card, TableToggle } from "@/features/analytics/AnalyticsCard";
 import { formatDurationHours, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useSession } from "@/features/session/session";
 import { useLeadershipOverview, useOverviewCity } from "./leadership-api";
 import "@/i18n/areas/analytics";
 import "@/i18n/areas/initiatives";
@@ -285,6 +286,9 @@ function Initiatives({ o }: { o: LeadershipOverview }) {
 
 export function Component() {
   const { t } = useTranslation();
+  const { isLeader, isSuperAdmin } = useSession();
+  // Staff without leadership see the same overview as their „Uvid" tab.
+  const title = t(isLeader || isSuperAdmin ? "leadership.title" : "leadership.insightTitle");
   const { city, cities } = useOverviewCity();
   const [params, setParams] = useSearchParams();
   const range: LeadershipRange = isRange(params.get("period")) ? (params.get("period") as LeadershipRange) : "30d";
@@ -307,15 +311,15 @@ export function Component() {
 
   return (
     <div className="pb-6">
-      <title>{`${t("leadership.title")} · ${cityName} · MojGrad.ba`}</title>
+      <title>{`${title} · ${cityName} · MojGrad.ba`}</title>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-3xl">
           <p className="flex items-center gap-2 text-caption font-bold text-brand-700 uppercase">
             <Landmark className="size-4" aria-hidden="true" />
             {cityName || "…"}
           </p>
-          <h1 className="mt-1 text-h1 text-ink-900">{t("leadership.title")}</h1>
-          <p className="mt-2 text-body text-ink-700">{t("leadership.lead")}</p>
+          <h1 className="mt-1 text-h1 text-ink-900">{title}</h1>
+          <p className="mt-2 text-body text-ink-700">{t(isLeader || isSuperAdmin ? "leadership.lead" : "leadership.insightLead")}</p>
         </div>
       </div>
 
