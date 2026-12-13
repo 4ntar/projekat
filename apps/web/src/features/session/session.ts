@@ -11,6 +11,8 @@ export interface SessionUser {
   primaryCitySlug: string | null;
   /** False for Google-only accounts: no password form, no password step. */
   hasPassword: boolean;
+  /** An account its institution made that has not chosen its own password yet (ADR 030): every page waits for that step. */
+  mustChangePassword: boolean;
 }
 
 export interface SessionMembership {
@@ -46,6 +48,9 @@ export const GUEST_SESSION: Session = { user: null, memberships: [], workerMembe
 const GUEST = GUEST_SESSION;
 
 export const sessionQueryKey = ["session"] as const;
+
+/** The first sign-in of an account its institution made (ADR 030). */
+export const FIRST_PASSWORD_PATH = "/prva-prijava";
 
 export async function fetchSession(): Promise<Session> {
   try {

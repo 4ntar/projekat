@@ -1,9 +1,22 @@
 // Argon2id with the OWASP baseline parameters (docs/SECURITY.md §3.2).
 import { normalizeForSearch } from "@mojgrad/shared";
 import argon2 from "argon2";
+import { randomInt } from "node:crypto";
 import { COMMON_PASSWORDS } from "./common-passwords.ts";
 
 const OPTIONS = { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
+
+/** Lower case and digits without look-alikes (no i, l, o, 0, 1): read aloud or typed on a phone without mistakes. */
+const TEMPORARY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+/**
+ * A temporary password for an account an institution made (ADR 030): 12 characters from 31, about 59 bits, in three
+ * groups of four (`k7mp-x3qa-9vtr`). It is hashed like any password and shown once to the admin who asked for it.
+ */
+export function temporaryPassword(): string {
+  const chars = Array.from({ length: 12 }, () => TEMPORARY_ALPHABET[randomInt(TEMPORARY_ALPHABET.length)]!);
+  return [chars.slice(0, 4), chars.slice(4, 8), chars.slice(8)].map((g) => g.join("")).join("-");
+}
 
 // Bounds memory use under load: at most 8 hashes in flight per process.
 const MAX_CONCURRENT = 8;

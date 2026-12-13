@@ -64,9 +64,9 @@ Served as `application/problem+json`. In production, `500` responses contain onl
 | 200 / 201 / 204 | Success (see above) |
 | 400 | `VALIDATION_FAILED` (schema), `MALFORMED_REQUEST` (bad JSON, unknown params) |
 | 401 | `UNAUTHENTICATED`, `SESSION_EXPIRED` |
-| 403 | `FORBIDDEN`, `CSRF_INVALID`, `ORIGIN_NOT_ALLOWED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_SUSPENDED`, `INSTITUTION_ACCOUNT` (ADR 029), `CANNOT_VOTE_OWN_REPORT` |
+| 403 | `FORBIDDEN`, `CSRF_INVALID`, `ORIGIN_NOT_ALLOWED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_SUSPENDED`, `INSTITUTION_ACCOUNT` (ADR 029), `PASSWORD_CHANGE_REQUIRED` and `TEMPORARY_PASSWORD_EXPIRED` (ADR 030), `CANNOT_VOTE_OWN_REPORT` |
 | 404 | `NOT_FOUND`. Also returned for resources the caller may not know exist (hidden content, other cities' staff-only data), to avoid confirming existence |
-| 409 | `CONFLICT`, `REPORT_STATUS_CONFLICT` (stale `expectedStatus`), `REPORT_INVALID_TRANSITION`, `REPORT_NOT_EDITABLE`, `VOTING_CLOSED`, `FEEDBACK_WINDOW_CLOSED`, `FEEDBACK_ALREADY_GIVEN`, `ALREADY_FLAGGED`, `LAST_SUPER_ADMIN`, `ASSIGNMENT_CONFLICT` |
+| 409 | `CONFLICT`, `EMAIL_TAKEN`, `REPORT_STATUS_CONFLICT` (stale `expectedStatus`), `REPORT_INVALID_TRANSITION`, `REPORT_NOT_EDITABLE`, `VOTING_CLOSED`, `FEEDBACK_WINDOW_CLOSED`, `FEEDBACK_ALREADY_GIVEN`, `ALREADY_FLAGGED`, `LAST_SUPER_ADMIN`, `ASSIGNMENT_CONFLICT` |
 | 413 | `PAYLOAD_TOO_LARGE`, `IMAGE_TOO_LARGE` |
 | 415 | `IMAGE_UNSUPPORTED_FORMAT`, `UNSUPPORTED_MEDIA_TYPE` |
 | 422 | Business-rule validation: `LOCATION_OUT_OF_COVERAGE`, `TOO_MANY_IMAGES`, `IMAGE_DIMENSIONS_EXCEEDED`, `DUPLICATE_TARGET_INVALID`, `REASON_REQUIRED`, `CATEGORY_INACTIVE`, `PENDING_IMAGE_INVALID` |
@@ -84,7 +84,8 @@ The frontend chooses its own copy by `code` (`i18n/errors.*`) and falls back to 
 2. **Login.** `POST /api/v1/auth/login` with `Origin: https://mojgrad.ba`. The response sets the session cookie and returns the same shape as `/session`, including a fresh `csrfToken`. The old session, if any, is revoked (fixation defence).
 3. **Mutations.** Every `POST/PUT/PATCH/DELETE` carries `X-CSRF-Token: <token>` and the browser's `Origin`. Requests without a session (register, login, forgot or reset password) need only the Origin check.
 4. **Expiry.** A `401 SESSION_EXPIRED` makes the client clear session state and redirect to `/prijavi-se?next=…`, keeping any wizard draft (it lives in IndexedDB).
-5. **Cookie.** `__Host-mg_session` in production (`Secure; HttpOnly; SameSite=Lax; Path=/`, no `Domain`). In development, `mg_session` over `http://localhost`.
+5. **First sign-in** (ADR 030). An account its institution made signs in with a temporary password; its session `user` carries `mustChangePassword: true`. Until `POST /auth/first-password` every route except the session, logout and that step answers `403 PASSWORD_CHANGE_REQUIRED`, and the SPA shows `/prva-prijava` (only the terms and the privacy policy stay open).
+6. **Cookie.** `__Host-mg_session` in production (`Secure; HttpOnly; SameSite=Lax; Path=/`, no `Domain`). In development, `mg_session` over `http://localhost`.
 
 The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 
@@ -137,14 +138,15 @@ The sequence diagram and the threat analysis are in `SECURITY.md` §3–4.
 | Endorse an initiative | — | — | — | ○ own institution, not CANCELLED, not endorsed by another institution | — | ○ same as staff | — | ✓ any active institution of the city |
 | Withdraw an endorsement | — | — | — | ○ endorsing institution only | — | ○ endorsing institution only | — | ✓ |
 | See an institution's field workers and tasks (Phase 14.4) | — | — | — | ○ own institution | — | ○ own institution | — | — |
-| Invite or remove field workers | — | — | — | — | — | ○ own institution | — | ○ through `/admin` memberships |
+| Invite, make the account of (ADR 030) or remove field workers | — | — | — | — | — | ○ own institution | — | ○ through `/admin` memberships |
+| A new temporary password for a worker's account (ADR 030) | — | — | — | — | — | ○ own institution, an account it made, before the worker's first password | — | — |
 | Give, return, approve or cancel a field task | — | — | — | ○ staff of the institution the report is assigned to | — | ○ same as staff | — | — |
 | Accept a worker invitation | — | ○ signed in with the invited address, verified | ○ | ○ | ○ | ○ | ○ | ○ |
 | Read the city overview (`/leadership/cities/:citySlug/overview`, Phase 14.5; staff since Phase 15.2 as „Uvid") | — | — | — | ✓ (read-only) | — | ✓ same city (read-only) | — | ✓ any city (read-only) |
 
 In the initiative rows "Author" means the organiser.
 
-A **field worker** (`WORKER` membership, ADR 026) has their own tasks: read them and send completion photos (`/users/me/work-tasks*`). Nobody else can, a Super Admin included, and a worker has none of the staff rights above.
+A **field worker** (`WORKER` membership, ADR 026) has their own tasks: read them and send completion photos (`/users/me/work-tasks*`). Nobody else can, a Super Admin included, and a worker has none of the staff rights above. An account its institution made (ADR 030) reaches nothing but the session, sign-out and `/auth/first-password` until the worker has chosen their own password (403 `PASSWORD_CHANGE_REQUIRED`).
 
 **City leadership** (`LEADERSHIP` membership, ADR 027) has one read: the city overview of the cities where it holds the role (§5.20); since Phase 15.2 the city's staff read it too, as the workspace's „Uvid" tab. It has none of the staff rights above: no workspace, no triage, no official response, no assignment. Only a Super Admin grants it, and only in a city administration, a municipality or a district government (`LEADERSHIP_INSTITUTION_TYPES`); `POST /institutions/:slug/members` answers 422 `LEADERSHIP_NOT_ALLOWED` for any other institution and 400 when a department is given.
 
@@ -184,11 +186,12 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 |---|---|---|---|---|---|---|
 | GET | `/session` | — | — | `{ user \| null, memberships, workerMemberships, capabilities, csrfToken? }` | — | P0 |
 | POST | `/register` | — | `{ email, password, displayName, primaryCitySlug?, acceptTerms: true }` | Mail on: `202 { status: "verification_sent" }` (same answer for existing e-mails). Mail off: `201` + session. | 400, 409 (mail off only), 429 | P0 |
-| POST | `/login` | — | `{ email, password, remember?: boolean }` | `200` session shape + cookie | 400, 401 (`INVALID_CREDENTIALS`, generic), 403 `ACCOUNT_SUSPENDED`, 429 `LOGIN_THROTTLED` | P0 |
+| POST | `/login` | — | `{ email, password, remember?: boolean }` | `200` session shape + cookie | 400, 401 (`INVALID_CREDENTIALS`, generic), 403 `ACCOUNT_SUSPENDED` / `TEMPORARY_PASSWORD_EXPIRED` (a made account's temporary password after its 7 days; only once the password was right, ADR 030), 429 `LOGIN_THROTTLED` | P0 |
+| POST | `/first-password` | S (also before the first password) | `{ newPassword, acceptTerms: true }`. Only for an account its institution made, before it has chosen its own password (ADR 030). The normal password policy; not the temporary password. Ends the account's other sessions. | `200` session shape (`user.mustChangePassword: false`) | 400 (`weak_password`, `same_as_temporary`), 403 `TEMPORARY_PASSWORD_EXPIRED`, 409 (already chosen) | 15.3 |
 | POST | `/logout` | S | — | `204`. Current session revoked, cookie cleared. | — | P0 |
 | POST | `/verify-email` | — | `{ token }` | `200 { verified: true }` | 400 (invalid or expired) | P0* |
 | POST | `/verify-email/resend` | S | — | `202` | 429 | P0* |
-| POST | `/forgot-password` | — | `{ email }` | `202` always | 429 | P0* |
+| POST | `/forgot-password` | — | `{ email }` | `202` always. Nothing is sent to an account still at its first sign-in (ADR 030). | 429 | P0* |
 | POST | `/reset-password` | — | `{ token, newPassword }` | `200`. All sessions revoked, notice e-mail sent. | 400 | P0* |
 | GET | `/google/start?next=` | — | — | `302` to Google (state, PKCE, nonce in a scoped cookie) | 404 when not configured | P1† |
 | GET | `/google/callback` | — | Google's `code`, `state` (other Google parameters ignored) | `302` into the app: `next` or home, `/dovrsi-prijavu` for a new person, or `/prijavi-se?greska=google\|google-otkazano\|google-email\|suspendovan` | — (always a redirect) | P1† |
@@ -196,7 +199,7 @@ Legend: **Auth**: `—` public, `S` signed in, `S✓` signed in and e-mail verif
 | POST | `/google/signup` | — (pending sign-up cookie) | `{ displayName, primaryCitySlug?, acceptTerms: true }` | `201` session shape + cookie (`user.hasPassword: false`) | 400, 404, 429 | P1† |
 
 \* when a mail driver is configured (Mailpit in dev, Brevo for real inboxes).
-† when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set (docs/SECURITY.md §3.7). The session `user` carries `hasPassword`.
+† when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set (docs/SECURITY.md §3.7). The session `user` carries `hasPassword`, and since Phase 15.3 `mustChangePassword` (ADR 030).
 
 ### 5.3 Users (`/api/v1/users`)
 
@@ -414,10 +417,12 @@ Field workers and their tasks (ARCHITECTURE ADR 026). States: OPEN → SUBMITTED
 
 | Method | Path | Auth | Request | Response | Errors |
 |---|---|---|---|---|---|
-| GET | `/institutions/:slug/workers` | Staff of the institution | — | `InstitutionWorkers`: `workers` (`membershipId`, `displayName`, `joinedAt`, `activeTasks`), `invitations` (open ones, only for its admins: `id`, `email`, `invitedBy`, `createdAt`, `expiresAt`, `expired`), `canManage` | 403, 404 (unknown or inactive institution) |
+| GET | `/institutions/:slug/workers` | Staff of the institution | — | `InstitutionWorkers`: `workers` (`membershipId`, `displayName`, `joinedAt`, `activeTasks`, `madeAccount`: for the admins of the institution that made the account (ADR 030) `{ email, awaitingFirstSignIn, temporaryPasswordExpiresAt, temporaryPasswordExpired }`, otherwise null), `invitations` (open ones, only for its admins: `id`, `email`, `invitedBy`, `createdAt`, `expiresAt`, `expired`), `canManage` | 403, 404 (unknown or inactive institution) |
 | POST | `/institutions/:slug/worker-invitations` | Its `INSTITUTION_ADMIN` | `{ email }`. Revokes an open invitation to the same address, then sends the e-mail (14.1 design) with `/pozivnica?token=…`, valid 7 days. 30 a day per admin. | `201`, `WorkerInvitation` | 403, 409 ALREADY_MEMBER, 429, 503 (no mail driver) |
 | DELETE | `/institutions/:slug/worker-invitations/:invitationId` | Its admin | — | `204` | 403, 404 (not open) |
-| DELETE | `/institutions/:slug/workers/:membershipId` | Its admin | Cancels the worker's active tasks (`WORKER_REVOKED`) and tells the officers who gave them. | `204` | 403, 404 |
+| POST | `/institutions/:slug/worker-accounts` | Its admin | `{ displayName, email }` (Phase 15.3, ADR 030). Makes the account and the `WORKER` membership in one transaction and withdraws open invitations to the address. 30 a day per admin (with invitations). | `201`, `WorkerAccountCredentials`: `membershipId`, `displayName`, `email`, `temporaryPassword` (this response only, `no-store`), `expiresAt` (7 days) | 400 (name), 403, 409 `EMAIL_TAKEN` (the address has an account: send an invitation), 429 |
+| POST | `/institutions/:slug/workers/:membershipId/temporary-password` | Its admin | — Only for an account this institution made, before the worker has chosen their own password. Ends the account's sessions. | `WorkerAccountCredentials` | 403, 404, 409 (the worker already chose a password), 429 |
+| DELETE | `/institutions/:slug/workers/:membershipId` | Its admin | Cancels the worker's active tasks (`WORKER_REVOKED`) and tells the officers who gave them. An account this institution made that never got past its first sign-in is deleted with the membership (ADR 030). | `204` | 403, 404 |
 | POST | `/worker-invitations/preview` | — | `{ token }` in the body, never the URL. 30 an hour per IP (with accept). | `{ institution: { slug, name, cityName }, email, expiresAt }` | 400 INVITATION_INVALID (unknown, expired, used or revoked), 429 |
 | POST | `/worker-invitations/accept` | S✓ | `{ token }`. The signed-in account's e-mail must be the invited address. | `{ institution: { slug, name } }` | 400 INVITATION_INVALID, 403 INVITATION_EMAIL_MISMATCH / EMAIL_NOT_VERIFIED, 409 ALREADY_MEMBER, 429 |
 | GET | `/reports/:reportId/work-tasks` | Staff of an institution of the report's city | — | `{ tasks: WorkTask[] (the caller's institutions only, newest 20), workers (active workers of the assigned institution, for its staff), canCreate }` | 403, 404 |

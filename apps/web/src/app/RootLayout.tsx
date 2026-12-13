@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Outlet, ScrollRestoration, useLocation } from "react-router";
+import { Navigate, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { FIRST_PASSWORD_PATH, useSession } from "@/features/session/session";
+
+/** What an account may open before its first password (ADR 030): the step itself and the terms it accepts there. */
+const OPEN_BEFORE_FIRST_PASSWORD = new Set([FIRST_PASSWORD_PATH, "/uslovi-koristenja", "/privatnost"]);
 
 /**
  * Announces route changes to screen readers and moves focus to <main> after client-side
@@ -29,6 +33,10 @@ function RouteAnnouncer() {
 }
 
 export function RootLayout() {
+  const { user } = useSession();
+  const { pathname } = useLocation();
+  // An account its institution made does nothing else until it has its own password (the API refuses it anyway).
+  if (user?.mustChangePassword && !OPEN_BEFORE_FIRST_PASSWORD.has(pathname)) return <Navigate to={FIRST_PASSWORD_PATH} replace />;
   return (
     <>
       <Outlet />

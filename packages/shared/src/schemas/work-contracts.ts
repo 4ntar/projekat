@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { LIMITS } from "../constants";
 import { REPORT_STATUSES, WORK_TASK_CANCEL_REASONS, WORK_TASK_STATES } from "../enums";
+import { displayNameSchema } from "./auth";
 import { imageRefSchema, isoDateTime } from "./common";
 import { categoryRefSchema } from "./reports";
 
@@ -22,6 +23,18 @@ export const workerSchema = z
     joinedAt: isoDateTime,
     /** Open, returned and submitted tasks. */
     activeTasks: z.int().min(0),
+    /** Only for the institution's admins, and only for an account this institution made (ADR 030). */
+    madeAccount: z
+      .strictObject({
+        /** The address the worker signs in with. */
+        email: z.string(),
+        /** The worker has not chosen their own password and accepted the terms yet. */
+        awaitingFirstSignIn: z.boolean(),
+        /** While the account awaits its first sign-in: until when the temporary password works. */
+        temporaryPasswordExpiresAt: isoDateTime.nullable(),
+        temporaryPasswordExpired: z.boolean(),
+      })
+      .nullable(),
   })
   .meta({ id: "Worker" });
 export type Worker = z.infer<typeof workerSchema>;
@@ -38,6 +51,25 @@ export const workerInvitationSchema = z
   })
   .meta({ id: "WorkerInvitation" });
 export type WorkerInvitation = z.infer<typeof workerInvitationSchema>;
+
+/** `POST /institutions/:slug/worker-accounts` (ADR 030): the institution admin makes a field worker's account. */
+export const workerAccountBodySchema = z.strictObject({ displayName: displayNameSchema, email }).meta({ id: "WorkerAccountBody" });
+export type WorkerAccountBody = z.infer<typeof workerAccountBodySchema>;
+
+/**
+ * A made account's sign-in details, answered once to the admin who made the account or asked for a new temporary
+ * password (ADR 030). The temporary password is never stored in clear and never sent by e-mail.
+ */
+export const workerAccountCredentialsSchema = z
+  .strictObject({
+    membershipId: z.uuid(),
+    displayName: z.string(),
+    email: z.string(),
+    temporaryPassword: z.string(),
+    expiresAt: isoDateTime,
+  })
+  .meta({ id: "WorkerAccountCredentials" });
+export type WorkerAccountCredentials = z.infer<typeof workerAccountCredentialsSchema>;
 
 export const institutionWorkersSchema = z
   .strictObject({

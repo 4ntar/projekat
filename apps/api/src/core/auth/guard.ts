@@ -7,7 +7,7 @@ import type { AuthRequirement } from "../http/define-route.ts";
  * enforced again in services via core/auth/policies.ts (docs/SECURITY.md §5).
  */
 export function createAuthGuard(options: { mailEnabled: boolean }) {
-  return (requirement: AuthRequirement): RequestHandler =>
+  return (requirement: AuthRequirement, route: { beforeFirstPassword?: boolean } = {}): RequestHandler =>
     (_req, res, next) => {
       if (requirement === "public") return next();
       const actor = res.locals.actor;
@@ -18,6 +18,11 @@ export function createAuthGuard(options: { mailEnabled: boolean }) {
       }
       if (actor.status === "SUSPENDED") {
         throw forbidden("Tvoj nalog je privremeno suspendovan.", "ACCOUNT_SUSPENDED");
+      }
+      // An account its institution made answers nothing else until the worker has chosen their own password and
+      // accepted the terms (ADR 030). Public routes (the session, sign-out) returned above.
+      if (actor.mustChangePassword && !route.beforeFirstPassword) {
+        throw forbidden("Prvo izaberi svoju lozinku i prihvati uslove korištenja.", "PASSWORD_CHANGE_REQUIRED");
       }
       switch (requirement) {
         case "user":

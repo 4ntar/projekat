@@ -589,7 +589,7 @@ The owner's answers (ARCHITECTURE §16, Q23 to Q26):
 - *Built as:* ARCHITECTURE §10.6. „Moje područje" takes the place of the institutions' block for staff with an area, and the three lists of the command centre hold the area too.
 - *Not in scope:* area outlines on the map (the units have no boundary data; reports already carry their area).
 
-#### 15.3 Worker accounts made by the municipality (ADR 030)
+#### 15.3 Worker accounts made by the municipality (ADR 030) — built 2026-12-13
 
 - **„Terenski rad" → „Dodaj radnika":** „Napravi račun" (name and e-mail) or „Pošalji pozivnicu" (14.4).
 - **A new account** gets a temporary password, shown to the admin once and valid for 7 days. At the first sign-in the worker sets their own password and accepts the terms (`/prva-prijava`). Until then the API answers only that step, the session and sign-out (403 `PASSWORD_CHANGE_REQUIRED`).
@@ -598,6 +598,7 @@ The owner's answers (ARCHITECTURE §16, Q23 to Q26):
 - **The worker shell:** tasks, a task with its photos and „Pošalji", settings (password, phone notifications), sign-out.
 - `npm run accounts:test` adds a test worker in Općinske službe — Centar.
 - *Not in scope:* QR codes; the admin resetting a password the worker has already set (the normal „Zaboravljena lozinka" covers it).
+- *Built as:* ARCHITECTURE ADR 030, SECURITY §3.8, USER_FLOWS J21. The admin's dialog shows the password once (state only, „Kopiraj"); the rows say „Čeka prvu prijavu" or that the password expired. Also: no reset e-mail while an account awaits its first sign-in, the sign-in says when a temporary password expired, and removing a worker who never signed in deletes the account. The authorization matrix probes every route with the new `firstSignIn` archetype. Tests T-WACC-01..09 and T-WACC-E2E-01.
 
 #### 15.4 Checks
 

@@ -150,12 +150,17 @@ Notation: **PK** primary key, **FK→** foreign key (on-delete rule), **UQ** uni
 | email_verified_at | timestamptz | ✓ | |
 | locale | varchar(10) | | Default `bs` |
 | is_profile_public | boolean | | Default true |
-| terms_version | varchar(20) | | Version of the terms accepted at registration |
-| terms_accepted_at | timestamptz | | |
+| terms_version | varchar(20) | ✓ | Version of the terms accepted at registration, or at the first sign-in of an account its institution made (null until then, ADR 030) |
+| terms_accepted_at | timestamptz | ✓ | Null exactly when `terms_version` is (CK `users_terms_ck`) |
+| must_change_password | boolean | | Default false. True for an account its institution made, until the worker chooses their own password at `/prva-prijava` (Phase 15.3, ADR 030) |
+| temporary_password_expires_at | timestamptz | ✓ | When the temporary password stops working (7 days). Set exactly while `must_change_password` (CK `users_temporary_password_ck`) |
+| provisioned_by_institution_id | uuid | ✓ | FK→institutions (SET NULL). The institution whose admin made the account; only it may give a new temporary password |
 | last_login_at | timestamptz | ✓ | |
 | deleted_at | timestamptz | ✓ | Set when anonymised |
 
-IX: `primary_city_id`; `(role)` partial `WHERE role <> 'CITIZEN'` (small admin lookup).
+IX: `primary_city_id`; `provisioned_by_institution_id`; `(role)` partial `WHERE role <> 'CITIZEN'` (small admin lookup).
+
+CK (migration `20261213150000_worker_accounts`): `users_temporary_password_ck` = `must_change_password = (temporary_password_expires_at IS NOT NULL) AND (NOT must_change_password OR password_hash IS NOT NULL)`; `users_terms_ck` = `(terms_version IS NULL) = (terms_accepted_at IS NULL) AND (must_change_password OR terms_accepted_at IS NOT NULL)`: only an account still at its first sign-in may lack accepted terms.
 
 **`sessions`**: server-side sessions (ADR-003).
 
@@ -757,6 +762,11 @@ ALTER TABLE report_votes ADD CONSTRAINT report_votes_value_ck CHECK (value IN (-
 ALTER TABLE report_comments ADD CONSTRAINT report_comments_official_ck CHECK (is_official = (institution_id IS NOT NULL));
 ALTER TABLE report_images ADD CONSTRAINT report_images_pending_ck CHECK ((state = 'PENDING') = (report_id IS NULL));
 ALTER TABLE users ADD CONSTRAINT users_email_lower_ck CHECK (email = lower(email));
+-- worker accounts made by an institution (Phase 15.3, ADR 030)
+ALTER TABLE users ADD CONSTRAINT users_temporary_password_ck CHECK (
+  must_change_password = (temporary_password_expires_at IS NOT NULL) AND (NOT must_change_password OR password_hash IS NOT NULL));
+ALTER TABLE users ADD CONSTRAINT users_terms_ck CHECK (
+  (terms_version IS NULL) = (terms_accepted_at IS NULL) AND (must_change_password OR terms_accepted_at IS NOT NULL));
 ALTER TABLE content_flags ADD CONSTRAINT content_flags_target_ck
   CHECK (num_nonnulls(report_id, comment_id, image_id, initiative_id, target_user_id) = 1);
 
@@ -870,6 +880,8 @@ So "Džemala Bijedića", "dzemala bijedica" and "Џемала Биједића" 
 | **Submit a field task** | Lock the task, release photos left out, claim the new ones (`UPDATE report_images SET work_task_id=$task, expires_at=NULL, position=… WHERE id = ANY($ids) AND uploader_id=$me AND state='PENDING' AND kind='RESOLUTION' AND (unclaimed and unexpired, or already this task's)`; the count must match), set SUBMITTED, notify, audit. | Task row lock |
 | **Approve a field task** | Lock the report, then the task; check SUBMITTED; change the status to RESOLVED through the status-change path with `expectedStatus` (its evidence: the task's photos); store the history id on the task, set APPROVED, notify, audit. | Report then task row locks (the order of every status change), so a second approval sees APPROVED → 409 |
 | **Cancel field tasks** | `UPDATE work_tasks SET state='CANCELLED' … WHERE state IN (active) AND …` (by task, by report, or by membership), release their photos to the expiry purge, notify, audit. Runs inside the status change, assignment, membership revocation or account deletion that caused it. | The conditional update |
+| **Make a worker's account** (Phase 15.3, ADR 030) | Check the address is free; insert the user (`must_change_password`, the expiry, `provisioned_by_institution_id`), insert the `WORKER` membership, withdraw open invitations to the address, audit. The temporary password is hashed before the transaction and returned only in the answer. | UQ on `users.email` (a race → 409 `EMAIL_TAKEN`) |
+| **First password / new temporary password** (ADR 030) | `UPDATE users … WHERE id=$1 AND must_change_password` (the new hash, the flag, the expiry, and for the first password the terms), then revoke sessions (all but the current one for the first password; all for a new temporary one), audit. | The conditional update: 0 rows → 409 |
 | **Grant / revoke membership or role** | Insert or update the membership or role. Revoke the target's sessions. Audit. | Last-super-admin check inside the transaction (`SELECT … FOR UPDATE` on super admins) |
 | **Delete account** | Anonymise the user (§9). Delete sessions, tokens, notifications, saved, follows, preferences, push subscriptions and push preferences. Revoke memberships. Audit. | — |
 | **Push outbox** (Phase 14.6) | `UPDATE notifications SET push_pending = false WHERE id IN (SELECT id … WHERE push_pending ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED) RETURNING …` (and the same for published announcements), then send outside the transaction. | `SKIP LOCKED`: two loops never take the same row; a row is sent at most once |
@@ -888,6 +900,7 @@ All transactions use READ COMMITTED (the PostgreSQL default) with explicit locks
 | Comments | An author delete blanks the body in API output and keeps the row for thread integrity. The body is purged after 30 days. A moderated comment is HIDDEN. |
 | Images | PENDING expire after 24 h and are purged. QUARANTINED stay in private storage for 30 days, then are purged. A field task holds its photos without expiry; cancelling the task, or leaving a photo out of a re-submission, makes it expire at once. |
 | Worker invitations (Phase 14.4) | Kept with the institution as the record of who invited whom (accepted, revoked and expired ones too). No purge yet. |
+| Worker accounts made by an institution (Phase 15.3) | Removing the worker before their first sign-in anonymises the account as in account deletion, in the same transaction as the membership's revocation (ADR 030). An account in use stays its person's. |
 | Sessions / auth tokens | Purged 7 days after expiry or use. Session IPs are therefore retained ≤ ~30 days. |
 | Notifications | Read notifications are purged after 180 days |
 | Push subscriptions (Phase 14.6) | Deleted when the push service answers 404 or 410, after 15 failures in a row with no success for 7 days, on signing out of that session, on revoking sessions, and with the account. At most 10 per person. |

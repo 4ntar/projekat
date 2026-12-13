@@ -74,6 +74,7 @@ export const admin = {
         email_verified: "Potvrđen e-mail",
         password_changed: "Promijenjena lozinka",
         password_reset: "Postavljena nova lozinka",
+        first_password_set: "Radnik izabrao svoju lozinku pri prvoj prijavi",
         deleted: "Obrisan nalog",
         suspended: "Suspendovan korisnik",
         unsuspended: "Ukinuta suspenzija",
@@ -118,6 +119,8 @@ export const admin = {
         invitation_revoked: "Povučen poziv terenskom radniku",
         joined: "Radnik prihvatio poziv",
         revoked: "Uklonjen terenski radnik",
+        account_created: "Napravljen račun terenskog radnika",
+        temporary_password_reset: "Data nova privremena lozinka radniku",
       },
       work_task: {
         created: "Dat terenski zadatak",

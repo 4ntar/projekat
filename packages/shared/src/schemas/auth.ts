@@ -59,6 +59,18 @@ export const resetPasswordBodySchema = z.strictObject({
 });
 export type ResetPasswordBody = z.infer<typeof resetPasswordBodySchema>;
 
+/**
+ * `POST /auth/first-password` (ADR 030): an account its institution made sets its own password and accepts the terms
+ * at its first sign-in. The temporary password is not asked again: the session was just opened with it.
+ */
+export const firstPasswordBodySchema = z
+  .strictObject({
+    newPassword: password,
+    acceptTerms: z.literal(true, { error: "Potrebno je prihvatiti uslove korištenja i politiku privatnosti." }),
+  })
+  .meta({ id: "FirstPasswordBody" });
+export type FirstPasswordBody = z.infer<typeof firstPasswordBodySchema>;
+
 export const changePasswordBodySchema = z.strictObject({
   currentPassword: z.string().min(1, "Unesi trenutnu lozinku.").max(LIMITS.password.max),
   newPassword: password,
@@ -90,6 +102,11 @@ export const sessionUserSchema = z
     primaryCitySlug: z.string().nullable(),
     /** False for accounts that only sign in with Google: no password form, no password step-ups. */
     hasPassword: z.boolean(),
+    /**
+     * An account its institution made that has not chosen its own password and accepted the terms yet (ADR 030).
+     * Until it has, the API answers only the session, sign-out and `POST /auth/first-password`.
+     */
+    mustChangePassword: z.boolean(),
   })
   .meta({ id: "SessionUser" });
 

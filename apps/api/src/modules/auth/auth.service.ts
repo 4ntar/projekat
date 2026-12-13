@@ -1,8 +1,9 @@
-import type { AuthTokenType, CompleteGoogleSignupBody, GoogleSignupInfo, LoginBody, RegisterBody, SessionPayload } from "@mojgrad/shared";
+import type { AuthTokenType, CompleteGoogleSignupBody, FirstPasswordBody, GoogleSignupInfo, LoginBody, RegisterBody, SessionPayload } from "@mojgrad/shared";
 import { isStaffMembershipRole, normalizeForSearch, RESERVED_DISPLAY_NAME_TERMS, STAFF_MEMBERSHIP_ROLES, TERMS_VERSION } from "@mojgrad/shared";
 import { parseCookie } from "cookie";
 import type { Request, Response } from "express";
 import type { AppDeps } from "../../app.ts";
+import type { Actor } from "../../core/auth/actor.ts";
 import { randomToken, safeEqual, sha256Hex } from "../../core/auth/crypto.ts";
 import { hashPassword, needsRehash, passwordPolicyError, verifyAgainstDummy, verifyPassword } from "../../core/auth/password.ts";
 import { clearSessionCookie, createSession, revokeAllSessions, revokeSession, setSessionCookie } from "../../core/auth/session.ts";
@@ -29,6 +30,8 @@ const VERIFICATION_TTL_MS = 24 * HOUR_MS;
 const RESET_TTL_MS = 30 * MINUTE_MS;
 const GOOGLE_HANDSHAKE_TTL_MS = 10 * MINUTE_MS;
 const GOOGLE_SIGNUP_TTL_MS = 15 * MINUTE_MS;
+/** ADR 030: the worker's own institution gives a new temporary password; nobody else can. */
+export const TEMPORARY_PASSWORD_EXPIRED_TEXT = "Privremena lozinka je istekla. Novu ti može dati administrator institucije koja ti je napravila račun.";
 /** Google cookies only travel to the Google routes. */
 const GOOGLE_COOKIE_PATH = "/api/v1/auth/google";
 
@@ -76,6 +79,7 @@ export function createAuthService(deps: AppDeps) {
         role: true,
         emailVerifiedAt: true,
         passwordHash: true,
+        mustChangePassword: true,
         primaryCity: { select: { slug: true } },
         memberships: {
           where: { revokedAt: null, institution: { isActive: true } },
@@ -93,6 +97,7 @@ export function createAuthService(deps: AppDeps) {
         emailVerified: !!user.emailVerifiedAt,
         primaryCitySlug: user.primaryCity?.slug ?? null,
         hasPassword: user.passwordHash !== null,
+        mustChangePassword: user.mustChangePassword,
       },
       memberships: user.memberships.flatMap((m) =>
         isStaffMembershipRole(m.role) ? [{ institutionSlug: m.institution.slug, institutionName: m.institution.name, citySlug: m.institution.city.slug, role: m.role }] : [],
@@ -314,7 +319,7 @@ export function createAuthService(deps: AppDeps) {
       await rateLimits.login.assertAllowed(ip, body.email);
       const user = await db.user.findUnique({
         where: { email: body.email },
-        select: { id: true, passwordHash: true, status: true, suspendedUntil: true },
+        select: { id: true, passwordHash: true, status: true, suspendedUntil: true, mustChangePassword: true, temporaryPasswordExpiresAt: true },
       });
       // Google-only accounts have no password: same timing as a wrong one, same generic error.
       const ok = user && user.status !== "DELETED" && user.passwordHash ? await verifyPassword(user.passwordHash, body.password) : await verifyAgainstDummy(body.password);
@@ -325,6 +330,10 @@ export function createAuthService(deps: AppDeps) {
       const now = clock.now();
       if (user.status === "SUSPENDED" && (!user.suspendedUntil || user.suspendedUntil > now)) {
         throw forbidden("Tvoj nalog je privremeno suspendovan.", "ACCOUNT_SUSPENDED");
+      }
+      // A made account's temporary password (ADR 030) works for TEMPORARY_PASSWORD_TTL_DAYS. Told only to whoever knows it.
+      if (user.mustChangePassword && user.temporaryPasswordExpiresAt && user.temporaryPasswordExpiresAt <= now) {
+        throw forbidden(TEMPORARY_PASSWORD_EXPIRED_TEXT, "TEMPORARY_PASSWORD_EXPIRED");
       }
       await rateLimits.login.recordSuccess(ip, body.email);
       await db.user.update({
@@ -379,10 +388,44 @@ export function createAuthService(deps: AppDeps) {
     async forgotPassword(req: Request, email: string): Promise<void> {
       await rateLimits.consume("forgotIp", req.ip ?? "unknown");
       await rateLimits.consume("forgotEmail", email);
-      const user = await db.user.findUnique({ where: { email }, select: { id: true, displayName: true, status: true } });
-      if (!config.mailEnabled || !user || user.status === "DELETED") return;
+      const user = await db.user.findUnique({ where: { email }, select: { id: true, displayName: true, status: true, mustChangePassword: true } });
+      // An account that still awaits its first sign-in gets its password from its institution's admin (ADR 030).
+      if (!config.mailEnabled || !user || user.status === "DELETED" || user.mustChangePassword) return;
       const { token, expiresAt } = await issueToken(db, user.id, "PASSWORD_RESET", RESET_TTL_MS);
       mailer.sendLater(passwordResetEmail({ to: email, name: user.displayName, url: link(`/nova-lozinka?token=${token}`), expiresAt, appOrigin: config.APP_ORIGIN }));
+    },
+
+    /**
+     * ADR 030: an account its institution made chooses its own password and accepts the terms. The session was opened
+     * with the temporary password, so it is not asked again; it may not be reused as the new one.
+     */
+    async firstPassword(req: Request, res: Response, actor: Actor, body: FirstPasswordBody): Promise<SessionPayload> {
+      const user = await db.user.findUniqueOrThrow({
+        where: { id: actor.userId },
+        select: { email: true, displayName: true, passwordHash: true, mustChangePassword: true, temporaryPasswordExpiresAt: true },
+      });
+      const done = () => conflict("CONFLICT", "Svoju lozinku si već izabrao/la. Promijeniti je možeš u postavkama.");
+      if (!user.mustChangePassword) throw done();
+      const now = clock.now();
+      if (!user.temporaryPasswordExpiresAt || user.temporaryPasswordExpiresAt <= now) throw forbidden(TEMPORARY_PASSWORD_EXPIRED_TEXT, "TEMPORARY_PASSWORD_EXPIRED");
+      const policy = passwordPolicyError(body.newPassword, { email: user.email, displayName: user.displayName });
+      if (policy) throw badRequest("VALIDATION_FAILED", policy, [{ path: "newPassword", code: "weak_password", message: policy }]);
+      if (user.passwordHash && (await verifyPassword(user.passwordHash, body.newPassword))) {
+        const message = "Izaberi svoju lozinku, ne privremenu.";
+        throw badRequest("VALIDATION_FAILED", message, [{ path: "newPassword", code: "same_as_temporary", message }]);
+      }
+      const passwordHash = await hashPassword(body.newPassword);
+      await db.$transaction(async (tx) => {
+        // Only while it still must change: of two racing requests, one sets it.
+        const { count } = await tx.user.updateMany({
+          where: { id: actor.userId, mustChangePassword: true },
+          data: { passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null, termsVersion: TERMS_VERSION, termsAcceptedAt: now },
+        });
+        if (!count) throw done();
+        await revokeAllSessions(tx, actor.userId, "password_changed", now, actor.sessionId);
+        await recordAudit(tx, { action: "user.first_password_set", entityType: "user", entityId: actor.userId, actor, requestId: res.locals.requestId, ip: req.ip });
+      });
+      return sessionPayload(actor.userId, res.locals.csrfToken);
     },
 
     async resetPassword(req: Request, res: Response, token: string, newPassword: string): Promise<SessionPayload> {

@@ -68,7 +68,7 @@ flowchart TB
 | Citizen and guest | Top bar (mark, city pill, search, bell) + **bottom nav**: Početna · Mapa · **Prijavi** · Aktivnosti · Profil | Sidebar (city switcher, Početna, Mapa, Prijave, Riješeno, Analitika, Oglasna ploča, Institucije; Aktivnosti, Profil, Postavke) + top utility bar (search, "Prijavi problem", bell, avatar) |
 | Guest taps Prijavi / Aktivnosti / Profil | A friendly sign-in sheet explains the benefit, then returns to the intended action after sign-in | Same, as a dialog |
 | Staff and leadership (since Phase 15.1, ADR 029) | Sign-in opens the workspace (`/radni-prostor`) or the city overview (`/radni-prostor/grad`). Its header: „Javna stranica", the bell (`/aktivnosti`), Postavke and Odjavi se, as icons. The public pages open in a viewer mode with a bar back and no citizen controls; the bottom nav's last item is „Radni prostor" or „Pregled grada" | Same, with the labels next to the icons |
-| Field worker (since Phase 15.1) | Sign-in opens their own app on „Moji zadaci" (`/zadaci`): the tasks, Postavke and Odjavi se, nothing else | Same, one column |
+| Field worker (since Phase 15.1) | Sign-in opens their own app on „Moji zadaci" (`/zadaci`): the tasks, Postavke and Odjavi se, nothing else. An account the municipality made first chooses its own password at `/prva-prijava` (Phase 15.3, J21) | Same, one column |
 | Moderator / Super Admin | Account menu entries „Moderacija" / „Administracija" | Same |
 
 ---
@@ -303,7 +303,7 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 
 ### J17. Field work (built in Phase 14.4)
 
-- **Build the crew:** the institution admin opens „Terenski rad" (`/radni-prostor/radnici`) → „Pozovi radnika" with an e-mail address → the invitation is listed under „Poslani pozivi" (resend or withdraw). Removing a worker asks for confirmation and cancels their active tasks; the officers who gave them are notified.
+- **Build the crew:** the institution admin opens „Terenski rad" (`/radni-prostor/radnici`) → „Dodaj radnika" → „Pošalji pozivnicu" with an e-mail address → the invitation is listed under „Poslani pozivi" (resend or withdraw). Since Phase 15.3 the same card also makes the account itself („Napravi račun", J21). Removing a worker asks for confirmation and cancels their active tasks; the officers who gave them are notified.
 - **Join:** the invitee opens the e-mail link (`/pozivnica`) → sees which institution invites which address and what a worker may do → signs in or registers with that address (the link survives as `next`; a new account confirms its e-mail first) → „Prihvati poziv" → „Moji zadaci". Signed in with another account: „Odjavi se i prijavi drugim nalogom".
 - **Give a task:** an officer of the report's institution opens the report in the workspace → tab „Teren" → picks a worker, writes what to do, an optional due time and, if the lifecycle allows, „Označi prijavu kao „U toku"" → „Daj zadatak". The worker is notified.
 - **Do the work:** the worker opens the notification or „Moji zadaci" (to do, waiting for review, finished in the last 30 days) → the task: instructions, the report's photos, address and location, „Upute do lokacije" (Google Maps in a new tab) → „Uslikaj" or „Iz galerije" for one to three photos, an optional note → „Pošalji na pregled".
@@ -338,6 +338,16 @@ States: 409 conflict („Prijavu je u međuvremenu ažurirao drugi službenik �
 - **A citizen's address in an institution's account:** `/prijavi`, `/profil`, `/moje-prijave` or the initiative form send it to its own home; the API refuses the citizen's actions with `INSTITUTION_ACCOUNT`.
 - **Signing out** from the workspace or the worker app ends on the sign-in page.
 - A person who works for an institution and wants to report as a citizen uses a separate, personal account.
+
+### J21. A worker's account made by the municipality (built in Phase 15.3)
+
+- **Make it:** the municipality's admin opens „Terenski rad" → „Dodaj radnika" (opens on „Napravi račun") → the worker's name and e-mail → „Napravi račun" → a dialog „Račun je napravljen": the e-mail to sign in with, the temporary password in large monospace letters with „Kopiraj", until when it works (7 days) and that it will not be shown again → „Gotovo". The admin gives the two to the worker in person (on paper or by phone); nothing is e-mailed.
+- **An address that already has an account:** „Ova adresa već ima račun na MojGrad.ba. Pošalji joj pozivnicu." with „Pošalji pozivnicu na ovu adresu", which opens „Pošalji pozivnicu" with the address filled in and the focus on „Pošalji poziv" (J17).
+- **First sign-in:** the worker opens MojGrad.ba on the phone → „Prijavi se" with the e-mail and the temporary password → „Izaberi svoju lozinku": which institution made the account, a new password twice, „Prihvatam uslove korištenja i politiku privatnosti" → „Sačuvaj i nastavi" → „Moji zadaci". Every other page leads back to this step until it is done; the terms and the privacy policy open from it. „Nije tvoj račun? Odjavi se" signs out.
+- **Lost or late:** while the worker waits for the first sign-in, the row says „Čeka prvu prijavu · lozinka vrijedi do …" (or „Privremena lozinka je istekla") → „Nova lozinka" → confirm → a new dialog with a new temporary password; the old one stops working and the worker is signed out everywhere. A sign-in with an expired temporary password says that the institution's admin can give a new one.
+- **Afterwards:** the password is the worker's own: the admin's „Nova lozinka" button disappears, and „Zaboravljena lozinka" resets it by e-mail.
+- **Removing** a worker who never signed in deletes the account with the membership, so the address can be used again.
+- Not built: handing the password over by QR code, an admin resetting a password the worker has already chosen.
 
 ---
 

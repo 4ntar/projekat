@@ -166,6 +166,8 @@ export const routes: RouteObject[] = [
           { path: "nova-lozinka", lazy: () => import("@/features/auth/ResetPasswordPage") },
           { path: "dovrsi-prijavu", lazy: () => import("@/features/auth/CompleteGoogleSignupPage") },
           { path: "potvrda-emaila", lazy: () => import("@/features/auth/VerifyEmailPage") },
+          // An account its institution made: its own password and the terms before anything else (ADR 030).
+          { path: "prva-prijava", lazy: () => import("@/features/auth/FirstPasswordPage") },
           // Guests and signed-in people alike: the page asks for the invited account itself.
           { path: "pozivnica", lazy: () => import("@/features/work/InvitationPage") },
         ],

@@ -16,6 +16,7 @@ function actor(overrides: Partial<Actor> = {}): Actor {
     status: "ACTIVE",
     emailVerified: true,
     displayName: "Ana",
+    mustChangePassword: false,
     memberships: [],
     workerMemberships: [],
     leadershipMemberships: [],

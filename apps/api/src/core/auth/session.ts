@@ -136,6 +136,7 @@ export function sessionMiddleware(deps: { db: DbClient; config: AppConfig; clock
             suspendedUntil: true,
             emailVerifiedAt: true,
             displayName: true,
+            mustChangePassword: true,
             memberships: {
               where: { revokedAt: null, institution: { isActive: true } },
               select: {
@@ -198,6 +199,7 @@ export function sessionMiddleware(deps: { db: DbClient; config: AppConfig; clock
       status: suspended ? "SUSPENDED" : "ACTIVE",
       emailVerified: !!user.emailVerifiedAt,
       displayName: user.displayName,
+      mustChangePassword: user.mustChangePassword,
       memberships,
       workerMemberships,
       leadershipMemberships,

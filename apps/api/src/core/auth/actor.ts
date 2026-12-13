@@ -38,6 +38,11 @@ export interface Actor {
   status: UserStatus;
   emailVerified: boolean;
   displayName: string;
+  /**
+   * An account its institution made that has not chosen its own password and accepted the terms yet (ADR 030): the
+   * route guard lets it reach only the session, sign-out and the first-password step.
+   */
+  mustChangePassword: boolean;
   /** Staff memberships (OFFICER, INSTITUTION_ADMIN). Worker and leadership memberships are kept apart, so no staff check ever counts them. */
   memberships: ActorMembership[];
   workerMemberships: ActorWorkerMembership[];

@@ -8,7 +8,8 @@ import type { AuthRequirement } from "../../src/core/http/define-route.ts";
 
 export type Access = AuthRequirement;
 
-export const ARCHETYPES = ["guest", "unverified", "citizen", "suspended", "officer", "worker", "leader", "moderator", "superAdmin"] as const;
+/** `firstSignIn`: a field worker whose account the institution made and who has not chosen their own password yet (ADR 030). */
+export const ARCHETYPES = ["guest", "unverified", "citizen", "suspended", "officer", "worker", "firstSignIn", "leader", "moderator", "superAdmin"] as const;
 export type Archetype = (typeof ARCHETYPES)[number];
 
 export interface Outcome {
@@ -34,6 +35,8 @@ export interface Probe {
 export interface MatrixRow {
   access: Access;
   probe: Probe;
+  /** The route answers an account that must still choose its own password (ADR 030): only the first-password step. */
+  beforeFirstPassword?: true;
 }
 
 /** A well-formed UUIDv7 that no fixture ever gets. */
@@ -82,6 +85,8 @@ export const MATRIX: Record<string, MatrixRow> = {
   "POST /auth/verify-email/resend": row("public", unknownField),
   "POST /auth/forgot-password": row("public", unknownField),
   "POST /auth/reset-password": row("public", unknownField),
+  // ADR 030: the one route besides the public session and sign-out that a made account answers before its first password.
+  "POST /auth/first-password": { ...row("user", unknownField), beforeFirstPassword: true },
 
   // own account
   "GET /users/me": row("user", ok()),
@@ -224,6 +229,8 @@ export const MATRIX: Record<string, MatrixRow> = {
   // field workers and tasks (Phase 14.4): staff routes refuse workers, worker routes refuse staff
   "GET /institutions/{slug}/workers": row("staff", missing),
   "POST /institutions/{slug}/worker-invitations": row("staff", unknownField),
+  "POST /institutions/{slug}/worker-accounts": row("staff", unknownField),
+  "POST /institutions/{slug}/workers/{membershipId}/temporary-password": row("staff", missing),
   "DELETE /institutions/{slug}/worker-invitations/{invitationId}": row("staff", missing),
   "DELETE /institutions/{slug}/workers/{membershipId}": row("staff", missing),
   "POST /worker-invitations/preview": row("public", unknownField),
@@ -242,12 +249,12 @@ export const MATRIX: Record<string, MatrixRow> = {
 };
 
 const ADMITTED: Record<Exclude<Access, "public">, readonly Archetype[]> = {
-  user: ["unverified", "citizen", "officer", "worker", "leader", "moderator", "superAdmin"],
+  user: ["unverified", "citizen", "officer", "worker", "firstSignIn", "leader", "moderator", "superAdmin"],
   verified: ["citizen", "officer", "worker", "leader", "moderator", "superAdmin"],
   // Super Admin is not implicitly city staff (docs/API_DESIGN.md §4): staff routes need a membership.
   // Field workers (ADR 026) and city leadership (ADR 027) carry no staff authority: every staff route refuses them.
   staff: ["officer"],
-  worker: ["worker"],
+  worker: ["worker", "firstSignIn"],
   // Read-only: the city overview is the one route at this level, for leadership and staff (the „Uvid" tab, Phase 15.2);
   // a Super Admin may open any city's.
   overview: ["officer", "leader", "superAdmin"],
@@ -256,17 +263,20 @@ const ADMITTED: Record<Exclude<Access, "public">, readonly Archetype[]> = {
 };
 
 /** The route-level refusal for an actor, or null when the access level lets the actor through. */
-export function routeRefusal(access: Access, who: Archetype): Outcome | null {
+export function routeRefusal(entry: Pick<MatrixRow, "access" | "beforeFirstPassword">, who: Archetype): Outcome | null {
+  const { access } = entry;
   if (access === "public") return null;
   if (who === "guest") return { status: 401, code: "UNAUTHENTICATED" };
   if (who === "suspended") return { status: 403, code: "ACCOUNT_SUSPENDED" };
+  // Before its first password a made account reaches only the routes marked for it (ADR 030), whatever its role.
+  if (who === "firstSignIn" && !entry.beforeFirstPassword) return { status: 403, code: "PASSWORD_CHANGE_REQUIRED" };
   if (ADMITTED[access].includes(who)) return null;
   return access === "verified" && who === "unverified" ? { status: 403, code: "EMAIL_NOT_VERIFIED" } : { status: 403, code: "FORBIDDEN" };
 }
 
 /** What one cell of the matrix expects. */
 export const expectedOutcome = (entry: MatrixRow, who: Archetype): Outcome =>
-  routeRefusal(entry.access, who) ?? entry.probe.passFor?.[who] ?? entry.probe.pass;
+  routeRefusal(entry, who) ?? entry.probe.passFor?.[who] ?? entry.probe.pass;
 
 /** The concrete path for a probe, with every `{param}` filled. */
 export function probePath(path: string, probe: Probe): string {

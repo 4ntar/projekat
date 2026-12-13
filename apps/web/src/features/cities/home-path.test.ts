@@ -10,6 +10,7 @@ const user: SessionUser = {
   emailVerified: true,
   primaryCitySlug: "sarajevo",
   hasPassword: true,
+  mustChangePassword: false,
 };
 const place = { institutionSlug: "opcina-centar", institutionName: "Općina Centar", citySlug: "sarajevo" };
 const citizen: Session = { user, memberships: [], workerMemberships: [], leadershipMemberships: [] };
@@ -43,5 +44,16 @@ describe("Each role starts in its own interface (Phase 15.1, ADR 029)", () => {
     expect(homeAfterSignIn(staff, "/prijavi")).toBe("/radni-prostor");
     expect(homeAfterSignIn(leader, "/sarajevo")).toBe("/radni-prostor/grad");
     expect(homeAfterSignIn(worker, "/radni-prostorx")).toBe("/zadaci");
+  });
+});
+
+describe("Worker accounts made by the municipality (Phase 15.3, ADR 030)", () => {
+  it("T-WACC-09 an account that must still choose its own password starts on that step, whatever ?next= says", () => {
+    const made: Session = { ...worker, user: { ...user, emailVerified: false, mustChangePassword: true } };
+    expect(homePathFor(made)).toBe("/prva-prijava");
+    expect(homeAfterSignIn(made, null)).toBe("/prva-prijava");
+    expect(homeAfterSignIn(made, "/zadaci/abc")).toBe("/prva-prijava");
+    // Afterwards it is an ordinary worker's account.
+    expect(homePathFor({ ...made, user: { ...made.user!, mustChangePassword: false } })).toBe("/zadaci");
   });
 });

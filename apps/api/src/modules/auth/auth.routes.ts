@@ -1,5 +1,6 @@
 import {
   completeGoogleSignupBodySchema,
+  firstPasswordBodySchema,
   forgotPasswordBodySchema,
   googleSignupInfoSchema,
   loginBodySchema,
@@ -180,6 +181,22 @@ export function authRoutes(deps: AppDeps) {
       request: { body: resetPasswordBodySchema },
       responses: { 200: { description: "Password changed", schema: sessionResponseSchema }, ...problems(400, 403) },
       handler: async ({ req, res, body }) => ({ body: { data: await auth.resetPassword(req, res, body.token, body.newPassword) } }),
+    }),
+    defineRoute({
+      method: "post",
+      path: "/auth/first-password",
+      summary: "First sign-in of an account an institution made: choose own password and accept the terms (ADR 030)",
+      description:
+        "The only route besides the session and sign-out that answers an account with `mustChangePassword`. Other sessions of the account end. 409 once the account has its own password; 403 `TEMPORARY_PASSWORD_EXPIRED` after the temporary password's 7 days.",
+      tags: TAGS,
+      auth: "user",
+      beforeFirstPassword: true,
+      request: { body: firstPasswordBodySchema },
+      responses: { 200: { description: "Own password set; the account works normally", schema: sessionResponseSchema }, ...problems(400, 401, 403, 409) },
+      handler: async ({ req, res, actor, body }) => {
+        res.setHeader("Cache-Control", "private, no-store");
+        return { body: { data: await auth.firstPassword(req, res, actor!, body) } };
+      },
     }),
   ];
 }

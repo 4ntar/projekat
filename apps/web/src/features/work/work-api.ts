@@ -10,6 +10,8 @@ import type {
   ReportWorkTasks,
   ReturnWorkTaskBody,
   SubmitWorkTaskBody,
+  WorkerAccountBody,
+  WorkerAccountCredentials,
   WorkerInvitation,
   WorkerInvitationPreview,
   WorkTask,
@@ -134,6 +136,30 @@ export function useRevokeInvitation(slug: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (invitationId: string) => api<void>(`/institutions/${slug}/worker-invitations/${invitationId}`, { method: "DELETE" }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: workKeys.workers(slug) }),
+  });
+}
+
+/**
+ * „Napravi račun" (ADR 030). The answer holds the temporary password: the page shows it once and keeps it only in
+ * component state, never in the query cache.
+ */
+export function useCreateWorkerAccount(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WorkerAccountBody) =>
+      api<{ data: WorkerAccountCredentials }>(`/institutions/${slug}/worker-accounts`, { method: "POST", body }).then((r) => r.data),
+    // The report sheet's list of workers a task can go to changes too.
+    onSuccess: () => void qc.invalidateQueries({ queryKey: workKeys.all }),
+  });
+}
+
+/** A new temporary password for a made account that awaits its first sign-in (ADR 030). */
+export function useNewTemporaryPassword(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (membershipId: string) =>
+      api<{ data: WorkerAccountCredentials }>(`/institutions/${slug}/workers/${membershipId}/temporary-password`, { method: "POST" }).then((r) => r.data),
     onSettled: () => void qc.invalidateQueries({ queryKey: workKeys.workers(slug) }),
   });
 }

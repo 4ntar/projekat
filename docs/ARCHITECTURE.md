@@ -147,8 +147,8 @@ L = likelihood, I = impact (L/M/H).
 | Guest | — | Public read | Cannot report, vote, comment or flag |
 | Citizen | Registration | Own resources | `User.role = CITIZEN` |
 | Institution staff — `OFFICER` | Super Admin grants an `InstitutionMembership` | The institution's **city** | This is the spec's "Municipal Officer" |
-| Institution staff — `INSTITUTION_ADMIN` | Super Admin | Own institution's profile, departments, and (P1) members; invites and removes the institution's field workers (ADR 026) | Cannot grant platform roles |
-| Field worker — `WORKER` (Phase 14.4) | Accepts an e-mail invitation from an `INSTITUTION_ADMIN` of the institution, or a Super Admin grants it | Own tasks only: the task's report, photos and location, and sending completion photos | **No staff authority** (ADR 026): no workspace, status changes, assignment, official answers or invitations |
+| Institution staff — `INSTITUTION_ADMIN` | Super Admin | Own institution's profile, departments, and (P1) members; adds the institution's field workers (an e-mail invitation, ADR 026, or an account it makes, ADR 030) and removes them | Cannot grant platform roles |
+| Field worker — `WORKER` (Phase 14.4) | Accepts an e-mail invitation from an `INSTITUTION_ADMIN` of the institution, gets an account that admin makes (ADR 030), or a Super Admin grants it | Own tasks only: the task's report, photos and location, and sending completion photos | **No staff authority** (ADR 026): no workspace, status changes, assignment, official answers or invitations |
 | Moderator | Super Admin sets `User.role = MODERATOR` | Global, content only | Cannot change lifecycle status |
 | Super Admin | Bootstrap CLI or another Super Admin | Platform | Cannot edit or delete audit logs, cannot change their own role, and the last Super Admin cannot be demoted |
 
@@ -1069,6 +1069,28 @@ Not in CI yet: the Playwright suite (it runs locally against the installed Chrom
 - Data written before the rule (votes or comments by accounts that are now staff) stays as it is.
 - Tests: T-ROLE-01 to T-ROLE-06 (`apps/api/test/roles.int.test.ts`), T-ROLE-07 and T-ROLE-08 (`apps/web/src/features/cities/home-path.test.ts`); the authorization matrix expects `INSTITUTION_ACCOUNT` for the officer, worker and leader archetypes where the probe reaches the rule.
 - No new route, table or dependency.
+
+### ADR 030: Worker accounts made by the municipality (2026-12-13)
+
+**Context.** Q25 (2026-12-13): a municipality gives a field worker access both ways. The invitation of ADR 026 needs the worker to read e-mail, register and verify the address first. Many crews work only from a phone and have never had an account, so the municipality may also make the account itself.
+
+**Decision.**
+
+- **Making the account.** An institution's admin (`INSTITUTION_ADMIN`) uses „Terenski rad" → „Dodaj radnika" → „Napravi račun": name and e-mail. `POST /institutions/:slug/worker-accounts` creates the user (`provisioned_by_institution_id` = the institution, the institution's city as primary city) and the `WORKER` membership in one transaction, withdraws open invitations to that address and answers once with a temporary password (`Cache-Control: private, no-store`). The password is never stored in clear, logged, put in a URL or sent by e-mail: the admin gives it to the worker in person. The web app keeps it only in the dialog's state („Kopiraj", shown once). Audit `worker.account_created` (no password in the metadata).
+- **The temporary password.** Twelve characters from an alphabet without look-alikes (no `i l o 0 1`), in groups of four (`k7mp-x3qa-9vtr`, about 59 bits, `temporaryPassword` in `core/auth/password.ts`), hashed with Argon2id like any password and valid for 7 days (`users.temporary_password_expires_at`, `TEMPORARY_PASSWORD_TTL_DAYS`).
+- **Before the first password** (`users.must_change_password`) a session reaches only the session, sign-out and the first-password step: every other route answers 403 `PASSWORD_CHANGE_REQUIRED` (the auth guard; a route opts in with `beforeFirstPassword: true`, today only `POST /auth/first-password`). The web app sends every page to `/prva-prijava` except the terms and the privacy policy. Signing in after the 7 days answers 403 `TEMPORARY_PASSWORD_EXPIRED`, and only after the password was right, so the answer tells nothing to someone without it. „Zaboravljena lozinka" sends nothing to such an account.
+- **`/prva-prijava`.** The worker chooses a password (the normal policy, not the temporary one) and accepts the terms: `POST /auth/first-password` sets both in one statement guarded by `must_change_password`, ends the account's other sessions and keeps this one (audit `user.first_password_set`). The terms are accepted by the worker, never by the admin: `users.terms_version` and `terms_accepted_at` stay null until this step (`users_terms_ck`), and `users_temporary_password_ck` ties the flag to its expiry and to a password hash.
+- **A new temporary password** (`POST /institutions/:slug/workers/:membershipId/temporary-password`, „Nova privremena lozinka") only for an account this institution made and only while the worker has not chosen their own. It ends the account's sessions. Afterwards the password is the worker's: the admin never resets it, and „Zaboravljena lozinka" does it by e-mail.
+- **An address that already has an account** is refused (409 `EMAIL_TAKEN`): the admin sends an invitation instead, so nobody's existing account is taken over.
+- **Removing the worker** works as in ADR 026. An account this institution made that never got past its first sign-in is deleted with the membership (anonymised as in account deletion), so the address can be used again. An account that is in use stays the person's own.
+- The account is an institution's account (ADR 029). Its e-mail address is not verified by being made (the admin typed it). A password reset by e-mail later proves it, and a worker needs no verified address for the task flow.
+
+**Consequences.**
+
+- CLAUDE.md rule 4: the `WORKER` role is granted by an invitation the invitee accepts or by an account the institution's admin makes.
+- The authorization matrix gets rows for the two new routes and the first-password route, and a `firstSignIn` archetype (a made account before its first password): every route without `beforeFirstPassword` must refuse it with `PASSWORD_CHANGE_REQUIRED`, and the completeness test checks the flag against the rows. Tests T-WACC-01 to T-WACC-09 and T-WACC-E2E-01.
+- `npm run accounts:test` adds a test worker of Općinske službe — Centar, past the first sign-in.
+- Not built: QR codes for handing over the password, and an admin resetting a password the worker has already chosen.
 
 ## 16. Open questions for the owner
 

@@ -42,6 +42,11 @@ export interface RouteSpec<PS extends Schema = Schema, QS extends Schema = Schem
   description?: string;
   tags: string[];
   auth: AuthRequirement;
+  /**
+   * Answers an account that must still choose its own password (ADR 030). Only the first-password step sets it;
+   * the session and sign-out are public routes, which the guard never stops.
+   */
+  beforeFirstPassword?: true;
   /** Extra middlewares run after auth and before validation (rate limiters, multer). */
   middlewares?: RequestHandler[];
   request?: {
@@ -75,7 +80,7 @@ function parsePart<S extends Schema>(schema: S, value: unknown, prefix: string |
 }
 
 export interface MountOptions {
-  authGuard: (requirement: AuthRequirement) => RequestHandler;
+  authGuard: (requirement: AuthRequirement, options?: { beforeFirstPassword?: boolean }) => RequestHandler;
   /** In development/test, response bodies are checked against the declared schema. */
   validateResponses?: "off" | "warn" | "throw";
   onResponseMismatch?: (route: AnyRoute, status: number, error: z.ZodError) => void;
@@ -121,7 +126,7 @@ export function mountRoutes(router: Router, routes: readonly AnyRoute[], options
 
     router[route.method](
       toExpressPath(route.path),
-      options.authGuard(route.auth),
+      options.authGuard(route.auth, { beforeFirstPassword: route.beforeFirstPassword === true }),
       ...(route.middlewares ?? []),
       handler,
     );

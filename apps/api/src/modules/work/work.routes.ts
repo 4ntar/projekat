@@ -10,6 +10,8 @@ import {
   reportWorkTasksSchema,
   returnWorkTaskBodySchema,
   submitWorkTaskBodySchema,
+  workerAccountBodySchema,
+  workerAccountCredentialsSchema,
   workerInvitationAcceptedSchema,
   workerInvitationBodySchema,
   workerInvitationPreviewSchema,
@@ -64,6 +66,38 @@ export function workRoutes(deps: ResolvedAppDeps) {
       },
     }),
     defineRoute({
+      method: "post",
+      path: "/institutions/{slug}/worker-accounts",
+      summary: "Make a field worker's account with a temporary password (institution admin, ADR 030)",
+      description:
+        "The temporary password is in this response only (`Cache-Control: no-store`) and works for 7 days, until the worker chooses their own at the first sign-in. 409 `EMAIL_TAKEN` when the address already has an account: invite it instead. An open invitation to the same address is withdrawn.",
+      tags: TAGS,
+      auth: "staff",
+      middlewares: [deps.rateLimits.middleware("workerInvite", (req) => req.res?.locals.actor?.userId)],
+      request: { params: slugParams, body: workerAccountBodySchema },
+      responses: { 201: { description: "Account made", schema: envelope(workerAccountCredentialsSchema) }, ...problems(400, 401, 403, 404, 409, 429) },
+      handler: async (ctx) => {
+        privateResponse(ctx.res);
+        return { status: 201, body: { data: await svc.createAccount(ctx.actor!, ctx.params.slug, ctx.body, meta(ctx)) } };
+      },
+    }),
+    defineRoute({
+      method: "post",
+      path: "/institutions/{slug}/workers/{membershipId}/temporary-password",
+      summary: "A new temporary password for a made account that awaits its first sign-in (institution admin, ADR 030)",
+      description:
+        "Only for an account this institution made (404 otherwise), and only until the worker has chosen their own password (409 after). The old temporary password and the account's sessions end.",
+      tags: TAGS,
+      auth: "staff",
+      middlewares: [deps.rateLimits.middleware("workerInvite", (req) => req.res?.locals.actor?.userId)],
+      request: { params: slugParams.extend({ membershipId: z.uuid() }) },
+      responses: { 200: { description: "New temporary password", schema: envelope(workerAccountCredentialsSchema) }, ...problems(401, 403, 404, 409, 429) },
+      handler: async (ctx) => {
+        privateResponse(ctx.res);
+        return { body: { data: await svc.newTemporaryPassword(ctx.actor!, ctx.params.slug, ctx.params.membershipId, meta(ctx)) } };
+      },
+    }),
+    defineRoute({
       method: "delete",
       path: "/institutions/{slug}/worker-invitations/{invitationId}",
       summary: "Withdraw an open invitation (institution admin)",
@@ -80,6 +114,7 @@ export function workRoutes(deps: ResolvedAppDeps) {
       method: "delete",
       path: "/institutions/{slug}/workers/{membershipId}",
       summary: "Remove a field worker (institution admin); their active tasks are cancelled and go back to the officers",
+      description: "A made account that has never been used (ADR 030) is deleted with its membership.",
       tags: TAGS,
       auth: "staff",
       request: { params: slugParams.extend({ membershipId: z.uuid() }) },

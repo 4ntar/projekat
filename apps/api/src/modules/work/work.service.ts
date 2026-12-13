@@ -2,6 +2,7 @@
 // An institution admin invites workers by e-mail; officers of the report's assigned institution give them tasks;
 // the worker sends one to three photos of the finished work; an officer approves it (the report is resolved
 // through the normal lifecycle, the photos join the „Riješeno" entry) or sends it back with a note.
+// Since Phase 15.3 (ADR 030) the admin can also make the worker's account, with a temporary password.
 import {
   ACTIVE_WORK_TASK_STATES,
   canReviewWorkTask,
@@ -10,6 +11,7 @@ import {
   LIMITS,
   reportAcceptsWork,
   STAFF_MEMBERSHIP_ROLES,
+  TEMPORARY_PASSWORD_TTL_DAYS,
   WORKER_INVITATION_TTL_DAYS,
   workStartsProgress,
   type ApproveWorkTaskBody,
@@ -21,6 +23,8 @@ import {
   type ReportWorkTasks,
   type ReturnWorkTaskBody,
   type SubmitWorkTaskBody,
+  type WorkerAccountBody,
+  type WorkerAccountCredentials,
   type WorkerInvitation,
   type WorkerInvitationBody,
   type WorkerInvitationPreview,
@@ -31,6 +35,8 @@ import {
 import type { AppDeps } from "../../app.ts";
 import type { Actor } from "../../core/auth/actor.ts";
 import { randomToken, sha256Hex } from "../../core/auth/crypto.ts";
+import { hashPassword, temporaryPassword } from "../../core/auth/password.ts";
+import { revokeAllSessions } from "../../core/auth/session.ts";
 import { reportPolicy, workPolicy } from "../../core/auth/policies.ts";
 import type { DbClient } from "../../core/db/database.ts";
 import { badRequest, conflict, forbidden, notFound, serviceUnavailable, unprocessable } from "../../core/errors/app-error.ts";
@@ -39,8 +45,10 @@ import { cleanUserText } from "../../core/text/user-text.ts";
 import { DAY_MS } from "../../core/time/clock.ts";
 import { Prisma } from "../../generated/prisma/client.ts";
 import { recordAudit } from "../audit/audit.ts";
+import { displayNameError } from "../auth/auth.service.ts";
 import { createLifecycleService } from "../lifecycle/lifecycle.service.ts";
 import { imageRowSelect, toImageRef } from "../media/media.service.ts";
+import { anonymizedUser, deleteAccountData } from "../users/anonymize.ts";
 import { cancelMembershipWorkTasks, cancelOneWorkTask } from "./work.cancel.ts";
 
 type Meta = { requestId: string; ip: string | undefined };
@@ -209,13 +217,17 @@ export function createWorkService(deps: AppDeps) {
     const [members, counts] = await Promise.all([
       db.institutionMembership.findMany({
         where: { institutionId, role: "WORKER", revokedAt: null, user: { status: "ACTIVE" } },
-        select: { id: true, grantedAt: true, user: { select: { displayName: true } } },
+        select: {
+          id: true,
+          grantedAt: true,
+          user: { select: { displayName: true, email: true, mustChangePassword: true, temporaryPasswordExpiresAt: true, provisionedByInstitutionId: true } },
+        },
       }),
       db.workTask.groupBy({ by: ["membershipId"], where: { institutionId, state: { in: ACTIVE } }, _count: { _all: true } }),
     ]);
     const active = new Map(counts.map((c) => [c.membershipId, c._count._all]));
     return members
-      .map((m) => ({ membershipId: m.id, displayName: m.user.displayName, joinedAt: m.grantedAt, activeTasks: active.get(m.id) ?? 0 }))
+      .map((m) => ({ membershipId: m.id, displayName: m.user.displayName, joinedAt: m.grantedAt, activeTasks: active.get(m.id) ?? 0, user: m.user }))
       .sort((a, b) => a.displayName.localeCompare(b.displayName, "bs"));
   }
 
@@ -245,7 +257,20 @@ export function createWorkService(deps: AppDeps) {
           : Promise.resolve([]),
       ]);
       return {
-        workers: workers.map((w) => ({ ...w, joinedAt: w.joinedAt.toISOString() })),
+        workers: workers.map(({ user, ...w }) => ({
+          ...w,
+          joinedAt: w.joinedAt.toISOString(),
+          // The sign-in address and the temporary password's state: only the admins of the institution that made it.
+          madeAccount:
+            canManage && user.provisionedByInstitutionId === inst.id
+              ? {
+                  email: user.email,
+                  awaitingFirstSignIn: user.mustChangePassword,
+                  temporaryPasswordExpiresAt: user.temporaryPasswordExpiresAt?.toISOString() ?? null,
+                  temporaryPasswordExpired: !!user.temporaryPasswordExpiresAt && user.temporaryPasswordExpiresAt <= now,
+                }
+              : null,
+        })),
         invitations: invitations.map((i) => ({
           id: i.id,
           email: i.email,
@@ -323,18 +348,128 @@ export function createWorkService(deps: AppDeps) {
       });
     },
 
+    /**
+     * ADR 030: the institution admin makes a field worker's account. The temporary password is answered once and
+     * kept only as its hash; an address that already has an account gets an invitation instead (409).
+     */
+    async createAccount(actor: Actor, slug: string, body: WorkerAccountBody, meta: Meta): Promise<WorkerAccountCredentials> {
+      const inst = await activeInstitution(slug);
+      if (!workPolicy.manageWorkers(actor, inst.id)) throw forbidden("Račune radnika pravi administrator institucije.");
+      const nameError = displayNameError(body.displayName);
+      if (nameError) throw badRequest("VALIDATION_FAILED", nameError, [{ path: "displayName", code: "reserved", message: nameError }]);
+      const taken = () => conflict("EMAIL_TAKEN", "Ova adresa već ima račun na MojGrad.ba. Pošalji joj pozivnicu.");
+      if (await db.user.findUnique({ where: { email: body.email }, select: { id: true } })) throw taken();
+      const password = temporaryPassword();
+      const passwordHash = await hashPassword(password);
+      const now = clock.now();
+      const expiresAt = new Date(now.getTime() + TEMPORARY_PASSWORD_TTL_DAYS * DAY_MS);
+      try {
+        const membershipId = await db.$transaction(async (tx) => {
+          const user = await tx.user.create({
+            data: {
+              email: body.email,
+              passwordHash,
+              displayName: body.displayName,
+              primaryCityId: inst.cityId,
+              mustChangePassword: true,
+              temporaryPasswordExpiresAt: expiresAt,
+              provisionedByInstitutionId: inst.id,
+            },
+            select: { id: true },
+          });
+          const membership = await tx.institutionMembership.create({
+            data: { userId: user.id, institutionId: inst.id, role: "WORKER", grantedById: actor.userId, grantedAt: now },
+            select: { id: true },
+          });
+          // An open invitation to the same address is not needed any more.
+          const { count: replaced } = await tx.workerInvitation.updateMany({
+            where: { institutionId: inst.id, email: body.email, acceptedAt: null, revokedAt: null },
+            data: { revokedAt: now, revokedById: actor.userId },
+          });
+          await recordAudit(tx, {
+            action: "worker.account_created",
+            entityType: "user",
+            entityId: user.id,
+            actor,
+            cityId: inst.cityId,
+            institutionId: inst.id,
+            metadata: { membershipId: membership.id, withdrewOpenInvitation: replaced > 0 },
+            requestId: meta.requestId,
+            ip: meta.ip,
+          });
+          return membership.id;
+        });
+        return { membershipId, displayName: body.displayName, email: body.email, temporaryPassword: password, expiresAt: expiresAt.toISOString() };
+      } catch (err) {
+        // Two admins (or tabs) making an account for one address: the unique e-mail decides.
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw taken();
+        throw err;
+      }
+    },
+
+    /**
+     * ADR 030: a new temporary password, only for an account this institution made and only until the worker has chosen
+     * their own. The old one and every session opened with it end.
+     */
+    async newTemporaryPassword(actor: Actor, slug: string, membershipId: string, meta: Meta): Promise<WorkerAccountCredentials> {
+      const inst = await activeInstitution(slug);
+      if (!workPolicy.manageWorkers(actor, inst.id)) throw forbidden("Privremenu lozinku daje administrator institucije.");
+      const member = await db.institutionMembership.findFirst({
+        where: { id: membershipId, institutionId: inst.id, role: "WORKER", revokedAt: null, user: { status: "ACTIVE", provisionedByInstitutionId: inst.id } },
+        select: { userId: true, user: { select: { displayName: true, email: true, mustChangePassword: true } } },
+      });
+      if (!member) throw notFound("Račun radnika nije pronađen.");
+      const ownPassword = () =>
+        conflict("CONFLICT", "Radnik je već izabrao svoju lozinku. Ako je zaboravi, novu postavlja sam preko „Zaboravljena lozinka\".");
+      if (!member.user.mustChangePassword) throw ownPassword();
+      const password = temporaryPassword();
+      const passwordHash = await hashPassword(password);
+      const now = clock.now();
+      const expiresAt = new Date(now.getTime() + TEMPORARY_PASSWORD_TTL_DAYS * DAY_MS);
+      await db.$transaction(async (tx) => {
+        const { count } = await tx.user.updateMany({ where: { id: member.userId, mustChangePassword: true }, data: { passwordHash, temporaryPasswordExpiresAt: expiresAt } });
+        if (!count) throw ownPassword();
+        await revokeAllSessions(tx, member.userId, "temporary_password", now);
+        await recordAudit(tx, {
+          action: "worker.temporary_password_reset",
+          entityType: "user",
+          entityId: member.userId,
+          actor,
+          cityId: inst.cityId,
+          institutionId: inst.id,
+          metadata: { membershipId },
+          requestId: meta.requestId,
+          ip: meta.ip,
+        });
+      });
+      return { membershipId, displayName: member.user.displayName, email: member.user.email, temporaryPassword: password, expiresAt: expiresAt.toISOString() };
+    },
+
     async revokeWorker(actor: Actor, slug: string, membershipId: string, meta: Meta): Promise<void> {
       const inst = await activeInstitution(slug);
       if (!workPolicy.manageWorkers(actor, inst.id)) throw forbidden("Radnike uklanja administrator institucije.");
       const now = clock.now();
+      const where = { id: membershipId, institutionId: inst.id, role: "WORKER" as const, revokedAt: null };
+      const target = await db.institutionMembership.findFirst({ where, select: { userId: true, user: { select: { mustChangePassword: true, provisionedByInstitutionId: true } } } });
+      if (!target) throw notFound("Radnik nije pronađen.");
+      // A made account nobody has used yet (ADR 030) goes with its membership: without it nobody could ever get it back.
+      const unused = target.user.mustChangePassword && target.user.provisionedByInstitutionId === inst.id;
+      const unusable = unused ? await hashPassword(randomToken()) : null;
       await db.$transaction(async (tx) => {
-        const { count } = await tx.institutionMembership.updateMany({
-          where: { id: membershipId, institutionId: inst.id, role: "WORKER", revokedAt: null },
-          data: { revokedAt: now, revokedById: actor.userId },
-        });
+        const { count } = await tx.institutionMembership.updateMany({ where, data: { revokedAt: now, revokedById: actor.userId } });
         if (!count) throw notFound("Radnik nije pronađen.");
         // Access ends with the membership (the actor is loaded per request); open work goes back to its officers.
         const cancelled = await cancelMembershipWorkTasks(tx, { membershipIds: [membershipId], reason: "WORKER_REVOKED", actor, now, meta });
+        // Checked again by the update itself: the worker may have chosen their own password a moment ago.
+        const deleted = unusable
+          ? (
+              await tx.user.updateMany({
+                where: { id: target.userId, mustChangePassword: true, provisionedByInstitutionId: inst.id, memberships: { none: { revokedAt: null } } },
+                data: anonymizedUser(target.userId, now, unusable),
+              })
+            ).count === 1
+          : false;
+        if (deleted) await deleteAccountData(tx, target.userId);
         await recordAudit(tx, {
           action: "worker.revoked",
           entityType: "membership",
@@ -342,7 +477,7 @@ export function createWorkService(deps: AppDeps) {
           actor,
           cityId: inst.cityId,
           institutionId: inst.id,
-          metadata: { cancelledTasks: cancelled.length },
+          metadata: { cancelledTasks: cancelled.length, unusedAccountDeleted: deleted },
           requestId: meta.requestId,
           ip: meta.ip,
         });

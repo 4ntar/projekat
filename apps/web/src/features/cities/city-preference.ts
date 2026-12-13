@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { roleHomePath, useSession, type Session } from "@/features/session/session";
+import { FIRST_PASSWORD_PATH, roleHomePath, useSession, type Session } from "@/features/session/session";
 import { citiesQuery } from "./cities-query";
 
 const STORAGE_KEY = "mg.city";
@@ -39,6 +39,8 @@ export function useCurrentCitySlug(): string | null {
  * city, else the last city chosen on this device, else the picker.
  */
 export function homePathFor(session: Pick<Session, "user" | "memberships" | "workerMemberships" | "leadershipMemberships"> | null): string {
+  // An account its institution made chooses its own password first (ADR 030).
+  if (session?.user?.mustChangePassword) return FIRST_PASSWORD_PATH;
   const own = roleHomePath(session);
   if (own) return own;
   const city = session?.user?.primaryCitySlug ?? readStoredCity();
@@ -50,7 +52,7 @@ const OWN_AREAS = ["/radni-prostor", "/zadaci", "/pozivnica", "/postavke", "/akt
 
 /** After sign-in: a same-site `?next=` (already checked by safeNext), unless it leads an institution's account out of its own interface. */
 export function homeAfterSignIn(session: Pick<Session, "user" | "memberships" | "workerMemberships" | "leadershipMemberships">, next: string | null): string {
-  if (!next) return homePathFor(session);
+  if (!next || session.user?.mustChangePassword) return homePathFor(session);
   if (!roleHomePath(session)) return next;
   const path = next.split(/[?#]/)[0]!;
   return OWN_AREAS.some((p) => path === p || path.startsWith(`${p}/`)) ? next : homePathFor(session);

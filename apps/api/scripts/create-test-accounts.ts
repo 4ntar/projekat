@@ -1,11 +1,12 @@
-// Two ready-made accounts in the local development database (owner request 2026-12-13), so both sides of
-// MojGrad.ba can be tried without waiting for an e-mail: a citizen of Sarajevo and the administrator of a
-// simulated municipality (Općinske službe — Centar). Both are verified and use the local demo password,
-// DEMO_PASSWORD in prisma/seed/data/people.ts, the same test value as every demo account.
+// Ready-made accounts in the local development database (owner request 2026-12-13), so every side of MojGrad.ba
+// can be tried without waiting for an e-mail: a citizen of Sarajevo, the administrator of a simulated municipality
+// (Općinske službe — Centar) and, since Phase 15.3, a field worker whose account that municipality made (ADR 030),
+// past its first sign-in. All are verified and use the local demo password, DEMO_PASSWORD in
+// prisma/seed/data/people.ts, the same test value as every demo account.
 //
 //   npm run accounts:test
 //
-// Safe to run again: it restores both accounts (password, verified e-mail, the membership). It refuses any
+// Safe to run again: it restores the accounts (password, verified e-mail, the memberships). It refuses any
 // database whose name does not end in _dev, so the test password never reaches a hosted database.
 // `npm run db:seed -- --fresh` empties the tables, these accounts included; run this again afterwards.
 import { TERMS_VERSION } from "@mojgrad/shared";
@@ -28,6 +29,8 @@ const MUNICIPALITY = {
   // The institution's administrator: everything an officer does, plus its field workers (ADR 026).
   role: "INSTITUTION_ADMIN",
 } as const;
+/** A field worker of the same municipality; its administrator made the account (ADR 030). */
+const WORKER = { email: "radnik@test.mojgrad.local", name: "Test Radnik" };
 
 async function main(): Promise<void> {
   const config = loadConfig({ ...process.env, LOG_LEVEL: "silent" });
@@ -50,16 +53,32 @@ async function main(): Promise<void> {
 
     const now = new Date();
     const passwordHash = await hashPassword(DEMO_PASSWORD);
-    const account = { passwordHash, role: "CITIZEN" as const, status: "ACTIVE" as const, suspendedUntil: null, suspensionReason: null, deletedAt: null };
+    const account = {
+      passwordHash,
+      role: "CITIZEN" as const,
+      status: "ACTIVE" as const,
+      suspendedUntil: null,
+      suspensionReason: null,
+      deletedAt: null,
+      // Past the first sign-in (ADR 030): the demo password is the account's own.
+      mustChangePassword: false,
+      temporaryPasswordExpiresAt: null,
+    };
     const fresh = { primaryCityId: city.id, emailVerifiedAt: now, termsVersion: TERMS_VERSION, termsAcceptedAt: now };
-    const upsert = (u: { email: string; name: string }) =>
-      db.user.upsert({
+    const upsert = async (u: { email: string; name: string }, extra: { provisionedByInstitutionId?: string } = {}) => {
+      // An account still at its first sign-in has no terms yet: they are recorded with the step it skips here.
+      await db.user.updateMany({
+        where: { email: u.email, termsAcceptedAt: null },
+        data: { termsVersion: TERMS_VERSION, termsAcceptedAt: now, mustChangePassword: false, temporaryPasswordExpiresAt: null },
+      });
+      return db.user.upsert({
         where: { email: u.email },
-        create: { email: u.email, displayName: u.name, ...account, ...fresh },
+        create: { email: u.email, displayName: u.name, ...account, ...fresh, ...extra },
         // Keeps what the person changed in the app (name, city), but restores the password and the verified e-mail.
         update: { ...account, emailVerifiedAt: now },
         select: { id: true },
       });
+    };
 
     await upsert(CITIZEN);
     const official = await upsert(MUNICIPALITY);
@@ -89,9 +108,29 @@ async function main(): Promise<void> {
       });
     }
 
+    // The worker: a WORKER membership in the same municipality, given by its administrator (ADR 026, ADR 030).
+    const worker = await upsert(WORKER, { provisionedByInstitutionId: institution.id });
+    const crew = await db.institutionMembership.findFirst({ where: { userId: worker.id, institutionId: institution.id, revokedAt: null }, select: { id: true, role: true } });
+    if (crew && crew.role !== "WORKER") throw new Error(`${WORKER.email} already has another role in ${institution.name}.`);
+    if (!crew) {
+      await db.$transaction(async (tx) => {
+        const row = await tx.institutionMembership.create({ data: { userId: worker.id, institutionId: institution.id, role: "WORKER", grantedById: official.id }, select: { id: true } });
+        await recordAudit(tx, {
+          action: "worker.account_created",
+          entityType: "user",
+          entityId: worker.id,
+          actorId: official.id,
+          cityId: institution.cityId,
+          institutionId: institution.id,
+          metadata: { membershipId: row.id, via: "cli" },
+        });
+      });
+    }
+
     console.log(`Test accounts ready in ${dbName} (password: DEMO_PASSWORD in apps/api/prisma/seed/data/people.ts):`);
     console.log(`  citizen of Sarajevo:  ${CITIZEN.email}`);
     console.log(`  municipality:         ${MUNICIPALITY.email} (administrator, ${institution.name})`);
+    console.log(`  field worker:         ${WORKER.email} (${institution.name}; the municipality made the account)`);
   } finally {
     await database.close();
   }

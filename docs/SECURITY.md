@@ -163,6 +163,19 @@ OpenID Connect authorization-code flow with PKCE, next to e-mail and password (b
 - **Accounts without a password:** sign-in with a password fails with the generic error (same timing); the password form in Settings is replaced by a note (a password can be set through „Zaboravljena lozinka", which proves the e-mail); account deletion needs only the typed confirmation and removes the linked identities; Super Admin step-ups that ask for a password are refused.
 - **Tests:** a local fake Google stands in for both endpoints (`apps/api/test/helpers/fake-google.ts`, `e2e/support/fake-google.mjs`), so no test reaches Google (T-OAUTH-01..11, T-OAUTH-E2E-01/02).
 
+### 3.8 Worker accounts made by an institution (Phase 15.3, ADR 030)
+
+An institution's admin may make a field worker's account instead of inviting them (Q25). The admin then knows a password for someone else's account for a while, so the design keeps that window short and narrow.
+
+- **The temporary password** is twelve characters from `abcdefghjkmnpqrstuvwxyz23456789` (no look-alikes) drawn with `crypto.randomInt`, in groups of four (about 59 bits). It is hashed with Argon2id like any password. It appears once, in the `201` answer (`Cache-Control: private, no-store`): never in a URL, a log line, the audit metadata, an e-mail or the query cache (the web app keeps it in the dialog's state only). It works for 7 days (`users.temporary_password_expires_at`).
+- **Nothing but the first step.** While `users.must_change_password` is set, the auth guard answers every route `403 PASSWORD_CHANGE_REQUIRED` after the suspension check, except the routes marked `beforeFirstPassword` (only `POST /auth/first-password`); the session and logout routes are public. The authorization matrix probes every route with such an account (the `firstSignIn` archetype).
+- **The first password** follows the normal policy and must differ from the temporary one. It is set with the terms in one statement guarded by `must_change_password = true`, so two tabs cannot both win; the account's other sessions end. The admin never accepts the terms for the worker: they stay null until this step (`users_terms_ck`).
+- **Expiry and sign-in.** After 7 days the sign-in answers `403 TEMPORARY_PASSWORD_EXPIRED`, and only after the password was verified, so the code tells nothing to someone who does not know it (an unknown password still gets the generic `401`). The admin can give a new temporary password while the worker has not chosen one; it ends the account's sessions. Once the worker has chosen a password, nobody but the worker changes it („Zaboravljena lozinka" proves the e-mail).
+- **No password reset by e-mail** is sent to an account still at its first sign-in (the address was typed by the admin and is not verified). `/forgot-password` still answers `202`.
+- **No takeover.** An address that already has an account is refused (`409 EMAIL_TAKEN`); the admin invites that person instead (ADR 026), and only the person can accept. `EMAIL_TAKEN` tells the admin that an address has an account; making accounts is limited to admins, 30 a day each (with invitations), and audited.
+- **Removal.** Removing the worker ends the membership as before; an account this institution made that never got past its first sign-in is anonymised with it (as in account deletion), so no unused account with a known password stays behind.
+- **Tests:** T-WACC-01..09, T-WACC-E2E-01, and the `firstSignIn` rows of the authorization matrix.
+
 ---
 
 ## 4. CSRF and CORS
@@ -363,12 +376,12 @@ Append-only table (`DATABASE_DESIGN.md` §4.7): enforced by trigger and by the a
 
 | Area | Actions |
 |---|---|
-| Auth / accounts | `user.registered`, `user.email_verified`, `user.password_changed`, `user.password_reset`, `user.deleted`, `user.suspended`, `user.unsuspended`, `user.role_changed`, `session.revoked_all` |
+| Auth / accounts | `user.registered`, `user.email_verified`, `user.password_changed`, `user.password_reset`, `user.first_password_set` (ADR 030), `user.deleted`, `user.suspended`, `user.unsuspended`, `user.role_changed`, `session.revoked_all` |
 | Institutions | `institution.created`, `institution.updated`, `institution.verification_changed`, `membership.granted`, `membership.updated`, `membership.revoked`, `department.created/updated` |
 | Reports | `report.created`, `report.edited`, `report.deleted_by_author`, `report.status_changed`, `report.triaged` (severity, category, unit, estimate), `report.assigned`, `report.unassigned`, `report.reopen_reviewed` |
 | Comments | `comment.official_posted`, `comment.official_edited` |
 | Moderation | `moderation.flag_resolved`, `moderation.content_hidden`, `moderation.content_restored`, `moderation.image_quarantined` |
-| Field work (Phase 14.4) | `worker.invited`, `worker.invitation_revoked`, `worker.joined`, `worker.revoked`, `work_task.created`, `work_task.submitted`, `work_task.returned`, `work_task.approved`, `work_task.cancelled` |
+| Field work (Phase 14.4) | `worker.invited`, `worker.invitation_revoked`, `worker.joined`, `worker.account_created` and `worker.temporary_password_reset` (Phase 15.3), `worker.revoked`, `work_task.created`, `work_task.submitted`, `work_task.returned`, `work_task.approved`, `work_task.cancelled` |
 | Platform | `city.created/updated`, `admin_unit.created/updated`, `category.created/updated`, `news_source.created/updated/permission_changed`, `config.changed` |
 
 ### 11.4 Monitoring (minimum viable)

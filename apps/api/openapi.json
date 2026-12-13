@@ -147,6 +147,9 @@
           },
           "hasPassword": {
             "type": "boolean"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -156,7 +159,8 @@
           "role",
           "emailVerified",
           "primaryCitySlug",
-          "hasPassword"
+          "hasPassword",
+          "mustChangePassword"
         ],
         "additionalProperties": false
       },
@@ -305,6 +309,27 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "FirstPasswordBody": {
+        "type": "object",
+        "properties": {
+          "newPassword": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128
+          },
+          "acceptTerms": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "newPassword",
+          "acceptTerms"
         ],
         "additionalProperties": false
       },
@@ -4238,13 +4263,45 @@
           "activeTasks": {
             "type": "integer",
             "minimum": 0
+          },
+          "madeAccount": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "awaitingFirstSignIn": {
+                "type": "boolean"
+              },
+              "temporaryPasswordExpiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "temporaryPasswordExpired": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "email",
+              "awaitingFirstSignIn",
+              "temporaryPasswordExpiresAt",
+              "temporaryPasswordExpired"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "membershipId",
           "displayName",
           "joinedAt",
-          "activeTasks"
+          "activeTasks",
+          "madeAccount"
         ],
         "additionalProperties": false
       },
@@ -4292,6 +4349,56 @@
           }
         },
         "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "WorkerAccountCredentials": {
+        "type": "object",
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "temporaryPassword": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "membershipId",
+          "displayName",
+          "email",
+          "temporaryPassword",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "WorkerAccountBody": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40,
+            "pattern": "^[\\p{L}\\p{M}\\p{N} .'\\-_]+$/u"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "displayName",
           "email"
         ],
         "additionalProperties": false
@@ -8835,6 +8942,81 @@
           },
           "403": {
             "description": "Not allowed (role, CSRF, origin, e-mail verification)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/first-password": {
+      "post": {
+        "summary": "First sign-in of an account an institution made: choose own password and accept the terms (ADR 030)",
+        "description": "The only route besides the session and sign-out that answers an account with `mustChangePassword`. Other sessions of the account end. 409 once the account has its own password; 403 `TEMPORARY_PASSWORD_EXPIRED` after the temporary password's 7 days.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstPasswordBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Own password set; the account works normally",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (Problem Details with field errors)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (role, CSRF, origin, e-mail verification)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14506,6 +14688,228 @@
         }
       }
     },
+    "/institutions/{slug}/worker-accounts": {
+      "post": {
+        "summary": "Make a field worker's account with a temporary password (institution admin, ADR 030)",
+        "description": "The temporary password is in this response only (`Cache-Control: no-store`) and works for 7 days, until the worker chooses their own at the first sign-in. 409 `EMAIL_TAKEN` when the address already has an account: invite it instead. An open invitation to the same address is withdrawn.",
+        "tags": [
+          "Field work"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerAccountBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerAccountCredentials"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (Problem Details with field errors)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (role, CSRF, origin, e-mail verification)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (Retry-After header)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/institutions/{slug}/workers/{membershipId}/temporary-password": {
+      "post": {
+        "summary": "A new temporary password for a made account that awaits its first sign-in (institution admin, ADR 030)",
+        "description": "Only for an account this institution made (404 otherwise), and only until the worker has chosen their own password (409 after). The old temporary password and the account's sessions end.",
+        "tags": [
+          "Field work"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "membershipId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "New temporary password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerAccountCredentials"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (role, CSRF, origin, e-mail verification)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (Retry-After header)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/institutions/{slug}/worker-invitations/{invitationId}": {
       "delete": {
         "summary": "Withdraw an open invitation (institution admin)",
@@ -14578,6 +14982,7 @@
     "/institutions/{slug}/workers/{membershipId}": {
       "delete": {
         "summary": "Remove a field worker (institution admin); their active tasks are cancelled and go back to the officers",
+        "description": "A made account that has never been used (ADR 030) is deleted with its membership.",
         "tags": [
           "Field work"
         ],

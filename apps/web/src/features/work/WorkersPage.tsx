@@ -1,11 +1,12 @@
 // `/radni-prostor/radnici` („Terenski rad", Phase 14.4): the field tasks of the officer's institutions in the
 // workspace city (work waiting for review first) and, per institution, its workers and open invitations.
-// Admins of an institution invite and remove workers; officers see them. A task opens the report sheet on
-// its „Teren" tab (`?prijava=`), where tasks are given, reviewed and cancelled.
-import type { WorkTask, WorkTaskState } from "@mojgrad/shared";
-import { workerInvitationBodySchema } from "@mojgrad/shared";
-import { ClipboardCheck, MailPlus, Send, Trash2, UserMinus, Users } from "lucide-react";
-import { useState } from "react";
+// Admins of an institution add workers (a made account with a temporary password, ADR 030, or an e-mail invitation)
+// and remove them; officers see them. A task opens the report sheet on its „Teren" tab (`?prijava=`), where tasks are
+// given, reviewed and cancelled.
+import type { Worker, WorkerAccountCredentials, WorkTask, WorkTaskState } from "@mojgrad/shared";
+import { workerAccountBodySchema, workerInvitationBodySchema } from "@mojgrad/shared";
+import { ClipboardCheck, Copy, KeyRound, MailPlus, Send, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { SimulationBadge } from "@/components/brand/SimulationBadge";
@@ -15,6 +16,7 @@ import { EmptyState } from "@/components/patterns/EmptyState";
 import { ErrorState } from "@/components/patterns/ErrorState";
 import { Segmented } from "@/components/patterns/Segmented";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ReportSheet } from "@/features/workspace/ReportSheet";
@@ -22,7 +24,16 @@ import { useWorkspaceCity, useWorkspaceContext } from "@/features/workspace/work
 import { isApiError } from "@/lib/api/client";
 import { formatDate, formatDateTime, formatRelative } from "@/lib/format";
 import { toast } from "@/lib/toast";
-import { useInstitutionWorkers, useInviteWorker, useRevokeInvitation, useRevokeWorker, useWorkspaceTasks } from "./work-api";
+import { cn } from "@/lib/utils";
+import {
+  useCreateWorkerAccount,
+  useInstitutionWorkers,
+  useInviteWorker,
+  useNewTemporaryPassword,
+  useRevokeInvitation,
+  useRevokeWorker,
+  useWorkspaceTasks,
+} from "./work-api";
 import { DueLine, WorkStatePill } from "./work-ui";
 import "@/i18n/areas/work";
 
@@ -52,15 +63,21 @@ function TaskRow({ task, now, onOpen }: { task: WorkTask; now: Date; onOpen: (n:
   );
 }
 
-function InviteForm({ slug }: { slug: string }) {
+/** The invitation form (14.4). `initialEmail` comes from „Napravi račun" when the address already had an account. */
+function InviteForm({ slug, initialEmail = "" }: { slug: string; initialEmail?: string }) {
   const { t } = useTranslation();
   const invite = useInviteWorker(slug);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState<string | null>(null);
   const valid = workerInvitationBodySchema.safeParse({ email }).success;
+  const send = useRef<HTMLButtonElement>(null);
+  // Handed over from „Napravi račun": the button that did it is gone, so focus lands on the next step.
+  useEffect(() => {
+    if (initialEmail) send.current?.focus();
+  }, [initialEmail]);
   return (
     <form
-      className="mt-5 rounded-3xl bg-ink-50 p-4"
+      className="mt-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!valid) return;
@@ -98,7 +115,7 @@ function InviteForm({ slug }: { slug: string }) {
           onChange={(e) => setEmail(e.target.value)}
           className="sm:flex-1 xl:flex-none"
         />
-        <Button type="submit" loading={invite.isPending} disabled={!valid}>
+        <Button ref={send} type="submit" loading={invite.isPending} disabled={!valid}>
           <Send aria-hidden="true" />
           {t("work.field.inviteSubmit")}
         </Button>
@@ -107,13 +124,210 @@ function InviteForm({ slug }: { slug: string }) {
   );
 }
 
-/** One institution's crew: workers (with their active tasks), open invitations and, for admins, the invite form. */
+/** „Napravi račun" (ADR 030): name and e-mail; the answer's temporary password goes to the dialog, shown once. */
+function AccountForm({
+  slug,
+  onCreated,
+  onInvite,
+}: {
+  slug: string;
+  onCreated: (made: WorkerAccountCredentials) => void;
+  /** The address already has an account: invite it instead (ADR 030). */
+  onInvite: (email: string) => void;
+}) {
+  const { t } = useTranslation();
+  const create = useCreateWorkerAccount(slug);
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [taken, setTaken] = useState<string | null>(null);
+  const valid = workerAccountBodySchema.safeParse({ displayName, email }).success;
+  return (
+    <form
+      className="mt-3 space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!valid) return;
+        setError(null);
+        setTaken(null);
+        create.mutate(
+          { displayName, email },
+          {
+            onSuccess: (made) => {
+              // The password lives on only in the dialog's state.
+              create.reset();
+              setDisplayName("");
+              setEmail("");
+              onCreated(made);
+            },
+            onError: (err) => {
+              setError((isApiError(err) && (err.fieldErrors[0]?.message ?? err.detail)) || t("forms.genericError"));
+              if (isApiError(err) && err.code === "EMAIL_TAKEN") setTaken(email);
+            },
+          },
+        );
+      }}
+    >
+      <p className="text-caption text-ink-600">{t("work.field.accountHint")}</p>
+      {error && <FormAlert>{error}</FormAlert>}
+      {taken && (
+        <Button type="button" variant="secondary" size="sm" onClick={() => onInvite(taken)}>
+          <MailPlus aria-hidden="true" />
+          {t("work.field.inviteInstead")}
+        </Button>
+      )}
+      <div>
+        <label htmlFor={`account-name-${slug}`} className="text-body-sm font-bold text-ink-900">
+          {t("work.field.accountName")}
+        </label>
+        <Input id={`account-name-${slug}`} autoComplete="off" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" />
+      </div>
+      <div>
+        <label htmlFor={`account-email-${slug}`} className="text-body-sm font-bold text-ink-900">
+          {t("work.field.accountEmail")}
+        </label>
+        <p id={`account-email-${slug}-hint`} className="mt-0.5 text-caption text-ink-600">
+          {t("work.field.accountEmailHint")}
+        </p>
+        <Input
+          id={`account-email-${slug}`}
+          aria-describedby={`account-email-${slug}-hint`}
+          type="email"
+          autoComplete="off"
+          inputMode="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="mt-1"
+        />
+      </div>
+      <Button type="submit" loading={create.isPending} disabled={!valid}>
+        <UserPlus aria-hidden="true" />
+        {t("work.field.accountSubmit")}
+      </Button>
+    </form>
+  );
+}
+
+type AddMode = "account" | "invite";
+
+/** „Dodaj radnika" (Phase 15.3): a made account with a temporary password (ADR 030) or an e-mail invitation (14.4). */
+function AddWorker({ slug, onCreated }: { slug: string; onCreated: (made: WorkerAccountCredentials) => void }) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<AddMode>("account");
+  const [handedOver, setHandedOver] = useState("");
+  return (
+    <section className="mt-5 rounded-3xl bg-ink-50 p-4" aria-labelledby={`add-${slug}`}>
+      <h3 id={`add-${slug}`} className="text-body font-bold text-ink-900">
+        {t("work.field.add")}
+      </h3>
+      {/* Chips wrap: side by side the two choices are wider than the card on a 320 px phone. */}
+      <Segmented
+        className="mt-2"
+        variant="chips"
+        label={t("work.field.addMode")}
+        value={mode}
+        options={[
+          { value: "account", label: t("work.field.modes.account") },
+          { value: "invite", label: t("work.field.modes.invite") },
+        ]}
+        onChange={(next) => {
+          setHandedOver("");
+          setMode(next);
+        }}
+      />
+      {mode === "account" ? (
+        <AccountForm
+          slug={slug}
+          onCreated={onCreated}
+          onInvite={(email) => {
+            setHandedOver(email);
+            setMode("invite");
+          }}
+        />
+      ) : (
+        <InviteForm key={handedOver} slug={slug} initialEmail={handedOver} />
+      )}
+    </section>
+  );
+}
+
+/** A made account's sign-in details, shown once (ADR 030): the admin gives them to the worker in person. */
+function CredentialsDialog({ credentials, onClose }: { credentials: { made: WorkerAccountCredentials; renewed: boolean } | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  const made = credentials?.made;
+  const canCopy = typeof navigator !== "undefined" && !!navigator.clipboard;
+  return (
+    <Dialog open={!!made} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        {made && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{credentials.renewed ? t("work.field.renewedTitle") : t("work.field.madeTitle")}</DialogTitle>
+              <DialogDescription>{t("work.field.credentialsText", { name: made.displayName })}</DialogDescription>
+            </DialogHeader>
+            <dl className="space-y-4 rounded-2xl bg-ink-50 p-4">
+              <div>
+                <dt className="text-caption font-bold text-ink-600">{t("work.field.signInEmail")}</dt>
+                <dd className="mt-0.5 text-body font-semibold break-all text-ink-900">{made.email}</dd>
+              </div>
+              <div>
+                <dt className="text-caption font-bold text-ink-600">{t("work.field.temporaryPassword")}</dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="font-mono text-h3 tracking-wide text-ink-900 select-all">{made.temporaryPassword}</span>
+                  {canCopy && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={t("work.field.copyLabel")}
+                      onClick={() =>
+                        void navigator.clipboard.writeText(made.temporaryPassword).then(
+                          () => toast.success(t("work.field.copied")),
+                          () => toast.error(t("work.field.copyFailed")),
+                        )
+                      }
+                    >
+                      <Copy aria-hidden="true" />
+                      {t("work.field.copy")}
+                    </Button>
+                  )}
+                </dd>
+              </div>
+            </dl>
+            <p className="text-body-sm text-ink-700">{t("work.field.validUntil", { date: formatDateTime(made.expiresAt) })}</p>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button>{t("work.field.done")}</Button>
+              </DialogClose>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A made account that awaits its first sign-in: until when its temporary password works (ADR 030). */
+function FirstSignInLine({ account }: { account: NonNullable<Worker["madeAccount"]> }) {
+  const { t } = useTranslation();
+  if (!account.awaitingFirstSignIn || !account.temporaryPasswordExpiresAt) return null;
+  return (
+    <span className={cn("block text-caption font-semibold", account.temporaryPasswordExpired ? "text-danger-fg" : "text-ink-700")}>
+      {account.temporaryPasswordExpired
+        ? t("work.field.temporaryExpired")
+        : t("work.field.awaitingFirstSignIn", { date: formatDateTime(account.temporaryPasswordExpiresAt) })}
+    </span>
+  );
+}
+
+/** One institution's crew: workers (with their active tasks), open invitations and, for admins, „Dodaj radnika". */
 function WorkersCard({ institution }: { institution: { slug: string; name: string; verification: string } }) {
   const { t } = useTranslation();
   const list = useInstitutionWorkers(institution.slug);
   const revokeWorker = useRevokeWorker(institution.slug);
   const revokeInvitation = useRevokeInvitation(institution.slug);
   const resend = useInviteWorker(institution.slug);
+  const renew = useNewTemporaryPassword(institution.slug);
+  const [credentials, setCredentials] = useState<{ made: WorkerAccountCredentials; renewed: boolean } | null>(null);
   const d = list.data;
   return (
     <section className="surface-card p-5 sm:p-6" aria-labelledby={`crew-${institution.slug}`}>
@@ -139,13 +353,33 @@ function WorkersCard({ institution }: { institution: { slug: string; name: strin
           ) : (
             <ul className="mt-3 divide-y divide-ink-100">
               {d.workers.map((w) => (
-                <li key={w.membershipId} className="flex items-center gap-3 py-3">
-                  <span className="min-w-0 flex-1">
+                <li key={w.membershipId} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+                  <span className="min-w-0 flex-[1_1_12rem]">
                     <span className="block truncate text-body-sm font-bold text-ink-900">{w.displayName}</span>
+                    {w.madeAccount && <span className="block truncate text-caption text-ink-600">{w.madeAccount.email}</span>}
                     <span className="block text-caption text-ink-600">
                       {t("work.field.joined", { date: formatDate(w.joinedAt) })} · {t("work.activeTasks", { count: w.activeTasks })}
                     </span>
+                    {w.madeAccount && <FirstSignInLine account={w.madeAccount} />}
                   </span>
+                  {d.canManage && w.madeAccount?.awaitingFirstSignIn && (
+                    <ConfirmDialog
+                      trigger={
+                        <Button variant="secondary" size="sm" aria-label={t("work.field.newPasswordLabel", { name: w.displayName })}>
+                          <KeyRound aria-hidden="true" />
+                          <span className="hidden sm:inline">{t("work.field.newPassword")}</span>
+                        </Button>
+                      }
+                      title={t("work.field.newPasswordTitle", { name: w.displayName })}
+                      description={t("work.field.newPasswordText")}
+                      confirmLabel={t("work.field.newPasswordConfirm")}
+                      onConfirm={async () => {
+                        const made = await renew.mutateAsync(w.membershipId);
+                        renew.reset();
+                        setCredentials({ made, renewed: true });
+                      }}
+                    />
+                  )}
                   {d.canManage && (
                     <ConfirmDialog
                       trigger={
@@ -155,7 +389,7 @@ function WorkersCard({ institution }: { institution: { slug: string; name: strin
                         </Button>
                       }
                       title={t("work.field.removeTitle", { name: w.displayName })}
-                      description={t("work.field.removeText")}
+                      description={w.madeAccount?.awaitingFirstSignIn ? t("work.field.removeUnusedText") : t("work.field.removeText")}
                       confirmLabel={t("work.field.remove")}
                       variant="danger"
                       onConfirm={async () => {
@@ -220,9 +454,10 @@ function WorkersCard({ institution }: { institution: { slug: string; name: strin
               </ul>
             </>
           )}
-          {d.canManage && <InviteForm slug={institution.slug} />}
+          {d.canManage && <AddWorker slug={institution.slug} onCreated={(made) => setCredentials({ made, renewed: false })} />}
         </>
       )}
+      <CredentialsDialog credentials={credentials} onClose={() => setCredentials(null)} />
     </section>
   );
 }

@@ -1,6 +1,7 @@
 // The table-driven authorization matrix (docs/TESTING.md §4.3): every /api/v1 route × actor archetype
 // (T-AUTHZ-MATRIX-01), the completeness check against the route registry (T-AUTHZ-MATRIX-02), citizen
-// writes that also need a verified e-mail (T-AUTHZ-MATRIX-03) and the cross-city suite (T-AUTHZ-CITY-*).
+// writes that also need a verified e-mail (T-AUTHZ-MATRIX-03) and the cross-city suite (T-AUTHZ-CITY-*). The archetype
+// `firstSignIn` is a made worker account before its first password (ADR 030): every other route refuses it (T-WACC-03).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Response } from "supertest";
 import { buildRoutes } from "../../src/routes.ts";
@@ -116,12 +117,19 @@ beforeAll(async () => {
     suspended: await createUser(db, { displayName: "Suspendovani" }),
     officer: await createUser(db, { displayName: "Službenik Sarajevo" }),
     worker: await createUser(db, { displayName: "Radnik Sarajevo" }),
+    firstSignIn: await createUser(db, { emailVerified: false, displayName: "Novi radnik Sarajevo" }),
     leader: await createUser(db, { displayName: "Gradonačelnica Sarajevo" }),
     moderator: await createUser(db, { role: "MODERATOR", displayName: "Moderatorka" }),
     superAdmin,
   };
   await createMembership(db, { userId: w.users.officer.id, institutionId: w.instSa.id, grantedById: superAdmin.id });
   await createMembership(db, { userId: w.users.worker.id, institutionId: w.instSa.id, grantedById: superAdmin.id, role: "WORKER" });
+  // As the institution's admin makes it (ADR 030): the fixture's password stands for the temporary one.
+  await createMembership(db, { userId: w.users.firstSignIn.id, institutionId: w.instSa.id, grantedById: superAdmin.id, role: "WORKER" });
+  await db.user.update({
+    where: { id: w.users.firstSignIn.id },
+    data: { mustChangePassword: true, temporaryPasswordExpiresAt: daysFromStart(7), provisionedByInstitutionId: w.instSa.id, termsVersion: null, termsAcceptedAt: null },
+  });
   await createMembership(db, { userId: w.users.leader.id, institutionId: w.instSa.id, grantedById: superAdmin.id, role: "LEADERSHIP" });
   w.officerTz = await createUser(db, { displayName: "Službenik Tuzla" });
   await createMembership(db, { userId: w.officerTz.id, institutionId: w.instTz.id, grantedById: superAdmin.id });
@@ -167,6 +175,10 @@ describe("T-AUTHZ-MATRIX-02 completeness", () => {
       .filter(([key, entry]) => registry.get(key) !== entry.access)
       .map(([key, entry]) => `${key}: route says ${registry.get(key)}, matrix says ${entry.access}`);
     expect(differing, "access levels that differ").toEqual([]);
+    // What a made account may reach before its first password (ADR 030) is written here on purpose too.
+    const openRoutes = routes.filter((r) => r.beforeFirstPassword).map((r) => `${r.method.toUpperCase()} ${r.path}`);
+    const openRows = Object.entries(MATRIX).filter(([, entry]) => entry.beforeFirstPassword).map(([key]) => key);
+    expect(openRoutes.sort(), "routes open before the first password").toEqual(openRows.sort());
   });
 });
 

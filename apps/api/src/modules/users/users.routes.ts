@@ -23,6 +23,7 @@ import { mediaUrl } from "../../core/storage/urls.ts";
 import { recordAudit } from "../audit/audit.ts";
 import { cancelMembershipWorkTasks } from "../work/work.cancel.ts";
 import { displayNameError } from "../auth/auth.service.ts";
+import { anonymizedUser, deleteAccountData } from "./anonymize.ts";
 import { loadProfileFacts } from "./profile-facts.ts";
 
 const TAGS = ["Users"];
@@ -217,28 +218,8 @@ export function usersRoutes(deps: AppDeps) {
         const now = clock.now();
         const unusable = await hashPassword(randomToken());
         await db.$transaction(async (tx) => {
-          await tx.userIdentity.deleteMany({ where: { userId: a.userId } });
-          await tx.user.update({
-            where: { id: a.userId },
-            data: {
-              email: `deleted+${a.userId}@deleted.invalid`,
-              displayName: "Bivši korisnik",
-              passwordHash: unusable,
-              avatarKey: null,
-              primaryCityId: null,
-              isProfilePublic: false,
-              status: "DELETED",
-              deletedAt: now,
-            },
-          });
-          await tx.session.deleteMany({ where: { userId: a.userId } });
-          await tx.authToken.deleteMany({ where: { userId: a.userId } });
-          await tx.notification.deleteMany({ where: { userId: a.userId } });
-          await tx.notificationPreference.deleteMany({ where: { userId: a.userId } });
-          await tx.pushSubscription.deleteMany({ where: { userId: a.userId } });
-          await tx.pushPreference.deleteMany({ where: { userId: a.userId } });
-          await tx.savedReport.deleteMany({ where: { userId: a.userId } });
-          await tx.reportFollower.deleteMany({ where: { userId: a.userId } });
+          await tx.user.update({ where: { id: a.userId }, data: anonymizedUser(a.userId, now, unusable) });
+          await deleteAccountData(tx, a.userId);
           // A field worker's open tasks go back to the officers who gave them (ADR 026).
           const workerMemberships = await tx.institutionMembership.findMany({ where: { userId: a.userId, role: "WORKER", revokedAt: null }, select: { id: true } });
           await cancelMembershipWorkTasks(tx, { membershipIds: workerMemberships.map((m) => m.id), reason: "WORKER_REVOKED", actor: a, now, meta: { requestId: res.locals.requestId, ip: req.ip } });

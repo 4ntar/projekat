@@ -1,5 +1,5 @@
 // Bosnian strings for field work (Phase 14.4): the worker's pages, the invitation page, the workspace's
-// „Terenski rad" page and the report sheet's „Teren" tab.
+// „Terenski rad" page and the report sheet's „Teren" tab; since Phase 15.3 also made accounts and their first sign-in.
 // They load with the code that imports this module, not with the app's entry (docs/PERFORMANCE.md §1).
 // Every file that uses "work.*" keys imports this module (src/i18n/areas.test.ts).
 import { addStrings } from "@/i18n/strings";
@@ -89,14 +89,43 @@ export const work = {
     worker: "Radnik: {{name}}",
     workers: "Radnici",
     noWorkers: "Još nema terenskih radnika",
-    noWorkersAdmin: "Pozovi radnika e-mailom. Kad prihvati poziv, službenici mu mogu davati zadatke.",
-    noWorkersOfficer: "Radnike poziva administrator institucije.",
+    noWorkersAdmin: "Napravi radniku račun ili ga pozovi e-mailom. Službenici mu onda mogu davati zadatke.",
+    noWorkersOfficer: "Radnike dodaje administrator institucije.",
     joined: "U ekipi od {{date}}",
     remove: "Ukloni",
     removeLabel: "Ukloni radnika {{name}}",
     removeTitle: "Ukloniti radnika {{name}}?",
     removeText: "Odmah gubi pristup zadacima. Aktivni zadaci se otkazuju, a službenici koji su ih dali dobiju obavijest.",
+    removeUnusedText: "Radnik se još nije prijavio, pa se račun briše zajedno s članstvom. Adresu možeš kasnije opet koristiti.",
     removed: "Radnik je uklonjen",
+    // „Dodaj radnika" (Phase 15.3, ADR 030): a made account or an invitation.
+    add: "Dodaj radnika",
+    addMode: "Kako dodaješ radnika",
+    modes: { account: "Napravi račun", invite: "Pošalji pozivnicu" },
+    accountHint: "Za radnika bez računa. Privremenu lozinku mu daješ lično. Vrijedi 7 dana, a pri prvoj prijavi radnik bira svoju.",
+    accountName: "Ime i prezime radnika",
+    accountEmail: "E-mail adresa radnika",
+    accountEmailHint: "S ovom adresom se radnik prijavljuje. Na nju ne šaljemo ništa.",
+    accountSubmit: "Napravi račun",
+    inviteInstead: "Pošalji pozivnicu na ovu adresu",
+    madeTitle: "Račun je napravljen",
+    renewedTitle: "Nova privremena lozinka",
+    credentialsText: "Daj ove podatke radniku {{name}} lično. Privremena lozinka se više neće prikazati.",
+    signInEmail: "E-mail za prijavu",
+    temporaryPassword: "Privremena lozinka",
+    copy: "Kopiraj",
+    copyLabel: "Kopiraj privremenu lozinku",
+    copied: "Lozinka je kopirana",
+    copyFailed: "Kopiranje nije uspjelo. Označi lozinku i kopiraj je ručno.",
+    validUntil: "Vrijedi do {{date}}. Pri prvoj prijavi radnik bira svoju lozinku i prihvata uslove korištenja.",
+    done: "Gotovo",
+    awaitingFirstSignIn: "Čeka prvu prijavu · lozinka vrijedi do {{date}}",
+    temporaryExpired: "Privremena lozinka je istekla",
+    newPassword: "Nova lozinka",
+    newPasswordLabel: "Nova privremena lozinka za radnika {{name}}",
+    newPasswordTitle: "Nova privremena lozinka za radnika {{name}}?",
+    newPasswordText: "Stara privremena lozinka prestaje važiti, a radnik se odjavljuje sa svih uređaja.",
+    newPasswordConfirm: "Napravi novu",
     invite: "Pozovi radnika",
     inviteLabel: "E-mail adresa radnika",
     inviteHint: "Poziv važi 7 dana. Radnik ga prihvata nalogom s ovom adresom.",
@@ -111,6 +140,21 @@ export const work = {
     revokeTitle: "Povući poziv za {{email}}?",
     revokeText: "Link iz e-maila prestaje važiti. Novi poziv možeš poslati kad god zatreba.",
     revoked: "Poziv je povučen",
+  },
+
+  /** `/prva-prijava` (ADR 030): a made account chooses its own password and accepts the terms. */
+  firstSignIn: {
+    title: "Izaberi svoju lozinku",
+    subtitle: "Račun ti je napravila institucija „{{institution}}”. Prije prvog zadatka izaberi lozinku koju znaš samo ti i prihvati uslove korištenja.",
+    subtitlePlain: "Prije prvog zadatka izaberi lozinku koju znaš samo ti i prihvati uslove korištenja.",
+    newPassword: "Nova lozinka",
+    confirm: "Ponovi lozinku",
+    mismatch: "Lozinke se ne podudaraju.",
+    submit: "Sačuvaj i nastavi",
+    done: "Lozinka je sačuvana. Sve je spremno.",
+    failed: "Lozinka nije sačuvana. Pokušaj ponovo.",
+    notYou: "Nije tvoj račun?",
+    signOut: "Odjavi se",
   },
 
   sheet: {

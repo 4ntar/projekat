@@ -225,71 +225,80 @@ enum InitiativeStatus {
 // ───────────────────────── identity & access ─────────────────────────
 
 model User {
-  id               String     @id @default(uuid(7)) @db.Uuid
-  email            String     @unique @db.VarChar(254)
+  id                         String     @id @default(uuid(7)) @db.Uuid
+  email                      String     @unique @db.VarChar(254)
   /// Null for accounts that only sign in with Google (docs/SECURITY.md §3.7).
-  passwordHash     String?    @map("password_hash")
-  displayName      String     @map("display_name") @db.VarChar(40)
-  avatarKey        String?    @map("avatar_key")
-  primaryCityId    String?    @map("primary_city_id") @db.Uuid
-  role             UserRole   @default(CITIZEN)
-  status           UserStatus @default(ACTIVE)
-  suspendedUntil   DateTime?  @map("suspended_until") @db.Timestamptz(3)
-  suspensionReason String?    @map("suspension_reason") @db.VarChar(500)
-  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(3)
-  locale           String     @default("bs") @db.VarChar(10)
-  isProfilePublic  Boolean    @default(true) @map("is_profile_public")
-  termsVersion     String     @map("terms_version") @db.VarChar(20)
-  termsAcceptedAt  DateTime   @map("terms_accepted_at") @db.Timestamptz(3)
-  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(3)
-  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
-  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  passwordHash               String?    @map("password_hash")
+  displayName                String     @map("display_name") @db.VarChar(40)
+  avatarKey                  String?    @map("avatar_key")
+  primaryCityId              String?    @map("primary_city_id") @db.Uuid
+  role                       UserRole   @default(CITIZEN)
+  status                     UserStatus @default(ACTIVE)
+  suspendedUntil             DateTime?  @map("suspended_until") @db.Timestamptz(3)
+  suspensionReason           String?    @map("suspension_reason") @db.VarChar(500)
+  emailVerifiedAt            DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  locale                     String     @default("bs") @db.VarChar(10)
+  isProfilePublic            Boolean    @default(true) @map("is_profile_public")
+  /// Null only while an account an institution made awaits its first sign-in (ADR 030; CHECK users_terms_ck).
+  termsVersion               String?    @map("terms_version") @db.VarChar(20)
+  termsAcceptedAt            DateTime?  @map("terms_accepted_at") @db.Timestamptz(3)
+  /// An account an institution made (ADR 030) that has not chosen its own password and accepted the terms yet.
+  mustChangePassword         Boolean    @default(false) @map("must_change_password")
+  /// Until when the temporary password works; set exactly while must_change_password (CHECK users_temporary_password_ck).
+  temporaryPasswordExpiresAt DateTime?  @map("temporary_password_expires_at") @db.Timestamptz(3)
+  /// The institution whose admin made the account (ADR 030); null for accounts people made themselves.
+  provisionedByInstitutionId String?    @map("provisioned_by_institution_id") @db.Uuid
+  lastLoginAt                DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  deletedAt                  DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  createdAt                  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  primaryCity             City?                    @relation(fields: [primaryCityId], references: [id], onDelete: SetNull)
-  sessions                Session[]
-  authTokens              AuthToken[]
-  identities              UserIdentity[]
-  memberships             InstitutionMembership[]  @relation("MembershipUser")
-  membershipsGranted      InstitutionMembership[]  @relation("MembershipGrantedBy")
-  membershipsRevoked      InstitutionMembership[]  @relation("MembershipRevokedBy")
-  institutionsVerified    Institution[]            @relation("InstitutionVerifiedBy")
-  reports                 Report[]                 @relation("ReportAuthor")
-  reportsHidden           Report[]                 @relation("ReportHiddenBy")
-  reportImages            ReportImage[]
-  votes                   ReportVote[]
-  comments                ReportComment[]          @relation("CommentAuthor")
-  commentsHidden          ReportComment[]          @relation("CommentHiddenBy")
-  statusChanges           ReportStatusHistory[]
-  assignmentsMade         ReportAssignment[]       @relation("AssignmentAssignedBy")
-  assignmentsEnded        ReportAssignment[]       @relation("AssignmentEndedBy")
-  savedReports            SavedReport[]
-  followedReports         ReportFollower[]
-  feedbackGiven           ResolutionFeedback[]     @relation("FeedbackUser")
-  feedbackReviewed        ResolutionFeedback[]     @relation("FeedbackReviewer")
-  notifications           Notification[]
-  notificationPreferences NotificationPreference[]
-  announcements           OfficialAnnouncement[]
-  flagsRaised             ContentFlag[]            @relation("FlagReporter")
-  flagsResolved           ContentFlag[]            @relation("FlagResolver")
-  flagsAgainst            ContentFlag[]            @relation("FlagTargetUser")
-  auditLogs               AuditLog[]
-  initiativesOrganized    CitizenInitiative[]      @relation("InitiativeOrganizer")
-  initiativeSupports      InitiativeSupport[]
-  initiativeParticipation InitiativeParticipant[]
-  initiativeUpdates       InitiativeUpdate[]
-  initiativeImages        InitiativeImage[]
-  workerInvitationsSent   WorkerInvitation[]       @relation("WorkerInvitationInvitedBy")
-  workerInvitationsUsed   WorkerInvitation[]       @relation("WorkerInvitationAcceptedBy")
-  workerInvitationsEnded  WorkerInvitation[]       @relation("WorkerInvitationRevokedBy")
-  workTasks               WorkTask[]               @relation("WorkTaskWorker")
-  workTasksCreated        WorkTask[]               @relation("WorkTaskCreatedBy")
-  workTasksReviewed       WorkTask[]               @relation("WorkTaskReviewedBy")
-  workTasksCancelled      WorkTask[]               @relation("WorkTaskCancelledBy")
-  pushSubscriptions       PushSubscription[]
-  pushPreference          PushPreference?
+  primaryCity              City?                    @relation(fields: [primaryCityId], references: [id], onDelete: SetNull)
+  provisionedByInstitution Institution?             @relation("UserProvisionedBy", fields: [provisionedByInstitutionId], references: [id], onDelete: SetNull)
+  sessions                 Session[]
+  authTokens               AuthToken[]
+  identities               UserIdentity[]
+  memberships              InstitutionMembership[]  @relation("MembershipUser")
+  membershipsGranted       InstitutionMembership[]  @relation("MembershipGrantedBy")
+  membershipsRevoked       InstitutionMembership[]  @relation("MembershipRevokedBy")
+  institutionsVerified     Institution[]            @relation("InstitutionVerifiedBy")
+  reports                  Report[]                 @relation("ReportAuthor")
+  reportsHidden            Report[]                 @relation("ReportHiddenBy")
+  reportImages             ReportImage[]
+  votes                    ReportVote[]
+  comments                 ReportComment[]          @relation("CommentAuthor")
+  commentsHidden           ReportComment[]          @relation("CommentHiddenBy")
+  statusChanges            ReportStatusHistory[]
+  assignmentsMade          ReportAssignment[]       @relation("AssignmentAssignedBy")
+  assignmentsEnded         ReportAssignment[]       @relation("AssignmentEndedBy")
+  savedReports             SavedReport[]
+  followedReports          ReportFollower[]
+  feedbackGiven            ResolutionFeedback[]     @relation("FeedbackUser")
+  feedbackReviewed         ResolutionFeedback[]     @relation("FeedbackReviewer")
+  notifications            Notification[]
+  notificationPreferences  NotificationPreference[]
+  announcements            OfficialAnnouncement[]
+  flagsRaised              ContentFlag[]            @relation("FlagReporter")
+  flagsResolved            ContentFlag[]            @relation("FlagResolver")
+  flagsAgainst             ContentFlag[]            @relation("FlagTargetUser")
+  auditLogs                AuditLog[]
+  initiativesOrganized     CitizenInitiative[]      @relation("InitiativeOrganizer")
+  initiativeSupports       InitiativeSupport[]
+  initiativeParticipation  InitiativeParticipant[]
+  initiativeUpdates        InitiativeUpdate[]
+  initiativeImages         InitiativeImage[]
+  workerInvitationsSent    WorkerInvitation[]       @relation("WorkerInvitationInvitedBy")
+  workerInvitationsUsed    WorkerInvitation[]       @relation("WorkerInvitationAcceptedBy")
+  workerInvitationsEnded   WorkerInvitation[]       @relation("WorkerInvitationRevokedBy")
+  workTasks                WorkTask[]               @relation("WorkTaskWorker")
+  workTasksCreated         WorkTask[]               @relation("WorkTaskCreatedBy")
+  workTasksReviewed        WorkTask[]               @relation("WorkTaskReviewedBy")
+  workTasksCancelled       WorkTask[]               @relation("WorkTaskCancelledBy")
+  pushSubscriptions        PushSubscription[]
+  pushPreference           PushPreference?
 
   @@index([primaryCityId])
+  @@index([provisionedByInstitutionId])
   @@map("users")
 }
 
@@ -467,6 +476,7 @@ model Institution {
   endorsedInitiatives CitizenInitiative[]
   workerInvitations   WorkerInvitation[]
   workTasks           WorkTask[]
+  provisionedUsers    User[]                    @relation("UserProvisionedBy")
 
   @@index([cityId, isActive])
   @@map("institutions")
